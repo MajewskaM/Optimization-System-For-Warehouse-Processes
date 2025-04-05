@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>
+        {% block title %}
+            Warehouse System
+        {% endblock %}
+    </title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    {% comment %} <script src="{% static 'js/main.js' %}" defer></script> {% endcomment %}
+</head>
+<body>
+    <nav class="nav-bar">
+        
+        {% if user.is_authenticated %}
+
+            {% comment %} <a href="{% url 'orders:list' %}">
+                <span role="img" aria-label="Posts">Orders</span>
+            </a> |
+            <a href="/warehouse">
+                <span role="img" aria-label="About">Warehouse Status</span>
+            </a> | {% endcomment %}
+
+            <form class = "logout" action="{% url 'users:logout' %}" method="POST">
+                {% csrf_token %}
+                <button class="logout-button" aria-label="User Logout">Logout</button>
+            </form>
+            
+        {% else %}
+            <a href="{% url 'users:register' %}">
+                <span role="img" aria-label="User Registration">Sign up</span>
+            </a> |
+            <a href="{% url 'users:login' %}">
+                <span role="img" aria-label="User Login">Sign in</span>
+            </a>
+        {% endif %}
+    </nav>
+    <main>
+        {% block content %}
+        {% endblock %}
+    </main>
+</body>
+</html>
