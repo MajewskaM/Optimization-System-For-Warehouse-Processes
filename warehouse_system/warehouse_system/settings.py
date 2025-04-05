@@ -48,6 +48,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'warehouse_system.middleware.auto_logout.AutoLogoutMiddleware',
 ]
 
 ROOT_URLCONF = 'warehouse_system.urls'
@@ -132,5 +133,6 @@ STATICFILES_DIRS = [
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # automatically logging out user after some idle time
-SESSION_COOKIE_AGE = 600 # 10 minutes
-SESSION_SAVE_EVERY_REQUEST = True
+LOGOUT_DELAY = 1 # TODO: let the admin change this, refresh the page after idle time
+
+# TODO: auto refresh page

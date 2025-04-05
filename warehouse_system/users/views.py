@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth import login, logout
+from django.contrib import messages
 
 # Create your views here.
 def register_view(request):
@@ -19,6 +20,7 @@ def login_view(request):
         if (form.is_valid()):
             # LOGIN HERE
             login(request, form.get_user())
+            messages.success(request, "You have been logged in!")
             if "next" in request.POST:
                 return redirect(request.POST.get('next'))
             else:
@@ -31,4 +33,6 @@ def logout_view(request):
     if request.method == "POST":
         logout(request)
         # TODO: give notifucation about logout
+        messages.success(request, "You have been logged out!")
         return redirect("users:login")
+    

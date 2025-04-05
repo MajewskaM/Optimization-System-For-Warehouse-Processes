@@ -40,7 +40,17 @@
     </nav>
     <main>
         {% block content %}
+
         {% endblock %}
+        {% if messages %}
+            {% for message in messages %}
+                <div class="">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+
     </main>
 </body>
 </html>
