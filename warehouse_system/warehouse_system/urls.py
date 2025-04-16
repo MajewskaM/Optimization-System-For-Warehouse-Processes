@@ -26,7 +26,8 @@ urlpatterns = [
     re_path(r'^static/(?P<path>.*)$', serve, {'document_root': settings.STATIC_ROOT}),
     path('admin/', admin.site.urls),
     # TODO: home screen
-    path('', views.homepage), # homepage with current orders?
+    path('', views.homepage, name='home'), # homepage with current orders?
     path('users/', include('users.urls')),
+    path('orders/', include('orders.urls')),
 
 ]

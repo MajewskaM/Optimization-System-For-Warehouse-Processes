@@ -14,7 +14,9 @@
 </head>
 <body>
     <nav class="nav-bar">
-        
+        <a href="{% url 'home' %}">
+            Home
+        </a>
         {% if user.is_authenticated %}
 
             {% comment %} <a href="{% url 'orders:list' %}">
