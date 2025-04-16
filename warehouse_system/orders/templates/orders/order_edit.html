@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block content %}
+<h2>Edit Order: {{ order.order_id }}</h2>
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Save</button>
+    <a href="{% url 'orders:order' order_id=order.order_id %}">Cancel</a>
+</form>
+{% endblock %}

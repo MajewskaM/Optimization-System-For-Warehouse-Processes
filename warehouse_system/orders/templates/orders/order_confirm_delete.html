@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block content %}
+<h2>Delete Order</h2>
+<p>Are you sure you want to delete order {{ order.order_id }}?</p>
+<form method="post">
+    {% csrf_token %}
+    <button type="submit">Yes, delete</button>
+    <a href="{% url 'orders:order' order_id=order.order_id %}">Cancel</a>
+</form>
+{% endblock %}
