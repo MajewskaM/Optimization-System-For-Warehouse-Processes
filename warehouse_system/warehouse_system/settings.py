@@ -38,6 +38,8 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'users',
+    'orders',
+
 ]
 
 MIDDLEWARE = [
@@ -75,12 +77,35 @@ WSGI_APPLICATION = 'warehouse_system.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.sqlite3',
+#         'NAME': BASE_DIR / 'db.sqlite3',
+#     }
+# }
+
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'warehouse_db', # primary business data
+        'USER': 'postgres',
+        'PASSWORD': 'secret', # TODO: input password to psql
+        'HOST': 'localhost',
+        'PORT': '5432',
+    },
+    # 'analytics': {
+    #     'ENGINE': 'django.db.backends.postgresql',
+    #     'NAME': 'analysis_db', # data used for analysis and reporting
+    #     'USER': 'postgres',
+    #     'PASSWORD': 'secret', # TODO: input password to psql
+    #     'HOST': 'localhost',
+    #     'PORT': '5433',
+    # },
 }
+
+# TODO
+DATABASES_ROUTERS = []
+
 
 
 # Password validation
@@ -133,6 +158,6 @@ STATICFILES_DIRS = [
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # automatically logging out user after some idle time
-LOGOUT_DELAY = 1 # TODO: let the admin change this, refresh the page after idle time
+LOGOUT_DELAY = 10 # TODO: let the admin change this, refresh the page after idle time
 
 # TODO: auto refresh page
