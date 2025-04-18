@@ -50,3 +50,5 @@ EXPOSE 8000
 
 # development: to start django development server
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+
+RUN python manage.py collectstatic --noinput

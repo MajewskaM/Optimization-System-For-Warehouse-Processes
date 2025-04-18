@@ -32,5 +32,6 @@ services:
       - ./static:/static:ro
     depends_on:
       - warehouse-app
+      
 volumes:
   postgres_data:
