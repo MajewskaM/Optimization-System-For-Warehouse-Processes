@@ -29,4 +29,4 @@ class Order(models.Model):
     # total cost, priority
 
     def __str__(self):
-        return f"Order #{self.order_number} for {self.company.name}"
+        return f"Order #{self.order_id} for {self.company}"

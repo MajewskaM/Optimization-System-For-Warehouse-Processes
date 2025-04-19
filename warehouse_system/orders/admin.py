@@ -1,3 +1,4 @@
 from django.contrib import admin
+from .models import Order  # or whatever your model is named
 
-# Register your models here.
+admin.site.register(Order)
