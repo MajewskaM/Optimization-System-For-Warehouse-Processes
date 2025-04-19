@@ -28,10 +28,15 @@ FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1 
 
+RUN mkdir /app
+
+RUN apt-get update && apt-get install -y netcat-openbsd && rm -rf /var/lib/apt/lists/*
+
 # copy dependencies from preparation stage
 COPY --from=prep /usr/local/lib/python3.13/site-packages/ /usr/local/lib/python3.13/site-packages/
 COPY --from=prep /usr/local/bin/ /usr/local/bin/
 
+# set working directory
 WORKDIR /app
 
 COPY . .
@@ -41,4 +46,4 @@ RUN chmod +x /app/entrypoint.sh
 
 EXPOSE 8000
 
-ENTRYPOINT ["/app/entrypoint.sh"]
+CMD ["/app/entrypoint.sh"]
