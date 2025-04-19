@@ -5,6 +5,8 @@ from django.contrib import messages
 
 # Create your views here.
 def register_view(request):
+    if request.user.is_authenticated:
+        return redirect("/")
     if(request.method == "POST"):
         form = UserCreationForm(request.POST)
         if (form.is_valid()):
@@ -15,6 +17,8 @@ def register_view(request):
     return render(request, "users/register.html", {"form" : form })
 
 def login_view(request):
+    if request.user.is_authenticated:
+        return redirect("/")
     if request.method == "POST":
         form = AuthenticationForm(data=request.POST)
         if (form.is_valid()):
