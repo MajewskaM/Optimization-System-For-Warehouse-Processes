@@ -22,8 +22,6 @@ from django.conf import settings
 from django.views.static import serve
 
 urlpatterns = [
-    # re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
-    re_path(r'^static/(?P<path>.*)$', serve, {'document_root': settings.STATIC_ROOT}),
     path('admin/', admin.site.urls),
     # TODO: home screen
     path('', views.homepage, name='home'), # homepage with current orders?
@@ -31,3 +29,6 @@ urlpatterns = [
     path('orders/', include('orders.urls')),
 
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
