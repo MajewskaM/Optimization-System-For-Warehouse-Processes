@@ -7,9 +7,19 @@
 {% block content %}
     <section>
         <h1>Creating new order</h1>
-        <form class="" action="{% url 'orders:new-order' %}" method="post" enctype="multipart/form-data">
+        <form class="" action="{% url 'orders:order_new' %}" method="post" enctype="multipart/form-data">
             {% csrf_token %}
-            {{ form }}
+            {{ form.as_p }}
+
+            <h3>Packages in this Order</h3>
+            {{ formset.management_form }}
+            {% for form in formset %}
+                <div>
+                    {{ form.package.label_tag }} {{ form.package }}
+                    {{ form.quantity.label_tag }} {{ form.quantity }}
+                    {{ form.DELETE }}
+                </div>
+            {% endfor %}
             <button class="">Create order</button>
         </form>
     </section>
