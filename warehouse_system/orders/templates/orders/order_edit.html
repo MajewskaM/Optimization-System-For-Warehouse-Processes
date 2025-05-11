@@ -5,6 +5,6 @@
     {% csrf_token %}
     {{ form.as_p }}
     <button type="submit">Save</button>
-    <a href="{% url 'orders:order' order_id=order.order_id %}">Cancel</a>
+    <a href="{% url 'orders:order_detail' order_id=order.order_id %}">Cancel</a>
 </form>
 {% endblock %}
