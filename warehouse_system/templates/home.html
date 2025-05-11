@@ -6,12 +6,9 @@
 
 {% block content %}
     <h1>Home Dashboard</h1>
-    <a href="{% url 'orders:new-order' %}">
+    <a href="{% url 'orders:order_new' %}">
         <h2>Create new order</h2>
     </a> 
-    {% comment %} <a href="{% url 'orders:list' %}">
-        <span>Orders List</span>
-    </a> {% endcomment %}
 
     <section>
         <h1>Orders</h1>
@@ -19,7 +16,7 @@
         {% for order in orders %}
             <article class=""> 
                 <h2>
-                    <a href="{% url "orders:order" order_id=order.order_id %}">
+                    <a href="{% url "orders:order_detail" order_id=order.order_id %}">
                         {{ order.order_id }}
                     </a>
                 </h2>
