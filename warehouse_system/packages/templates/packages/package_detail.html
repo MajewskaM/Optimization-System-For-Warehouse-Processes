@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+
+{% block title %}
+    Package: {{ package.name }}
+{% endblock %}
+
+{% block content %}
+
+    <section>
+        <h1>{{ package.name }} (#{{ package.package_id }})</h1>
+        <p>Description: {{ package.description }}</p>
+        <p>Quantity: {{ package.quantity }}</p>
+        <p>Location: {{ package.location }}</p>
+        <p>Weight: {{ package.weight }} kg</p>
+        <a href="{% url 'packages:package_edit' package_id=package.package_id %}">Edit</a> | 
+        <a href="{% url 'packages:package_delete' package_id=package.package_id %}">Delete</a>
+    </section>
+    
+{% endblock %}
+

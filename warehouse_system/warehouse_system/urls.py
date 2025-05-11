@@ -27,6 +27,7 @@ urlpatterns = [
     path('', views.homepage, name='home'), # homepage with current orders?
     path('users/', include('users.urls')),
     path('orders/', include('orders.urls')),
+    path('packages/', include('packages.urls')),
 
 ]
 
