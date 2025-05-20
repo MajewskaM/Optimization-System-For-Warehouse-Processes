@@ -1,21 +1,26 @@
 from django import forms
 from . import models
+import datetime
+from django.core.exceptions import ValidationError
+from time import timezone
 
 class CreateOrder(forms.ModelForm):
     due_date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}), required=True)
-    # packages = forms.ModelMultipleChoiceField(
-    #     queryset=models.Package.objects.all(),
-    #     widget=forms.CheckboxSelectMultiple,
-    #     required=False
-    # )
 
     class Meta:
         model = models.Order
         fields = ['company', 'due_date', 'status', 'notes']
+    
+    def clean_order_date(self):
+        date = self.cleaned_data['order_date']
+        if date < datetime.date.today():
+            raise ValidationError("Order date cannot be in the future.")
+        return date
 
 OrderPackageFormSet = forms.inlineformset_factory(
     models.Order, models.OrderPackage,
     fields=['package', 'quantity'],
-    extra=5, # TODO: change as many as possible
-    can_delete=True
+    # form=forms.OrderPackageForm,
+    extra=5,
+    can_delete=True,
 )

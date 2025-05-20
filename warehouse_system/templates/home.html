@@ -15,6 +15,7 @@
 
         {% for order in orders %}
             <article class=""> 
+                -------------------------------------------------------
                 <h2>
                     <a href="{% url "orders:order_detail" order_id=order.order_id %}">
                         {{ order.order_id }}

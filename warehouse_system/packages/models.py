@@ -15,4 +15,4 @@ class Package(models.Model):
     author = models.ForeignKey(User, on_delete=models.CASCADE, default=None)
 
     def __str__(self):
-        return f"#{self.package_id} - {self.name} ({self.quantity})"
+        return f"#{self.package_id} - {self.name} (In Stock: {self.quantity})"

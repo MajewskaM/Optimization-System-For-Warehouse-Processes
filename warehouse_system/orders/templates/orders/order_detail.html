@@ -23,9 +23,10 @@
                     <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}">
                         {{ item.package.name }}
                     </a>
-                     — Quantity: {{ item.quantity }}
-                    <!-- Display more package info if needed: -->
-                    (Location: {{ item.package.location }}, Size: {{ item.package.size }})
+                     - Quantity: {{ item.quantity }}
+                     (In stock: {{ item.package.quantity }}),
+                    <!-- TODO: Display more package info! -->
+                    Location: {{ item.package.location }}
                 </li>
             {% endfor %}
         </ul>

@@ -39,20 +39,29 @@ def order_new(request):
         formset = forms.OrderPackageFormSet()
     return render(request, 'orders/order_new.html', { 'form' : form, 'formset' : formset})
 
-
+# TODO: save edit history
 @login_required(login_url="/users/login/")
 def order_edit(request, order_id):
     order = Order.objects.get(order_id=order_id)
 
     if request.method == "POST":
+        print("POST")
         form = forms.CreateOrder(request.POST, instance=order)
-        if form.is_valid():
+        formset = forms.OrderPackageFormSet(request.POST, instance=order)
+        if form.is_valid() and formset.is_valid():
+            print("SAVE")
             form.save()
+            formset.save()
             return redirect('orders:order_detail', order_id=order.order_id)
+        else:
+            print("ERROR")
+            print(form.errors)
+            print(formset.errors)
     else:
         form = forms.CreateOrder(instance=order)
+        formset = forms.OrderPackageFormSet(instance=order)
 
-    return render(request, 'orders/order_edit.html', { 'form': form, 'order': order })
+    return render(request, 'orders/order_edit.html', { 'form': form, 'formset':formset, 'order': order})
 
 
 @login_required(login_url="/users/login/")
