@@ -16,15 +16,12 @@
     <nav class="nav-bar">
         <a href="{% url 'home' %}">
             Home
-        </a>
+        </a> |
         {% if user.is_authenticated %}
 
-            {% comment %} <a href="{% url 'orders:list' %}">
-                <span role="img" aria-label="Posts">Orders</span>
+            <a href="{% url 'packages:package_list' %}">
+                <span role="img" aria-label="Warehouse Inventory">Warehouse Inventory</span>
             </a> |
-            <a href="/warehouse">
-                <span role="img" aria-label="About">Warehouse Status</span>
-            </a> | {% endcomment %}
 
             <form class = "logout" action="{% url 'users:logout' %}" method="POST">
                 {% csrf_token %}
