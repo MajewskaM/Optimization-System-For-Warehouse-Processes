@@ -1,0 +1,43 @@
+import uuid
+from django.db import models
+from django.contrib.auth.models import User
+from django.utils import timezone
+from packages.models import Package
+
+class Order(models.Model):
+    ORDER_STATUS_CHOICES = [
+        ('pending', 'Pending'), # can be processed by emplyee
+        # ('shipped', 'Shipped'), # completed but waiting for delivery track
+        ('processing', 'Processing'), # employee is currently completing this order
+        ('completed', 'Completed'), # all packages are on the pallets
+        ('cancelled', 'Cancelled'), # not valid any more
+    ]
+
+    # order_number = models.CharField(max_length=50, unique=True)
+    order_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # TODO: create model for a company, let the user choose new company or choose from existing
+    # company = models.ForeignKey(Company, on_delete=models.CASCADE), proper name: customer, requester, placed_by, buyer...
+    company = models.CharField(max_length=255, null=False, default='NoName')
+    # delivery address
+    due_date = models.DateField(null=False, blank=True, default=timezone.now) # >= todays date
+    
+    status = models.CharField(max_length=20, choices=ORDER_STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    author = models.ForeignKey(User, on_delete=models.CASCADE, default=None)
+    notes = models.TextField(blank=True, null=True)
+
+    # TODO: other specifications..., 
+    # list with packages fk, what can be null etc
+    # total cost, priority
+    packages = models.ManyToManyField(Package, through='OrderPackage')
+
+    def __str__(self):
+        return f"Order #{self.order_id} for {self.company}"
+
+class OrderPackage(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE)
+    package = models.ForeignKey(Package, on_delete=models.CASCADE)
+    quantity = models.PositiveIntegerField(default=1)
+
+    def __str__(self):
+        return f"{self.package.name} x {self.quantity} in Order #{self.order.order_id}"

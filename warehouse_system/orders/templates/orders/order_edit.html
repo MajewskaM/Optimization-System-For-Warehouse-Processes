@@ -1,0 +1,55 @@
+{% extends "layout.html" %}
+{% load tz %}
+{% load l10n %}
+
+{% block title %}
+    Edit Order
+{% endblock %}
+
+{% block content %}
+    <section>
+        <h2>Edit Order: {{ order.order_id }}</h2>
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            {% now "Y-m-d" as today %}
+            {% for field in form %}
+            <p>
+                {{ field.label_tag }}
+                {% if field.field.widget.input_type == "date" %}
+                    <input
+                        type="date"
+                        name="{{ field.html_name }}"
+                        id="{{ field.id_for_label }}"
+                        value="{{ field.value|date:'Y-m-d' }}"
+                        min="{{ today }}"
+                    >
+                {% else %}
+                    {{ field }}
+                {% endif %}
+                {{ field.errors }}
+            </p>
+            {% endfor %}
+
+
+            <h3>Packages in this Order</h3>
+            {{ formset.management_form }}
+            <div id="">
+                {% for form in formset %}
+                    <div class="">
+                        {{ form.id }}
+                        {{ form.package.label_tag }} {{ form.package }}
+                        {{ form.quantity.label_tag }} {{ form.quantity }}
+                        {{ form.package.errors }}
+                        {{ form.quantity.errors }}
+                        {{ form.id.errors }}
+                    </div>
+                {% endfor %}
+            </div>
+            <!-- TODO: possibility to add more fields to input items -->
+            <button type="button" id="add-form">Add another package</button>
+
+            <button type="submit">Save</button>
+            <a href="{% url 'orders:order_detail' order_id=order.order_id %}">Cancel</a>
+        </form>
+    </section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "layout.html" %}
+
+{% block title %}
+    Orders
+{% endblock %}
+
+{% block content %}
+    <section>
+        <h1>Orders</h1>
+
+        {% for order in orders %}
+            <article class=""> 
+                <h2>
+                    <a href="{% url "orders:order_detail" order_id=order.order_id %}">
+                        {{ order.order_id }}
+                    </a>
+                </h2>
+                <h2>{{ order.due_date }}, {{ order.company }}</h2>
+                <p>Created: {{ order.created_at }} by {{ order.author }}</p>
+                {% comment %} TODO: display number of packaes, priority etc {% endcomment %}
+            </article>
+        {% endfor %}
+    </section>
+    
+{% endblock %}
+

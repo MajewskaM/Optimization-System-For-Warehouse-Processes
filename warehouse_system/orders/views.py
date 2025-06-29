@@ -1,0 +1,75 @@
+from django.shortcuts import render, redirect
+from .models import Order
+from .models import OrderPackage
+from django.contrib.auth.decorators import login_required
+from . import forms
+# from django.http import HttpResponse
+
+# Create your views here.
+@login_required(login_url="/users/login/")
+def order_list(request):
+    orders = Order.objects.all().order_by('due_date')
+    return render(request, 'orders/orders_list.html', {'orders':orders})
+
+@login_required(login_url="/users/login/")
+def order_detail(request, order_id):
+    # return HttpResponse(slug)
+    # order = get_object_or_404(Order, order_id=order_id)
+    order = Order.objects.get(order_id=order_id)
+    packages = OrderPackage.objects.filter(order=order).select_related('package')
+    return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages})
+
+@login_required(login_url="/users/login/")
+def order_new(request):
+    if request.method == "POST":
+        form = forms.CreateOrder(request.POST, request.FILES)
+        order = Order()
+        formset = forms.OrderPackageFormSet(request.POST, instance=order)
+
+        if form.is_valid() and formset.is_valid():
+            # save with user
+            new_order = form.save(commit=False)
+            new_order.author = request.user
+            new_order.save()
+            formset.instance = new_order
+            formset.save()
+            return redirect('home')
+    else:
+        form = forms.CreateOrder()
+        formset = forms.OrderPackageFormSet()
+    return render(request, 'orders/order_new.html', { 'form' : form, 'formset' : formset})
+
+# TODO: save edit history
+@login_required(login_url="/users/login/")
+def order_edit(request, order_id):
+    order = Order.objects.get(order_id=order_id)
+
+    if request.method == "POST":
+        print("POST")
+        form = forms.CreateOrder(request.POST, instance=order)
+        formset = forms.OrderPackageFormSet(request.POST, instance=order)
+        if form.is_valid() and formset.is_valid():
+            print("SAVE")
+            form.save()
+            formset.save()
+            return redirect('orders:order_detail', order_id=order.order_id)
+        else:
+            print("ERROR")
+            print(form.errors)
+            print(formset.errors)
+    else:
+        form = forms.CreateOrder(instance=order)
+        formset = forms.OrderPackageFormSet(instance=order)
+
+    return render(request, 'orders/order_edit.html', { 'form': form, 'formset':formset, 'order': order})
+
+
+@login_required(login_url="/users/login/")
+def order_delete(request, order_id):
+    order = Order.objects.get(order_id=order_id)
+
+    if request.method == "POST":
+        order.delete()
+        return redirect('home')
+
+    return render(request, 'orders/order_confirm_delete.html', { 'order': order })
