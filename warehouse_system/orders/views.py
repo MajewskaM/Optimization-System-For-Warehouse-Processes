@@ -3,6 +3,9 @@ from .models import Order
 from .models import OrderPackage
 from django.contrib.auth.decorators import login_required
 from . import forms
+from django.db import transaction
+from django.contrib import messages
+
 # from django.http import HttpResponse
 
 # Create your views here.
@@ -17,7 +20,49 @@ def order_detail(request, order_id):
     # order = get_object_or_404(Order, order_id=order_id)
     order = Order.objects.get(order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).select_related('package')
-    return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages})
+
+    if request.method == "POST":
+        form = forms.OrderStatusForm(request.POST)
+
+        if form.is_valid():
+            # Check stock
+            new_status = form.cleaned_data['status']
+            if new_status == 'completed':
+                insufficient_stock = []
+                for item in packages:
+                    if item.package.quantity < item.quantity:
+                        insufficient_stock.append(
+                            f"{item.package.name} (needed: {item.quantity}, in stock: {item.package.quantity})"
+                        )
+
+                if insufficient_stock:
+                    messages.error(
+                        request,
+                        f"Cannot complete order, insufficient stock for: {', '.join(insufficient_stock)}"
+                    )
+                else:
+                    with transaction.atomic():
+                        # Reduce warehouse stock
+                        # TODO: block/move to closed orders
+                        print(f"Updating status to {new_status}")
+                        for item in packages:
+                            print(f"Reducing {item.package.name} by {item.quantity}")
+                            package = item.package
+                            package.quantity -= item.quantity
+                            package.save()
+                        order.status = new_status  # only now we change it
+                        order.save()
+                    messages.success(request, "Order marked as completed and stock updated.")
+                    return redirect('orders:order_detail', order_id=order.order_id)
+            else:
+                order.status = new_status
+                order.save()
+                messages.success(request, f"Order status updated to {new_status}.")
+                return redirect('orders:order_detail', order_id=order.order_id)
+    else:
+        form = forms.OrderStatusForm(instance=order)
+
+    return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages, 'status_form': form})
 
 @login_required(login_url="/users/login/")
 def order_new(request):

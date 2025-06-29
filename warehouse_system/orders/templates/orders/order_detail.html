@@ -34,6 +34,13 @@
             <p>No packages linked to this order.</p>
         {% endif %}
 
+        <h3>Change Order Status</h3>
+        <form method="post">
+            {% csrf_token %}
+            {{ status_form.as_p }}
+            <button type="submit">Update Status</button>
+        </form>
+
     </section>
     
 {% endblock %}

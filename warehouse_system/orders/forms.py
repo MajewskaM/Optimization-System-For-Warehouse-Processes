@@ -24,3 +24,8 @@ OrderPackageFormSet = forms.inlineformset_factory(
     extra=5,
     can_delete=True,
 )
+
+class OrderStatusForm(forms.ModelForm):
+    class Meta:
+        model = models.Order
+        fields = ['status']
