@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from . import forms
 from django.db import transaction
 from django.contrib import messages
+from django.utils import timezone
 
 # from django.http import HttpResponse
 
@@ -50,7 +51,9 @@ def order_detail(request, order_id):
                             package = item.package
                             package.quantity -= item.quantity
                             package.save()
-                        order.status = new_status  # only now we change it
+                        order.status = new_status
+                        order.completed_by = request.user
+                        order.completed_at = timezone.now()
                         order.save()
                     messages.success(request, "Order marked as completed and stock updated.")
                     return redirect('orders:order_detail', order_id=order.order_id)
@@ -118,3 +121,11 @@ def order_delete(request, order_id):
         return redirect('home')
 
     return render(request, 'orders/order_confirm_delete.html', { 'order': order })
+
+
+@login_required(login_url="/users/login/")
+def closed_orders(request):
+    closed_orders = Order.objects.filter(status__in=['completed', 'cancelled']).order_by('-completed_at')
+    return render(request, 'orders/closed_orders.html', {
+        'closed_orders': closed_orders
+    })

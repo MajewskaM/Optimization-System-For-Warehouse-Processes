@@ -5,6 +5,9 @@ from django.contrib.auth.decorators import login_required
 
 @login_required(login_url="/users/login/")
 def homepage(request):
-    orders = Order.objects.all().order_by('due_date')
-    return render(request, 'home.html', {'orders':orders})
-
+    open_orders = Order.objects.filter(status__in=['pending', 'processing']).order_by('due_date')
+    closed_orders = Order.objects.filter(status__in=['completed', 'cancelled']).order_by('-completed_at')
+    return render(request, 'home.html', {
+        'open_orders': open_orders,
+        'closed_orders': closed_orders
+    })

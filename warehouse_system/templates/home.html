@@ -11,9 +11,9 @@
     </a> 
 
     <section>
-        <h1>Orders</h1>
+        <h1>Open Orders</h1>
 
-        {% for order in orders %}
+        {% for order in open_orders %}
             <article class=""> 
                 -------------------------------------------------------
                 <h2>
@@ -25,8 +25,9 @@
                 <p>Created: {{ order.created_at }} by {{ order.author }}</p>
                 {% comment %} TODO: display number of packaes, priority etc {% endcomment %}
             </article>
+        {% empty %}
+            <p>No open orders.</p>
         {% endfor %}
-        
     </section>
     
 {% endblock %}

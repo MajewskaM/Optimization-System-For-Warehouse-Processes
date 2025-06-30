@@ -31,6 +31,9 @@ class Order(models.Model):
     # total cost, priority
     packages = models.ManyToManyField(Package, through='OrderPackage')
 
+    completed_at = models.DateTimeField(null=True, blank=True)
+    completed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='completed_orders')
+
     def __str__(self):
         return f"Order #{self.order_id} for {self.company}"
 

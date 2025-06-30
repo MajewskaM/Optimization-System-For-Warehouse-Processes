@@ -23,6 +23,9 @@
                 <span role="img" aria-label="Warehouse Inventory">Warehouse Inventory</span>
             </a> |
 
+            <a href="{% url 'home' %}"> <span>Open Orders</span> </a> | 
+            <a href="{% url 'orders:closed_orders' %}"> <span>Closed Orders</span> </a> |
+
             <form class = "logout" action="{% url 'users:logout' %}" method="POST">
                 {% csrf_token %}
                 <button class="logout-button" aria-label="User Logout">Logout</button>
