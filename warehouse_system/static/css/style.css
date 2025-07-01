@@ -7,3 +7,9 @@
 h1 {
     color: red;
 }
+
+#form-error {
+    color: rgb(0, 0, 0); 
+    display: none;
+    margin-top: 8px;
+}

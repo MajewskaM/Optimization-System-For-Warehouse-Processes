@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% load static %}
 {% load tz %}
 {% load l10n %}
 
@@ -29,20 +30,25 @@
 
             <h3>Packages in this Order</h3>
             {{ formset.management_form }}
-            <div id="">
+            <div id="formset" data-prefix="{{ formset.prefix }}">
                 {% for form in formset %}
-                    <div>
-                        {{ form.package.label_tag }} {{ form.package }},
-                        {{ form.quantity.label_tag }} {{ form.quantity }}
-                        <!-- TODO: add possibility to fast delete items/change status in order{{ form.DELETE }} -->
-                    </div>
+                <div class="form-row">
+                    {{ form.package.label_tag }} {{ form.package }}
+                    {{ form.quantity.label_tag }} {{ form.quantity }}
+                    <button type="button" class="remove-form">Remove</button>
+                </div>
                 {% endfor %}
             </div>
-            <!-- TODO: possibility to add more fields to input items -->
+
+            <div id="form-error">
+                You cannot remove all packages. At least one package is required.
+            </div>
+            
             <button type="button" id="add-form">Add another package</button> 
 
             <button class="">Create order</button>
         </form>
+        <script src="{% static 'js/add_package_form.js' %}"></script>
     </section>
 {% endblock %}
 

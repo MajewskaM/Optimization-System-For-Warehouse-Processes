@@ -21,6 +21,6 @@ OrderPackageFormSet = forms.inlineformset_factory(
     models.Order, models.OrderPackage,
     fields=['package', 'quantity'],
     # form=forms.OrderPackageForm,
-    extra=5,
+    extra=1,
     can_delete=True,
 )
