@@ -71,7 +71,6 @@ document.addEventListener("DOMContentLoaded", function () {
             const isPackageEmpty = !packageInput || packageInput.value.trim() === "";
             const isQuantityEmpty = !quantityInput || quantityInput.value.trim() === "";
             
-            // TODO: add error next to quantity 0 instead of removing 
             if (isPackageEmpty || isQuantityEmpty) { 
                 invalidForms.push(form);
             } else {
@@ -81,7 +80,6 @@ document.addEventListener("DOMContentLoaded", function () {
     
         if (validForms === 0) {
             e.preventDefault();
-            errorDiv.textContent = "At least one valid package with quantity is required.";
             errorDiv.style.display = "block";
         } else {
             invalidForms.forEach(form => form.remove());
