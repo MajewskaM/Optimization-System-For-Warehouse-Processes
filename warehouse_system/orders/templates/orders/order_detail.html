@@ -6,9 +6,10 @@
 
 {% block content %}
     <section>
-        <h1>{{ order.order_id }}, Status: {{ order.status }}</h1>
-        <h2>{{ order.due_date }}, {{ order.company }}</h2>
-        <p>Created: {{ order.created_at }} by {{ order.author }}</p>
+        
+        <h2>Name: {{ order.company }}_{{ order.due_date }}</h2>
+        <h1>Status: {{ order.status }}</h1>
+        <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
         <p>Description: {{ order.notes }}</p>
         {% comment %} display all packages included in order and all other attributes {% endcomment %}
 

@@ -17,7 +17,7 @@
                 </h2>
                 <h2>{{ order.due_date }}, {{ order.company }}</h2>
                 <p>Created: {{ order.created_at }} by {{ order.author }}</p>
-                <p><strong>Completed at:</strong> {{ order.completed_at }} by {{ order.completed_by }}</p>
+                <p><strong>Closed at:</strong> {{ order.closed_at }} by {{ order.closed_by }} with status {{ order.status }}</p>
             </article>
         {% empty %}
             <p>No closed orders yet.</p>

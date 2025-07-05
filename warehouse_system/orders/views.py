@@ -7,9 +7,6 @@ from django.db import transaction
 from django.contrib import messages
 from django.utils import timezone
 
-# from django.http import HttpResponse
-
-# Create your views here.
 @login_required(login_url="/users/login/")
 def order_list(request):
     orders = Order.objects.all().order_by('due_date')
@@ -17,8 +14,6 @@ def order_list(request):
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
-    # return HttpResponse(slug)
-    # order = get_object_or_404(Order, order_id=order_id)
     order = Order.objects.get(order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).select_related('package')
 
@@ -44,16 +39,13 @@ def order_detail(request, order_id):
                 else:
                     with transaction.atomic():
                         # Reduce warehouse stock
-                        # TODO: block/move to closed orders
-                        print(f"Updating status to {new_status}")
                         for item in packages:
-                            print(f"Reducing {item.package.name} by {item.quantity}")
                             package = item.package
                             package.quantity -= item.quantity
                             package.save()
                         order.status = new_status
-                        order.completed_by = request.user
-                        order.completed_at = timezone.now()
+                        order.closed_by = request.user
+                        order.closed_at = timezone.now()
                         order.save()
                     messages.success(request, "Order marked as completed and stock updated.")
                     return redirect('orders:order_detail', order_id=order.order_id)
@@ -81,7 +73,7 @@ def order_new(request):
             new_order.save()
             formset.instance = new_order
             formset.save()
-            return redirect('home')
+            return redirect('main_dashboard')
     else:
         form = forms.CreateOrder()
         formset = forms.OrderPackageFormSet()
@@ -93,18 +85,12 @@ def order_edit(request, order_id):
     order = Order.objects.get(order_id=order_id)
 
     if request.method == "POST":
-        print("POST")
         form = forms.CreateOrder(request.POST, instance=order)
         formset = forms.OrderPackageFormSet(request.POST, instance=order)
         if form.is_valid() and formset.is_valid():
-            print("SAVE")
             form.save()
             formset.save()
             return redirect('orders:order_detail', order_id=order.order_id)
-        else:
-            print("ERROR")
-            print(form.errors)
-            print(formset.errors)
     else:
         form = forms.CreateOrder(instance=order)
         formset = forms.OrderPackageFormSet(instance=order)
@@ -118,14 +104,14 @@ def order_delete(request, order_id):
 
     if request.method == "POST":
         order.delete()
-        return redirect('home')
+        return redirect('main_dashboard')
 
     return render(request, 'orders/order_confirm_delete.html', { 'order': order })
 
 
 @login_required(login_url="/users/login/")
 def closed_orders(request):
-    closed_orders = Order.objects.filter(status__in=['completed', 'cancelled']).order_by('-completed_at')
+    closed_orders = Order.objects.filter(status__in=['completed', 'cancelled']).order_by('-closed_at')
     return render(request, 'orders/closed_orders.html', {
         'closed_orders': closed_orders
     })
