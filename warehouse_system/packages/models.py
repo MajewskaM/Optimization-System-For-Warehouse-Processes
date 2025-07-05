@@ -12,7 +12,7 @@ class Package(models.Model):
     # TODO: format of data (kg, location, dimensions) to be definied later, adding help text for users
     # TODO: dimensions = models.CharField(max_length=100, help_text="e.g., 30x20x15 cm (x,y,z)", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    author = models.ForeignKey(User, on_delete=models.CASCADE, default=None)
+    author = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, null=True)
 
     def __str__(self):
         return f"#{self.package_id} - {self.name} (In Stock: {self.quantity})"
