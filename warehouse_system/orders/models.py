@@ -45,11 +45,24 @@ class Order(models.Model):
 
     def __str__(self):
         return f"Order #{self.order_id} for {self.company}"
+    
+    def items_stock_info(self):
+        packages = self.orderpackage_set.select_related('package')
+        total_items = packages.count()
+        sufficient_items = sum(
+            1 for item in packages if item.package.quantity >= item.quantity
+        )
+        return {
+            'total_items': total_items,
+            'sufficient_items': sufficient_items,
+            'can_be_completed': sufficient_items == total_items,
+        }
 
 class OrderPackage(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE)
-    package = models.ForeignKey(Package, on_delete=models.CASCADE)
+    package = models.ForeignKey(Package, on_delete=models.SET_NULL, null=True)
     quantity = models.PositiveIntegerField(default=1)
 
     def __str__(self):
         return f"{self.package.name} x {self.quantity} in Order #{self.order.order_id}"
+

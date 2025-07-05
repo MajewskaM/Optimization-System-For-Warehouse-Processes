@@ -17,21 +17,34 @@
         <section>
             <h1>Open Orders</h1>
 
-            {% for order in open_orders %}
-                <article class=""> 
-                    -------------------------------------------------------
-                    <!-- <h2>
+            {% for item in open_orders %}
+                {% with order=item.order %}
+                    <article class=""> 
+                        -------------------------------------------------------
+                        <!-- <h2>
+                            <a href="{% url "orders:order_detail" order_id=order.order_id %}">
+                                {{ order.order_id }}
+                            </a>
+                        </h2> -->
                         <a href="{% url "orders:order_detail" order_id=order.order_id %}">
-                            {{ order.order_id }}
+                            <h2>{{ order.company }}_{{ order.due_date }}</h2>
                         </a>
-                    </h2> -->
-                    <a href="{% url "orders:order_detail" order_id=order.order_id %}">
-                        <h2>{{ order.company }}_{{ order.due_date }}</h2>
-                    </a>
-                    <h1>{{ order.status }}</h1>
-                    <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
-                    {% comment %} TODO: display number of packaes, priority etc {% endcomment %}
-                </article>
+                        <h1>{{ order.status }}</h1>
+                        <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
+                        {% comment %} TODO: display number of packaes, priority etc {% endcomment %}
+
+                        {% if item.stock_info.can_be_completed %}
+                        <p style="color:green;">
+                            Ready to complete: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} items in stock
+                        </p>
+                        {% else %}
+                            <p style="color:rgb(255, 55, 0);">
+                                Cannot be completed: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} items in stock
+                            </p>
+                        {% endif %}
+
+                    </article>
+                {% endwith %}
             {% empty %}
                 <p>No open orders.</p>
             {% endfor %}
@@ -48,10 +61,10 @@
                         {{ order.order_id }}
                     </a> -->
                     </h2>
-                    <a href="{% url "orders:order_detail" order_id=order.order_id %}">
+                    <!-- <a href="{% url "orders:order_detail" order_id=order.order_id %}">
                         <h2>{{ order.company }}_{{ order.due_date }}</h2>
-                    </a>
-                    
+                    </a> NO OPTION TO EDIT CLOSED ORDERS! -->
+                    <h2>{{ order.company }}_{{ order.due_date }}</h2>
                     <h1>{{ order.status }}</h1>
                     <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
                     <p><strong>Closed at:</strong> {{ order.closed_at }} by {{ order.closed_by }}</p>

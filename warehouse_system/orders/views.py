@@ -111,7 +111,7 @@ def order_delete(request, order_id):
 
 @login_required(login_url="/users/login/")
 def closed_orders(request):
-    closed_orders = Order.objects.filter(status__in=['completed', 'cancelled']).order_by('-closed_at')
+    closed_orders = Order.objects.filter(status__in=['completed', 'cancelled']).order_by('-closed_at', 'status')
     return render(request, 'orders/closed_orders.html', {
         'closed_orders': closed_orders
     })
