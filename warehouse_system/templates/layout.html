@@ -14,13 +14,13 @@
 </head>
 <body>
     <nav class="nav-bar">
-        <a href="{% url 'home' %}">
-            Home
+        <a href="{% url 'main_dashboard' %}">
+            Warehouse Dashboard
         </a> |
         {% if user.is_authenticated %}
 
             <a href="{% url 'packages:package_list' %}">
-                <span role="img" aria-label="Warehouse Inventory">Warehouse Inventory</span>
+                <span role="img" aria-label="Warehouse Stock">Stock</span>
             </a> |
 
             <form class = "logout" action="{% url 'users:logout' %}" method="POST">
