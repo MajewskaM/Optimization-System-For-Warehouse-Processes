@@ -15,7 +15,7 @@
         <a href="{% url 'packages:package_detail' package_id=package.package_id %}">
           {{ package.name }}
         </a> |
-        PackageID: #{{ package.package_id }}, Qty: {{ package.quantity }}, Location: {{ package.location }}
+        Qty: {{ package.quantity }}, Warehouse Location: {{ package.location }}
       </li>
       {% endfor %}
     </ul>
