@@ -13,3 +13,13 @@ h1 {
     display: none;
     margin-top: 8px;
 }
+
+.package-sufficient {
+    color: green;
+    font-weight: bold;
+}
+
+.package-insufficient {
+    color: red;
+    font-weight: bold;
+}
