@@ -16,6 +16,10 @@ def order_list(request):
 def order_detail(request, order_id):
     order = Order.objects.get(order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).select_related('package')
+    packages_with_stock = []
+    for item in packages:
+        item.can_be_completed = item.package.quantity >= item.quantity
+        packages_with_stock.append(item)
 
     if request.method == "POST":
         form = forms.OrderStatusForm(request.POST)
@@ -57,7 +61,7 @@ def order_detail(request, order_id):
     else:
         form = forms.OrderStatusForm(instance=order)
 
-    return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages, 'status_form': form})
+    return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages_with_stock, 'stock_info' : order.items_stock_info(), 'status_form': form})
 
 @login_required(login_url="/users/login/")
 def order_new(request):

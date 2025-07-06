@@ -19,7 +19,7 @@
 
             {% for item in open_orders %}
                 {% with order=item.order %}
-                    <article class=""> 
+                    <article> 
                         -------------------------------------------------------
                         <!-- <h2>
                             <a href="{% url "orders:order_detail" order_id=order.order_id %}">
@@ -34,12 +34,12 @@
                         {% comment %} TODO: display number of packaes, priority etc {% endcomment %}
 
                         {% if item.stock_info.can_be_completed %}
-                        <p style="color:green;">
-                            Ready to complete: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} items in stock
-                        </p>
+                            <p class="package-sufficient">
+                                Ready to complete: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} positions in stock
+                            </p>
                         {% else %}
-                            <p style="color:rgb(255, 55, 0);">
-                                Cannot be completed: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} items in stock
+                            <p class="package-insufficient">
+                                Cannot be completed: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} positions in stock
                             </p>
                         {% endif %}
 
