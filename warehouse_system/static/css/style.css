@@ -5,11 +5,21 @@
 }
 
 h1 {
-    color: red;
+    color: rgb(134, 174, 255);
 }
 
 #form-error {
     color: rgb(0, 0, 0); 
     display: none;
     margin-top: 8px;
+}
+
+.package-sufficient {
+    color: green;
+    font-weight: bold;
+}
+
+.package-insufficient {
+    color: red;
+    font-weight: bold;
 }

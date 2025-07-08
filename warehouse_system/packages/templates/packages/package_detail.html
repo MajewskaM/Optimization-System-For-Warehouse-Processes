@@ -9,7 +9,7 @@
     <section>
         <h1>{{ package.name }} (#{{ package.package_id }})</h1>
         <p>Description: {{ package.description }}</p>
-        <p>Quantity: {{ package.quantity }}</p>
+        <p>In Stock Quantity: {{ package.quantity }}</p>
         <p>Location: {{ package.location }}</p>
         <p>Weight: {{ package.weight }} kg</p>
         <a href="{% url 'packages:package_edit' package_id=package.package_id %}">Edit</a> | 

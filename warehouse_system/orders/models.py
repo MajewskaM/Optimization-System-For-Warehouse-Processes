@@ -7,9 +7,13 @@ from packages.models import Package
 class Order(models.Model):
     ORDER_STATUS_CHOICES = [
         ('pending', 'Pending'), # can be processed by emplyee
-        # ('shipped', 'Shipped'), # completed but waiting for delivery track
+        # ('waitingForCollection', ''), # completed but waiting for delivery track
+        #  ('shipped', 'Shipped'), # completed but waiting for delivery track
         ('processing', 'Processing'), # employee is currently completing this order
-        ('completed', 'Completed'), # all packages are on the pallets
+        ('collected', 'Collected'), # all packages are on the pallets
+
+        # those two means that order is indeed 'closed'
+        ('completed', 'Completed'), # pallete taken by delivery track
         ('cancelled', 'Cancelled'), # not valid any more
     ]
 
@@ -17,13 +21,14 @@ class Order(models.Model):
     order_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     # TODO: create model for a company, let the user choose new company or choose from existing
     # company = models.ForeignKey(Company, on_delete=models.CASCADE), proper name: customer, requester, placed_by, buyer...
-    company = models.CharField(max_length=255, null=False, default='NoName')
+    # SET_NULL, OR PROTECT on_delete
+    company = models.CharField(max_length=255, null=False, blank=False)
     # delivery address
-    due_date = models.DateField(null=False, blank=True, default=timezone.now) # >= todays date
+    due_date = models.DateField(null=False, blank=False, default=timezone.now) # >= todays date
     
     status = models.CharField(max_length=20, choices=ORDER_STATUS_CHOICES, default='pending')
     created_at = models.DateTimeField(auto_now_add=True)
-    author = models.ForeignKey(User, on_delete=models.CASCADE, default=None)
+    author = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, null=True)
     notes = models.TextField(blank=True, null=True)
 
     # TODO: other specifications..., 
@@ -31,13 +36,33 @@ class Order(models.Model):
     # total cost, priority
     packages = models.ManyToManyField(Package, through='OrderPackage')
 
+    # data used for statistics
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='closed_orders')
+
+    # collected_at = models.DateTimeField(null=True, blank=True)
+    # collected_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='collected_orders')
+
     def __str__(self):
         return f"Order #{self.order_id} for {self.company}"
+    
+    def items_stock_info(self):
+        packages = self.orderpackage_set.select_related('package')
+        total_items = packages.count()
+        sufficient_items = sum(
+            1 for item in packages if item.package.quantity >= item.quantity
+        )
+        return {
+            'total_items': total_items,
+            'sufficient_items': sufficient_items,
+            'can_be_completed': sufficient_items == total_items,
+        }
 
 class OrderPackage(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE)
-    package = models.ForeignKey(Package, on_delete=models.CASCADE)
+    package = models.ForeignKey(Package, on_delete=models.SET_NULL, null=True)
     quantity = models.PositiveIntegerField(default=1)
 
     def __str__(self):
         return f"{self.package.name} x {self.quantity} in Order #{self.order.order_id}"
+

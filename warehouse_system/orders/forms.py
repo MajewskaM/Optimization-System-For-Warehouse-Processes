@@ -9,12 +9,13 @@ class CreateOrder(forms.ModelForm):
 
     class Meta:
         model = models.Order
-        fields = ['company', 'due_date', 'status', 'notes']
+        fields = ['company', 'due_date', 'notes']
     
     def clean_order_date(self):
         date = self.cleaned_data['order_date']
+        # TODO: where to rise Validation Errors
         if date < datetime.date.today():
-            raise ValidationError("Order date cannot be in the future.")
+            raise ValidationError("Order date cannot be in the past.")
         return date
 
 class OrderPackageForm(forms.ModelForm):
@@ -41,3 +42,8 @@ OrderPackageFormSet = forms.inlineformset_factory(
     extra=1,
     can_delete=True,
 )
+
+class OrderStatusForm(forms.ModelForm):
+    class Meta:
+        model = models.Order
+        fields = ['status']

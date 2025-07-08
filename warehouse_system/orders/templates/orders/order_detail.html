@@ -6,33 +6,58 @@
 
 {% block content %}
     <section>
-        <h1>{{ order.order_id }}, Status: {{ order.status }}</h1>
-        <h2>{{ order.due_date }}, {{ order.company }}</h2>
-        <p>Created: {{ order.created_at }} by {{ order.author }}</p>
+        
+        <h2>Name: {{ order.company }}_{{ order.due_date }}</h2>
+        <h1>Status: {{ order.status }}</h1>
+        <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
         <p>Description: {{ order.notes }}</p>
         {% comment %} display all packages included in order and all other attributes {% endcomment %}
 
         <a href="{% url 'orders:order_edit' order.order_id %}">Edit</a> |
         <a href="{% url 'orders:order_delete' order.order_id %}">Delete</a>
         
+        {% if stock_info.can_be_completed %}
+            <p class="package-sufficient">
+                Ready to complete: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
+            </p>
+        {% else %}
+            <p class="package-insufficient">
+                Cannot be completed: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
+            </p>
+        {% endif %}
+
         {% if packages %}
         <h3>Packages in this Order:</h3>
         <ul>
             {% for item in packages %}
                 <li>
+                    {{ forloop.counter }}.
                     <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}">
                         {{ item.package.name }}
                     </a>
-                     - Quantity: {{ item.quantity }}
-                     (In stock: {{ item.package.quantity }}),
-                    <!-- TODO: Display more package info! -->
-                    Location: {{ item.package.location }}
+                    - Quantity: {{ item.quantity }}
+                    (In stock: {{ item.package.quantity }}),
+                    Location: {{ item.package.location }} | 
+
+                    {% if item.can_be_completed %}
+                        <span class="package-sufficient">In stock</span>
+                    {% else %}
+                        <span class="package-insufficient">Not enough stock</span>
+                    {% endif %}
                 </li>
+                <!-- TODO: more package info after hover -->
             {% endfor %}
         </ul>
         {% else %}
             <p>No packages linked to this order.</p>
         {% endif %}
+
+        <h3>Change Order Status</h3>
+        <form method="post">
+            {% csrf_token %}
+            {{ status_form.as_p }}
+            <button type="submit">Update Status</button>
+        </form>
 
     </section>
     
