@@ -18,10 +18,27 @@ class CreateOrder(forms.ModelForm):
             raise ValidationError("Order date cannot be in the past.")
         return date
 
+class OrderPackageForm(forms.ModelForm):
+    quantity = forms.IntegerField(
+        min_value=1,
+        widget=forms.NumberInput(attrs={'min': '1'})
+    )
+
+    class Meta:
+        model = models.OrderPackage
+        fields = ['package', 'quantity']
+
+    def clean_quantity(self):
+        val = self.cleaned_data.get('quantity')
+        if val is None or val <= 0:
+            raise ValidationError("Quantity must be greater than zero.")
+        return val
+
 OrderPackageFormSet = forms.inlineformset_factory(
-    models.Order, models.OrderPackage,
+    models.Order,
+    models.OrderPackage,
+    form=OrderPackageForm,
     fields=['package', 'quantity'],
-    # form=forms.OrderPackageForm,
     extra=1,
     can_delete=True,
 )
