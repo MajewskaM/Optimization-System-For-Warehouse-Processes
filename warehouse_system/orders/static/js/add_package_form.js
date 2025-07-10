@@ -97,6 +97,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 event.target.closest(".form-row").remove();
                 updateAllForms();
             } else {
+                errorDiv.innerText = "You cannot remove all packages. At least one package is required.";
                 errorDiv.style.display = "block";
             }
         }
@@ -112,13 +113,10 @@ document.addEventListener("DOMContentLoaded", function () {
     
         forms.forEach((form) => {
             const packageInput = form.querySelector(`[name^="${prefix}"][name$="package"]`);
-            //const quantityInput = form.querySelector(`[name^="${prefix}"][name$="quantity"]`);
     
             const isPackageEmpty = !packageInput || packageInput.value.trim() === "";
-            //const isQuantityEmpty = !quantityInput || quantityInput.value.trim() === "";
             
-            //TODO: when field for quantity empty -> delete row or print error?
-            if (isPackageEmpty) { //|| isQuantityEmpty
+            if (isPackageEmpty) {
                 invalidForms.push(form);
             } else {
                 validForms++;
@@ -127,6 +125,7 @@ document.addEventListener("DOMContentLoaded", function () {
     
         if (validForms === 0) {
             e.preventDefault();
+            errorDiv.innerText = "Please select a package for each item.";
             errorDiv.style.display = "block";
         } else {
             invalidForms.forEach(form => form.remove());

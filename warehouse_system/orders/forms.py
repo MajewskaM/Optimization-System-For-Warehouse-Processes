@@ -21,7 +21,8 @@ class CreateOrder(forms.ModelForm):
 class OrderPackageForm(forms.ModelForm):
     quantity = forms.IntegerField(
         min_value=1,
-        widget=forms.NumberInput(attrs={'min': '1'})
+        required=True,
+        widget=forms.NumberInput(attrs={'min': '1', 'required': 'required'})
     )
 
     class Meta:
