@@ -60,9 +60,10 @@ class Order(models.Model):
 
 class OrderPackage(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE)
-    package = models.ForeignKey(Package, on_delete=models.SET_NULL, null=True)
+    package = models.ForeignKey(Package, on_delete=models.CASCADE)
     quantity = models.PositiveIntegerField(default=1)
-
+    is_collected = models.BooleanField(default=False)
+    
     def __str__(self):
         return f"{self.package.name} x {self.quantity} in Order #{self.order.order_id}"
 

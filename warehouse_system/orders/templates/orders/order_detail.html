@@ -36,7 +36,7 @@
                         {{ item.package.name }}
                     </a>
                     - Quantity: {{ item.quantity }}
-                    (In stock: {{ item.package.quantity }}),
+                    (Currently Available: {{ item.available_quantity }}), 
                     Location: {{ item.package.location }} | 
 
                     {% if item.can_be_completed %}
@@ -46,18 +46,45 @@
                     {% endif %}
                 </li>
                 <!-- TODO: more package info after hover -->
+                 <!-- add info that items are reserverd -->
             {% endfor %}
         </ul>
         {% else %}
             <p>No packages linked to this order.</p>
         {% endif %}
 
-        <h3>Change Order Status</h3>
+        <!-- <h3>Change Order Status</h3>
         <form method="post">
             {% csrf_token %}
             {{ status_form.as_p }}
             <button type="submit">Update Status</button>
-        </form>
+        </form> -->
+
+
+        {% if stock_info.can_be_completed and order.status == 'pending' %}
+            <form method="post" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" name="start_collecting">
+                    Start Collecting
+                </button>
+            </form>
+        {% elif order.status == 'processing' %}
+            <form method="post" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" name="start_collecting">
+                    Continue Collecting
+                </button>
+            </form>
+        {% endif %}
+
+        {% if order.status != 'cancelled' and order.status != 'completed' %}
+            <form method="post" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" name="cancel_order" onclick="return confirm('Are you sure you want to cancel this order?');">
+                    Cancel Order
+                </button>
+            </form>
+        {% endif %}
 
     </section>
     

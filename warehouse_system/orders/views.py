@@ -16,48 +16,109 @@ def order_list(request):
 def order_detail(request, order_id):
     order = Order.objects.get(order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).select_related('package')
+
     packages_with_stock = []
     for item in packages:
-        item.can_be_completed = item.package.quantity >= item.quantity
+        available = item.package.quantity - item.package.reserved_quantity
+        item.available_quantity = available
+        item.can_be_completed = available >= item.quantity
         packages_with_stock.append(item)
-
+    
     if request.method == "POST":
-        form = forms.OrderStatusForm(request.POST)
+        if 'cancel_order' in request.POST:
+            with transaction.atomic():
+                for item in packages:
+                    if item.is_collected is False:
+                        package = item.package
+                        package.reserved_quantity -= item.quantity
+                        if package.reserved_quantity < 0:
+                            package.reserved_quantity = 0 
+                        package.save()
 
-        if form.is_valid():
-            # Check stock
-            new_status = form.cleaned_data['status']
-            if new_status == 'completed':
+                    item.is_collected = False
+                    item.save()
+
+                order.status = 'cancelled'
+                order.closed_by = request.user
+                order.closed_at = timezone.now()
+                order.save()
+
+            messages.success(request, "Order has been cancelled and reservations cleared.")
+            return redirect('orders:order_detail', order_id=order.order_id)
+        
+        if 'start_collecting' in request.POST:
+            if order.status == 'processing':
+                # to not re-reserve items
+                messages.info(request, "Continuing collection.")
+                return redirect('orders:collect_package', order_id=order.order_id)
+
+            elif order.status == 'pending':
+                # reserve items only for the first time
                 insufficient_stock = []
                 for item in packages:
-                    if item.package.quantity < item.quantity:
+                    available = item.package.quantity - item.package.reserved_quantity
+                    if available < item.quantity:
                         insufficient_stock.append(
-                            f"{item.package.name} (needed: {item.quantity}, in stock: {item.package.quantity})"
+                            f"{item.package.name} (needed: {item.quantity}, available: {available}, in stock: {item.package.quantity})"
                         )
-
                 if insufficient_stock:
                     messages.error(
                         request,
-                        f"Cannot complete order, insufficient stock for: {', '.join(insufficient_stock)}"
+                        f"Cannot start collecting, insufficient stock for: {', '.join(insufficient_stock)}"
                     )
-                else:
-                    with transaction.atomic():
-                        # Reduce warehouse stock
+                    return redirect('orders:order_detail', order_id=order.order_id)
+
+                with transaction.atomic():
+                    if order.status == 'pending':
                         for item in packages:
                             package = item.package
-                            package.quantity -= item.quantity
+                            package.reserved_quantity += item.quantity
                             package.save()
-                        order.status = new_status
-                        order.closed_by = request.user
-                        order.closed_at = timezone.now()
+                            item.is_collected = False
+                            item.save()
+                        order.status = 'processing'
                         order.save()
-                    messages.success(request, "Order marked as completed and stock updated.")
-                    return redirect('orders:order_detail', order_id=order.order_id)
-            else:
-                order.status = new_status
-                order.save()
-                messages.success(request, f"Order status updated to {new_status}.")
-                return redirect('orders:order_detail', order_id=order.order_id)
+                        messages.success(request, "Started collecting. Packages reserved.")
+                    elif order.status == 'processing':
+                        messages.info(request, "Continuing collection. Packages were already reserved.")
+                return redirect('orders:collect_package', order_id=order.order_id)
+
+        # form = forms.OrderStatusForm(request.POST)
+
+        # if form.is_valid():
+        #     # Check stock
+        #     new_status = form.cleaned_data['status']
+        #     if new_status == 'completed':
+        #         insufficient_stock = []
+        #         for item in packages:
+        #             if item.package.quantity < item.quantity:
+        #                 insufficient_stock.append(
+        #                     f"{item.package.name} (needed: {item.quantity}, in stock: {item.package.quantity})"
+        #                 )
+
+        #         if insufficient_stock:
+        #             messages.error(
+        #                 request,
+        #                 f"Cannot complete order, insufficient stock for: {', '.join(insufficient_stock)}"
+        #             )
+        #         else:
+        #             with transaction.atomic():
+        #                 # Reduce warehouse stock
+        #                 for item in packages:
+        #                     package = item.package
+        #                     package.quantity -= item.quantity
+        #                     package.save()
+        #                 order.status = new_status
+        #                 order.closed_by = request.user
+        #                 order.closed_at = timezone.now()
+        #                 order.save()
+        #             messages.success(request, "Order marked as completed and stock updated.")
+        #             return redirect('orders:order_detail', order_id=order.order_id)
+        #     else:
+        #         order.status = new_status
+        #         order.save()
+        #         messages.success(request, f"Order status updated to {new_status}.")
+        #         return redirect('orders:order_detail', order_id=order.order_id)
     else:
         form = forms.OrderStatusForm(instance=order)
 
@@ -119,3 +180,57 @@ def closed_orders(request):
     return render(request, 'orders/closed_orders.html', {
         'closed_orders': closed_orders
     })
+
+@login_required(login_url="/users/login/")
+def collect_package(request, order_id):
+    order = Order.objects.get(order_id=order_id)
+    packages = OrderPackage.objects.filter(order=order).order_by('id').select_related('package')
+
+    # TODO: add logic to sort items based on graph
+    next_item = next((p for p in packages if not p.is_collected), None)
+    
+    if not next_item:
+        with transaction.atomic():
+            for item in packages:
+                package = item.package
+                package.quantity -= item.quantity
+                package.reserved_quantity -= item.quantity
+                package.save()
+            order.status = 'collected'
+            order.save()
+        messages.success(request, "Order fully collected.")
+        return redirect('orders:order_detail', order_id=order.order_id)
+
+    if request.method == "POST":
+        if 'package_collected' in request.POST:
+            next_item.is_collected = True
+            next_item.save()
+            return redirect('orders:collect_package', order_id=order_id)
+        elif 'cancel_collection' in request.POST:
+            with transaction.atomic():
+                for item in packages:
+                    if not item.is_collected:
+                        package = item.package
+                        package.reserved_quantity -= item.quantity
+                        package.save()
+                    item.is_collected = False
+                    item.save()
+                order.status = 'pending'
+                order.save()
+            messages.info(request, "Collection cancelled. Reservations cleared.")
+            return redirect('orders:order_detail', order_id=order_id)
+
+    collected_count = packages.filter(is_collected=True).count()
+    total_count = packages.count()
+
+    return render(
+        request,
+        'orders/collect_package.html',
+        {
+            'order': order,
+            'package': next_item,
+            'collected_count': collected_count,
+            'total_count': total_count,
+        }
+    )
+
