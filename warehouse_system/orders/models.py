@@ -49,6 +49,9 @@ class Order(models.Model):
     def items_stock_info(self):
         packages = self.orderpackage_set.select_related('package')
         total_items = packages.count()
+
+        #TODO works only if order is not empty -> package included (but added info below that  null=True for package)
+        
         sufficient_items = sum(
             1 for item in packages if item.package.quantity >= item.quantity
         )
