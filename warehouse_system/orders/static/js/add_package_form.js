@@ -30,47 +30,56 @@ document.addEventListener("DOMContentLoaded", function () {
         errorDiv.style.display = "none";
     }
 
-    //Function to get all alredy selected options of packages added to order
-    function getSelectedPackages() {
-        const packagesSelected = formsetDiv.querySelectorAll(`select[name$="package"]`);
-        const selected = new Set();
-        packagesSelected.forEach(select => {
-            if (select.value) {
-                selected.add(select.value);
+    //Function to get all alredy selected options of packages added to order or where quantity of package = 0
+    function getDisabledPackagesAndSelected() {
+        const allOptions = formsetDiv.querySelectorAll(`select[name$="package"] option`);
+        const outOfStock = new Set();
+        const selectedPackages = new Set();
+    
+        //Check if quantity of package in stock = 0
+        allOptions.forEach(option => {
+            const text = option.textContent;
+            const match = text.match(/\(In Stock:\s*(\d+)\)/i);
+    
+            if (match && Number(match[1]) === 0 && option.value) {
+                outOfStock.add(option.value);
             }
         });
-        return selected;
+    
+        //Check if package already selected in order
+        const selects = formsetDiv.querySelectorAll(`select[name$="package"]`);
+        selects.forEach(select => {
+            if (select.value) {
+                selectedPackages.add(select.value);
+            }
+        });
+    
+        return {outOfStock, selectedPackages};
     }
 
     function updateSelectOptions() {
-        const selected = getSelectedPackages();
-        //get all rows of packages added to order
-        const packagesSelected = formsetDiv.querySelectorAll(`select[name$="package"]`);
+        const {outOfStock, selectedPackages} = getDisabledPackagesAndSelected();
 
-        packagesSelected.forEach(select => {
+        const selects = formsetDiv.querySelectorAll(`select[name$="package"]`);
+        selects.forEach(select => {
             const currentVal = select.value;
             const options = Array.from(select.options);
 
             options.forEach(option => {
                 if (option.value === "") return;
-                if (option.value === currentVal) {
-                    option.disabled = false;
-                } else if (selected.has(option.value)) {
-                    option.disabled = true;
-                } else {
-                    option.disabled = false;
-                }
+                
+                const isOutOfStock = outOfStock.has(option.value);
+                const isAlreadySelected = selectedPackages.has(option.value) && option.value !== currentVal;
+                option.disabled = isOutOfStock || isAlreadySelected;
             });
         });
     }
-
     
     formsetDiv.addEventListener("change", function (e) {
         if (e.target.matches(`select[name$="package"]`)) {
             updateSelectOptions();
         }
     });
-
 
     //Add another form by clicking "Add another package"
     addFormButton.addEventListener("click", function () {
@@ -97,6 +106,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 event.target.closest(".form-row").remove();
                 updateAllForms();
             } else {
+                errorDiv.innerText = "You cannot remove all packages. At least one package is required.";
                 errorDiv.style.display = "block";
             }
         }
@@ -112,13 +122,10 @@ document.addEventListener("DOMContentLoaded", function () {
     
         forms.forEach((form) => {
             const packageInput = form.querySelector(`[name^="${prefix}"][name$="package"]`);
-            //const quantityInput = form.querySelector(`[name^="${prefix}"][name$="quantity"]`);
     
             const isPackageEmpty = !packageInput || packageInput.value.trim() === "";
-            //const isQuantityEmpty = !quantityInput || quantityInput.value.trim() === "";
             
-            //TODO: when field for quantity empty -> delete row or print error?
-            if (isPackageEmpty) { //|| isQuantityEmpty
+            if (isPackageEmpty) {
                 invalidForms.push(form);
             } else {
                 validForms++;
@@ -127,6 +134,7 @@ document.addEventListener("DOMContentLoaded", function () {
     
         if (validForms === 0) {
             e.preventDefault();
+            errorDiv.innerText = "Please select a package for each item.";
             errorDiv.style.display = "block";
         } else {
             invalidForms.forEach(form => form.remove());
