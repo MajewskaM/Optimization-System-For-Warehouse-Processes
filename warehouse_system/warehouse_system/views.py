@@ -2,53 +2,83 @@
 from orders.models import Order, OrderPackage
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
-from django.db.models import Case, When, Value, IntegerField, Sum, F, Q
+from django.db.models import F, Value, IntegerField, Sum, Case, When, Q, ExpressionWrapper
+from django.db.models.functions import Coalesce, Greatest, Least
+
 
 @login_required(login_url="/users/login/")
 def main_dashboard(request):
     order_status = request.GET.get('order_status', 'open')
-
-    if order_status == 'open':
-        open_orders = (
-            Order.objects.filter(closed_at__isnull=True)
-            .annotate(
-                status_priority=Case(
-                    When(status='collected', then=Value(1)),
-                    When(status='processing', then=Value(2)),
-                    When(status='pending', then=Value(3)),
-                    default=Value(4),
+    open_orders = (
+        Order.objects.filter(closed_at__isnull=True)
+        .annotate(
+            available_diff=ExpressionWrapper(
+                F('orderpackage__package__quantity') -
+                Coalesce(F('orderpackage__package__reserved_quantity'), Value(0)) -
+                F('orderpackage__quantity'),
+                output_field=IntegerField()
+            )
+        )
+        .annotate(
+            status_priority=Case(
+                When(status='collected', then=Value(1)),
+                When(status='processing', then=Value(2)),
+                When(status='pending', then=Value(3)),
+                default=Value(4),
+                output_field=IntegerField(),
+            ),
+            num_packages_can_be_completed=Sum(
+                Case(
+                    When(
+                        Q(available_diff__gte=0),
+                        then=Value(1)
+                    ),
+                    default=Value(0),
                     output_field=IntegerField()
-                ),
-                total_required=Sum('orderpackage__quantity'),
-                total_available=Sum(
-                    Case(
-                        When(
-                            Q(orderpackage__package__quantity__gte=F('orderpackage__quantity') + F('orderpackage__package__reserved_quantity')),
-                            then=F('orderpackage__quantity')
-                        ),
-                        When(
-                            Q(orderpackage__package__quantity__lt=F('orderpackage__quantity') + F('orderpackage__package__reserved_quantity')),
-                            then=F('orderpackage__package__quantity') - F('orderpackage__package__reserved_quantity')
-                        ),
-                        default=Value(0),
-                        output_field=IntegerField()
-                    )
+                )
+            ),
+            total_items_missing=Sum(
+                Case(
+                    When(
+                        Q(available_diff__lt=0),
+                        then=ExpressionWrapper(
+                            F('orderpackage__quantity') -
+                            (F('orderpackage__package__quantity') -
+                             Coalesce(F('orderpackage__package__reserved_quantity'), Value(0))),
+                            output_field=IntegerField()
+                        )
+                    ),
+                    default=Value(0),
+                    output_field=IntegerField()
                 )
             )
-            .order_by('due_date', 'status_priority', 'total_available')
         )
+        .order_by(
+            'due_date',
+            'status_priority',
+            '-num_packages_can_be_completed',
+            'total_items_missing'
+        )
+    )
 
-        open_orders_with_progress = []
-        for order in open_orders:
-            open_orders_with_progress.append({
-                'order': order,
-                'stock_info': order.items_stock_info()
-            })
 
-        closed_orders = []
-    else:
-        open_orders_with_progress = []
-        closed_orders = Order.objects.filter(closed_at__isnull=False).order_by('-closed_at')
+    for order in open_orders:
+        print(f"Order ID: {order.company}")
+        print(f"  Due date: {order.due_date}")
+        print(f"  Status: {order.status}")
+        print(f"  Status Priority: {order.status_priority}")
+        print(f"  Num packages can be completed: {order.num_packages_can_be_completed}")
+        print(f"  Total total_items_missing: {order.total_items_missing}")
+        print("---")
+
+    closed_orders = Order.objects.filter(closed_at__isnull=False).order_by('-closed_at')
+
+    open_orders_with_progress = []
+    for order in open_orders:
+        open_orders_with_progress.append({
+            'order': order,
+            'stock_info': order.items_stock_info()
+        })
 
     context = {
         'order_status': order_status,
