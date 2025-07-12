@@ -6,11 +6,49 @@ from . import forms
 from django.db import transaction
 from django.contrib import messages
 from django.utils import timezone
-
+from django.db.models import Case, When, Value, IntegerField, BooleanField, F, Sum, ExpressionWrapper
 @login_required(login_url="/users/login/")
 def order_list(request):
-    orders = Order.objects.all().order_by('due_date')
-    return render(request, 'orders/orders_list.html', {'orders':orders})
+    orders = (
+        Order.objects.all()
+        .annotate(
+            status_priority=Case(
+                When(status='collected', then=Value(1)),
+                When(status='processing', then=Value(2)),
+                When(status='pending', then=Value(3)),
+                default=Value(4),
+                output_field=IntegerField()
+            ),
+            total_required=Sum('orderpackage__quantity'),
+            total_available=Sum(
+                ExpressionWrapper(
+                    Case(
+                        When(
+                            (F('orderpackage__package__quantity') - F('orderpackage__package__reserved_quantity')) >= F('orderpackage__quantity'),
+                            then=F('orderpackage__quantity')
+                        ),
+                        When(
+                            (F('orderpackage__package__quantity') - F('orderpackage__package__reserved_quantity')) < F('orderpackage__quantity'),
+                            then=(F('orderpackage__package__quantity') - F('orderpackage__package__reserved_quantity'))
+                        ),
+                        default=Value(0),
+                    ),
+                    output_field=IntegerField()
+                )
+            )
+        )
+        .order_by(
+            'due_date',
+            'status_priority',
+            '-total_available',
+        )
+    )
+    
+    for o in orders:
+        print(o.status, o.status_priority)
+
+    return render(request, 'orders/orders_list.html', {'orders': orders})
+
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
