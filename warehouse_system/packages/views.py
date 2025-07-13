@@ -11,6 +11,16 @@ def package_list(request):
 @login_required(login_url="/users/login/")
 def package_detail(request, package_id):
     package = Package.objects.get(package_id=package_id)
+    package.available_quantity = package.quantity - package.reserved_quantity
+    package.reserved_elsewhere = [
+        {
+            'order_id': order.order.order_id,
+            'company': order.order.company,
+            'due_date': order.order.due_date,
+            'quantity': order.quantity,
+        }
+        for order in package.reserved_orders()
+    ]
     return render(request, "packages/package_detail.html", {"package": package})
 
 #TODO: change status - quantity, add given package type to order

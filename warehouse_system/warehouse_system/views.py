@@ -1,10 +1,10 @@
 #from django.http import HttpResponse
-from orders.models import Order
+from orders.models import Order, OrderPackage
 from django.utils import timezone
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Value, IntegerField, Sum, Case, When, Q, ExpressionWrapper
-from django.db.models.functions import Coalesce, Greatest, Least
+from django.db.models.functions import Coalesce
 
 
 @login_required(login_url="/users/login/")
@@ -74,7 +74,7 @@ def main_dashboard(request):
 
     closed_orders = Order.objects.filter(closed_at__isnull=False).order_by('-closed_at')
     today = timezone.now().date()
-    
+
     open_orders_with_progress = []
     for order in open_orders:
         if order.due_date and order.due_date < today and order.status not in ('completed', 'cancelled'):
@@ -82,11 +82,21 @@ def main_dashboard(request):
             order.overdue_days = (today - order.due_date).days
         else:
             order.is_overdue = False
+        
+        packages = OrderPackage.objects.filter(order=order).select_related('package')
+        order.reserved = False
+        for item in packages:
+            available = item.package.quantity - item.package.reserved_quantity
+            item.available_quantity = available
+            item.can_be_completed = available >= item.quantity
+            item.reserved_for_this_order = item.quantity if order.status == 'processing' else 0
+            if item.package.reserved_orders():
+                order.reserved = True
+                break
         open_orders_with_progress.append({
             'order': order,
             'stock_info': order.items_stock_info()
         })
-            
     context = {
         'order_status': order_status,
         'open_orders': open_orders_with_progress,

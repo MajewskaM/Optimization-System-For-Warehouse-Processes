@@ -16,14 +16,23 @@
         <a href="{% url 'orders:order_edit' order.order_id %}">Edit</a> |
         <a href="{% url 'orders:order_delete' order.order_id %}">Delete</a>
         
-        {% if stock_info.can_be_completed %}
-            <p class="package-sufficient">
-                Ready to complete: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
-            </p>
-        {% else %}
-            <p class="package-insufficient">
-                Cannot be completed: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
-            </p>
+        {% if order.status != 'processing' %}
+
+            {% if stock_info.can_be_completed %}
+                <p class="package-sufficient">
+                    Ready to complete: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
+                </p>
+            {% else %}
+                <p class='{% if stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}'>
+                    Cannot be completed: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
+                {% if order.reserved and order.status != 'processing' %}
+                    <span class="warning-font">
+                        (some items reserved for other orders)
+                    </span>
+                {% endif %}
+
+                </p>
+            {% endif %}
         {% endif %}
 
         {% if packages %}
@@ -37,15 +46,27 @@
                     </a>
 
                     - Quantity: {{ item.quantity }}
-                    (Currently Available: {{ item.available_quantity }} 
+                    (Currently Available: {{ item.available_quantity }}
                     {% if order.status == 'processing' %}
                         | 
                         <span class="some-package-sufficient">
                             Reserved for this order: {{ item.reserved_for_this_order }}
                         </span>
+                        ),
+                        Location: {{ item.package.location }}
+                    {% else %}
+                        ),
                         
+                        Location: {{ item.package.location }} | 
+                        {% if item.can_be_completed %}
+                            <span class="package-sufficient">In stock</span>
+                        {% else %}
+                            <span class="package-insufficient">Not enough stock</span>
+                        {% endif %}
                     {% endif %}
-                    ),
+                    
+
+                    
 
                     {% if item.reserved_elsewhere %}
                         <p class="warning-font">
@@ -64,14 +85,7 @@
                             </ul>
                         </p>
                     {% endif %}
-
-                    Location: {{ item.package.location }}
-
-                    {% if item.can_be_completed %}
-                        <span class="package-sufficient">In stock</span>
-                    {% else %}
-                        <span class="package-insufficient">Not enough stock</span>
-                    {% endif %}
+                    
                 </li>
                 <!-- TODO: more package info after hover -->
                  <!-- add info that items are reserverd -->
