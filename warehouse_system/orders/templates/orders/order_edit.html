@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
-{% load static %}
 {% load tz %}
+{% load static %}
 {% load l10n %}
 
 {% block title %}
@@ -54,6 +54,6 @@
             <button type="submit">Save</button>
             <a href="{% url 'orders:order_detail' order_id=order.order_id %}">Cancel</a>
         </form>
-        <script src="{% static 'js/add_package_form.js' %}"></script>
+        <script src="{% static 'js/order_package_form_functionality.js' %}"></script>
     </section>
 {% endblock %}
