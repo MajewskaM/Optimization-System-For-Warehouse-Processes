@@ -15,7 +15,16 @@
         <a href="{% url 'packages:package_detail' package_id=package.package_id %}">
           {{ package.name }}
         </a> |
-        Qty: {{ package.quantity }}, Warehouse Location: {{ package.location }}
+        {% if package.quantity != 0 %}
+            <span class="package-sufficient">
+                Qty: {{ package.quantity }}
+            </span>|
+        {% else %}
+            <span class="package-insufficient">
+                Qty: {{ package.quantity }}
+            </span>|
+        {% endif %}
+        Warehouse Location: {{ package.location }}
       </li>
       {% endfor %}
     </ul>
