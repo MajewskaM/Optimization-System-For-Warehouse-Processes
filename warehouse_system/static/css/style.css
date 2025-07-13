@@ -23,3 +23,8 @@ h1 {
     color: red;
     font-weight: bold;
 }
+
+.some-package-sufficient {
+    color: rgb(255, 115, 0);
+    font-weight: bold;
+}

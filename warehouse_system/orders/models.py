@@ -3,6 +3,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
 from packages.models import Package
+from django.db import transaction
 
 class Order(models.Model):
     ORDER_STATUS_CHOICES = [
@@ -60,6 +61,21 @@ class Order(models.Model):
             'sufficient_items': sufficient_items,
             'can_be_completed': sufficient_items == total_items,
         }
+
+    def cancel_collection(self):
+        with transaction.atomic():
+            for item in self.packages:
+                if not item.is_collected:
+                    package = item.package
+                    package.reserved_quantity -= item.quantity
+                    # TODO: double check if it can be reserved
+                    # if package.reserved_quantity < 0:
+                    #     package.reserved_quantity = 0
+                    package.save()
+                item.is_collected = False
+                item.save()
+            self.status = 'pending'
+            self.save()
 
 class OrderPackage(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE)

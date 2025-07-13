@@ -38,7 +38,7 @@
                                 Ready to complete: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} positions in stock
                             </p>
                         {% else %}
-                            <p class="package-insufficient">
+                            <p class='{% if item.stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}'>
                                 Cannot be completed: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} positions in stock
                             </p>
                         {% endif %}
