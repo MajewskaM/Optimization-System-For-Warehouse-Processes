@@ -27,7 +27,13 @@
                             </a>
                         </h2> -->
                         <a href="{% url "orders:order_detail" order_id=order.order_id %}">
-                            <h2>{{ order.company }}_{{ order.due_date }}</h2>
+                            <h2>{{ order.company }}_{{ order.due_date }}
+                                {% if order.due_date < today and order.status != 'completed' and order.status != 'cancelled' %}
+                                    <p class="overdue-warning">
+                                        This order is OVERDUE!
+                                    </p>
+                                {% endif %}
+                            </h2>
                         </a>
                         <h1>{{ order.status }}</h1>
                         <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
