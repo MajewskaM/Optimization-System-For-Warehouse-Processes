@@ -54,7 +54,7 @@ class Order(models.Model):
         #TODO works only if order is not empty -> package included (but added info below that  null=True for package)
         
         sufficient_items = sum(
-            1 for item in packages if item.package.quantity >= item.quantity
+            1 for item in packages if (item.package.quantity - item.package.reserved_quantity) >= item.quantity
         )
         return {
             'total_items': total_items,
@@ -64,7 +64,7 @@ class Order(models.Model):
 
     def cancel_collection(self):
         with transaction.atomic():
-            for item in self.packages:
+            for item in self.orderpackage_set.select_related('package'):
                 if not item.is_collected:
                     package = item.package
                     package.reserved_quantity -= item.quantity

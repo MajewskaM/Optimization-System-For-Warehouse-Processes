@@ -18,6 +18,19 @@ def order_detail(request, order_id):
         item.available_quantity = available
         item.can_be_completed = available >= item.quantity
         item.reserved_for_this_order = item.quantity if order.status == 'processing' else 0
+        reserved_in_orders = (
+            item.package.reserved_orders()
+            .exclude(order=order) # exclude current order
+        )
+        item.reserved_elsewhere = [
+            {
+                'order_id': order.order.order_id,
+                'company': order.order.company,
+                'due_date': order.order.due_date,
+                'quantity': order.quantity,
+            }
+            for order in reserved_in_orders
+        ]
         packages_with_stock.append(item)
     
     if request.method == "POST":

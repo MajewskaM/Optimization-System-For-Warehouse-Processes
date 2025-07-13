@@ -73,18 +73,23 @@ def main_dashboard(request):
     #     print("---")
 
     closed_orders = Order.objects.filter(closed_at__isnull=False).order_by('-closed_at')
-
+    today = timezone.now().date()
+    
     open_orders_with_progress = []
     for order in open_orders:
+        if order.due_date and order.due_date < today and order.status not in ('completed', 'cancelled'):
+            order.is_overdue = True
+            order.overdue_days = (today - order.due_date).days
+        else:
+            order.is_overdue = False
         open_orders_with_progress.append({
             'order': order,
             'stock_info': order.items_stock_info()
         })
-
+            
     context = {
         'order_status': order_status,
         'open_orders': open_orders_with_progress,
         'closed_orders': closed_orders,
-        'today': timezone.now().date(),
     }
     return render(request, 'main_dashboard.html', context)

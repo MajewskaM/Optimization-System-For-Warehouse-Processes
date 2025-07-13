@@ -43,8 +43,28 @@
                         <span class="some-package-sufficient">
                             Reserved for this order: {{ item.reserved_for_this_order }}
                         </span>
+                        
                     {% endif %}
                     ),
+
+                    {% if item.reserved_elsewhere %}
+                        <p class="warning-font">
+                            Reserved for other orders:
+                            <ul>
+                                {% for o in item.reserved_elsewhere %}
+                                    <li>
+                                        -
+                                        <strong> {{ o.quantity }} reserved </strong> for order:
+                                        <a href="{% url 'orders:order_detail' order_id=o.order_id %}">
+                                                ({{ o.company }}) due {{ o.due_date }}
+                                        </a>
+                                        
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </p>
+                    {% endif %}
+
                     Location: {{ item.package.location }}
 
                     {% if item.can_be_completed %}

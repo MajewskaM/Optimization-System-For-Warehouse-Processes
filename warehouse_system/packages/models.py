@@ -17,3 +17,15 @@ class Package(models.Model):
     
     def __str__(self):
         return f"{self.name} (In Stock: {self.quantity})"
+    
+    def reserved_orders(self):
+        return (
+            self.orderpackage_set
+                .select_related('order')
+                .filter(
+                    order__status='processing'
+                )
+        )
+
+    def total_reserved_quantity(self):
+        return sum(order.quantity for order in self.reserved_orders())
