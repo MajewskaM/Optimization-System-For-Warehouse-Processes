@@ -143,4 +143,25 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     updateSelectOptions();
+
+    function applySelect2() {
+        $('.select-package').select2({
+            width: '100%',
+            placeholder: 'Select a package',
+            allowClear: true
+        });
+    }
+    
+    // Initial run
+    document.addEventListener("DOMContentLoaded", function () {
+        applySelect2();
+    
+        // Reapply Select2 to cloned fields
+        document.getElementById("add-form").addEventListener("click", function () {
+            setTimeout(() => {
+                applySelect2();
+            }, 0); // run after clone is appended
+        });
+    });
+    
 });

@@ -1,5 +1,6 @@
 {% extends "layout.html" %}
 {% load tz %}
+{% load static %}
 {% load l10n %}
 
 {% block title %}
@@ -33,23 +34,26 @@
 
             <h3>Packages in this Order</h3>
             {{ formset.management_form }}
-            <div id="">
+            <div id="formset" data-prefix="{{ formset.prefix }}">
                 {% for form in formset %}
-                    <div class="">
+                    <div class="form-row">
                         {{ form.id }}
                         {{ form.package.label_tag }} {{ form.package }}
                         {{ form.quantity.label_tag }} {{ form.quantity }}
                         {{ form.package.errors }}
                         {{ form.quantity.errors }}
                         {{ form.id.errors }}
+                        <button type="button" class="remove-form">Remove</button>
                     </div>
                 {% endfor %}
             </div>
-            <!-- TODO: possibility to add more fields to input items -->
+            <div id="form-error"></div>
+            
             <button type="button" id="add-form">Add another package</button>
 
             <button type="submit">Save</button>
             <a href="{% url 'orders:order_detail' order_id=order.order_id %}">Cancel</a>
         </form>
+        <script src="{% static 'js/order_package_form_functionality.js' %}"></script>
     </section>
 {% endblock %}

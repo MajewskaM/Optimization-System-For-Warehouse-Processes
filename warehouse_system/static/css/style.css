@@ -12,6 +12,7 @@ h1 {
     color: rgb(0, 0, 0); 
     display: none;
     margin-top: 8px;
+    color: red;
 }
 
 .package-sufficient {
