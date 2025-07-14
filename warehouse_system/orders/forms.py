@@ -28,7 +28,10 @@ class OrderPackageForm(forms.ModelForm):
     class Meta:
         model = models.OrderPackage
         fields = ['package', 'quantity']
-
+        widgets = {
+            'package': forms.Select(attrs={'class': 'select-package'}),
+        }
+    
     def clean_quantity(self):
         val = self.cleaned_data.get('quantity')
         if val is None or val <= 0:

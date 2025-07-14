@@ -29,3 +29,7 @@ h1 {
     color: rgb(255, 115, 0);
     font-weight: bold;
 }
+
+.form-row .select2-container {
+    width: 25% !important;
+}

@@ -74,27 +74,12 @@ document.addEventListener("DOMContentLoaded", function () {
             });
         });
     }
-    
+
+
     formsetDiv.addEventListener("change", function (e) {
         if (e.target.matches(`select[name$="package"]`)) {
             updateSelectOptions();
         }
-    });
-
-    //Add another form by clicking "Add another package"
-    addFormButton.addEventListener("click", function () {
-        hideError();
-
-        const lastForm = formsetDiv.querySelector(".form-row:last-child");
-        const newForm = lastForm.cloneNode(true);
-
-        newForm.querySelectorAll("input, select, textarea").forEach((el) => {
-            el.value = "";
-        });
-
-        formsetDiv.appendChild(newForm);
-        updateAllForms();
-        updateSelectOptions();
     });
 
     //Remove form by clicking "Remove"
@@ -144,24 +129,40 @@ document.addEventListener("DOMContentLoaded", function () {
 
     updateSelectOptions();
 
+    //Select2 <- using jQuery plugin
+    function bindSelect2Events() {
+        $('.select-package').on('select2:select select2:unselect', function () {
+            updateSelectOptions();
+        });
+    }
+
     function applySelect2() {
         $('.select-package').select2({
-            width: '100%',
             placeholder: 'Select a package',
             allowClear: true
         });
+        bindSelect2Events();
     }
+    applySelect2();
+
+    //Adding new package to order (by clicking "Add another package")
+    addFormButton.addEventListener("click", function () {
+        hideError();
     
-    // Initial run
-    document.addEventListener("DOMContentLoaded", function () {
+        $('.select-package').select2('destroy');
+    
+        const lastForm = formsetDiv.querySelector(".form-row:last-child");
+        const newForm = lastForm.cloneNode(true);
+    
+        newForm.querySelectorAll("input, select, textarea").forEach(el => el.value = "");
+        newForm.querySelectorAll('.select2-container').forEach(el => el.remove());
+    
+        formsetDiv.appendChild(newForm); //append new row for new package to add to order
+    
+        updateAllForms();
+        updateSelectOptions();
+
+        //apply select2 to all rows again
         applySelect2();
-    
-        // Reapply Select2 to cloned fields
-        document.getElementById("add-form").addEventListener("click", function () {
-            setTimeout(() => {
-                applySelect2();
-            }, 0); // run after clone is appended
-        });
     });
-    
 });
