@@ -16,14 +16,23 @@
         <a href="{% url 'orders:order_edit' order.order_id %}">Edit</a> |
         <a href="{% url 'orders:order_delete' order.order_id %}">Delete</a>
         
-        {% if stock_info.can_be_completed %}
-            <p class="package-sufficient">
-                Ready to complete: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
-            </p>
-        {% else %}
-            <p class="package-insufficient">
-                Cannot be completed: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
-            </p>
+        {% if order.status != 'processing' %}
+
+            {% if stock_info.can_be_completed %}
+                <p class="package-sufficient">
+                    Ready to complete: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
+                </p>
+            {% else %}
+                <p class='{% if stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}'>
+                    Cannot be completed: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
+                {% if order.reserved and order.status != 'processing' %}
+                    <span class="warning-font">
+                        (some items reserved for other orders)
+                    </span>
+                {% endif %}
+
+                </p>
+            {% endif %}
         {% endif %}
 
         {% if packages %}
@@ -35,29 +44,93 @@
                     <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}">
                         {{ item.package.name }}
                     </a>
-                    - Quantity: {{ item.quantity }}
-                    (In stock: {{ item.package.quantity }}),
-                    Location: {{ item.package.location }} | 
 
-                    {% if item.can_be_completed %}
-                        <span class="package-sufficient">In stock</span>
+                    - Quantity: {{ item.quantity }}
+                    (Currently Available: {{ item.available_quantity }}
+                    {% if order.status == 'processing' %}
+                        | 
+                        <span class="some-package-sufficient">
+                            Reserved for this order: {{ item.reserved_for_this_order }}
+                        </span>
+                        ),
+                        Location: {{ item.package.location }}
                     {% else %}
-                        <span class="package-insufficient">Not enough stock</span>
+                        ),
+                        
+                        Location: {{ item.package.location }} | 
+                        {% if item.can_be_completed %}
+                            <span class="package-sufficient">In stock</span>
+                        {% else %}
+                            <span class="package-insufficient">Not enough stock</span>
+                        {% endif %}
                     {% endif %}
+                    
+
+                    
+
+                    {% if item.reserved_elsewhere %}
+                        <p class="warning-font">
+                            Reserved for other orders:
+                            <ul>
+                                {% for o in item.reserved_elsewhere %}
+                                    <li>
+                                        -
+                                        <strong> {{ o.quantity }} reserved </strong> for order:
+                                        <a href="{% url 'orders:order_detail' order_id=o.order_id %}">
+                                                ({{ o.company }}) due {{ o.due_date }}
+                                        </a>
+                                        
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </p>
+                    {% endif %}
+                    
                 </li>
                 <!-- TODO: more package info after hover -->
+                 <!-- add info that items are reserverd -->
             {% endfor %}
         </ul>
         {% else %}
             <p>No packages linked to this order.</p>
         {% endif %}
 
-        <h3>Change Order Status</h3>
+        <!-- <h3>Change Order Status</h3>
         <form method="post">
             {% csrf_token %}
             {{ status_form.as_p }}
             <button type="submit">Update Status</button>
-        </form>
+        </form> -->
+
+
+        {% if stock_info.can_be_completed and order.status == 'pending' %}
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" name="start_collecting">
+                    Start Collecting
+                </button>
+            </form>
+        {% elif order.status == 'processing' %}
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" name="start_collecting">
+                    Continue Collecting
+                </button>
+            </form>
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collection?')">Cancel Collection</button>
+            </form>
+        {% endif %}
+
+        {% if order.status != 'cancelled' and order.status != 'completed' %}
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" name="cancel_order" onclick="return confirm('Are you sure you want to cancel this order?');">
+                    Cancel Order
+                </button>
+            </form>
+        {% endif %}
 
     </section>
     

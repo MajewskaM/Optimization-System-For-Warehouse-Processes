@@ -9,11 +9,31 @@
     <section>
         <h1>{{ package.name }} (#{{ package.package_id }})</h1>
         <p>Description: {{ package.description }}</p>
-        <p>In Stock Quantity: {{ package.quantity }}</p>
+        <p>In Stock Quantity: {{ package.quantity }} (Currently Available: {{ package.available_quantity }})</p>
+        
+        {% if package.reserved_elsewhere %}
+            <p class="warning-font">
+                Amount reserved for orders:
+                <ul>
+                    {% for o in package.reserved_elsewhere %}
+                        <li>
+                            -
+                            <strong> {{ o.quantity }} reserved </strong> for order:
+                            <a href="{% url 'orders:order_detail' order_id=o.order_id %}">
+                                    ({{ o.company }}) due {{ o.due_date }}
+                            </a>
+                            
+                        </li>
+                    {% endfor %}
+                </ul>
+            </p>
+        {% endif %}
         <p>Location: {{ package.location }}</p>
         <p>Weight: {{ package.weight }} kg</p>
         <a href="{% url 'packages:package_edit' package_id=package.package_id %}">Edit</a> | 
         <a href="{% url 'packages:package_delete' package_id=package.package_id %}">Delete</a>
+
+        
     </section>
     
 {% endblock %}
