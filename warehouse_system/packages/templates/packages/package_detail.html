@@ -9,7 +9,17 @@
     <section>
         <h1>{{ package.name }} (#{{ package.package_id }})</h1>
         <p>Description: {{ package.description }}</p>
-        <p>In Stock Quantity: {{ package.quantity }} (Currently Available: {{ package.available_quantity }})</p>
+        <p> 
+            {% if stock_status == "insufficient" %}
+                <span class="package-insufficient">In Stock Quantity: {{ package.quantity }}</span>
+            {% elif stock_status == "low" %}
+                <span class="some-package-sufficient">In Stock Quantity: {{ package.quantity }}</span>
+            {% else %}
+                <span class="package-sufficient">In Stock Quantity: {{ package.quantity }}</span>
+            {% endif %}
+
+            (Currently Available: {{ package.available_quantity }})
+        </p>
         
         {% if package.reserved_elsewhere %}
             <p class="warning-font">

@@ -1,35 +1,64 @@
 {% extends "layout.html" %}
 
 {% block title %}
-  Warehouse Status
+    Warehouse Status
 {% endblock %}
 
 {% block content %}
-  <section>
-    <h1>Warehouse Packages</h1>
+    <section>
+        <h1>Warehouse Packages</h1>
+        
+        <div>
+            <a href="?tab=inventory{% if query %}&q={{ query }}{% endif %}" {% if tab == "inventory" %}style="font-weight: bold"{% endif %}>Inventory View</a> |
+            <a href="?tab=shortages{% if query %}&q={{ query }}{% endif %}" {% if tab == "shortages" %}style="font-weight: bold"{% endif %}>Shortages Only</a>
+        </div><br>
 
-    {% comment %} TODO: search engine {% endcomment %}
-    <ul>
-      {% for package in packages %}
-      <li>
-        <a href="{% url 'packages:package_detail' package_id=package.package_id %}">
-          {{ package.name }}
-        </a> |
-        {% if package.quantity != 0 %}
-            <span class="package-sufficient">
-                Qty: {{ package.quantity }}
-            </span>|
+        {% if tab == 'shortages' %}
+            <h2>Shortage Packages (Low / No Stock)</h2>
+            {% if shortage_packages %}
+                <ul>
+                    {% for item in shortage_packages %}
+                    <li>
+                        <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}">{{ item.package.name }}</a> |
+                        {{ item.status_message }} (Qty: {{ item.package.quantity }}) |
+                        Location: {{ item.package.location }}
+                        {% if item.status_key == 'insufficient' %}
+                            <span class='package-insufficient'>
+                                → No stock
+                            </span>
+                        {% elif item.status_key == 'low' %}
+                            <span class='some-package-sufficient'>
+                                → Low stock
+                            </span>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>No shortages found.</p>
+            {% endif %}
         {% else %}
-            <span class="package-insufficient">
-                Qty: {{ package.quantity }}
-            </span>|
+            <h2>Full Inventory</h2>
+            {% if all_packages %}
+                <ul>
+                    {% for item in all_packages %}
+                        <li>
+                            <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}">{{ item.package.name }}</a> |
+                            {{ item.status_message }} (Qty: {{ item.package.quantity }}) |
+                            Location: {{ item.package.location }}
+                            {% if item.status_key == 'insufficient' %}
+                                <span class='package-insufficient'> → No stock</span>
+                            {% elif item.status_key == 'low' %}
+                                <span class='some-package-sufficient'> → Low stock</span>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>No packages available.</p>
+            {% endif %}
         {% endif %}
-        Warehouse Location: {{ package.location }}
-      </li>
-      {% endfor %}
-    </ul>
-  <a href="{% url 'packages:package_new' %}">Create New Package</a>
-
-  </section>
-  
+        
+        <a href="{% url 'packages:package_new' %}">Create New Package</a>
+    </section>
 {% endblock %}
