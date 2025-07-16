@@ -6,8 +6,15 @@
 
 {% block content %}
     <section>
-        <h1>Warehouse Packages</h1>
+        <h1>Warehouse Packages</h1><br>
         
+
+        <form method="get" action="">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            <input type="text" name="q" placeholder="Search packages" value="{{ query }}">
+            <button type="submit">Search</button>
+        </form>
+
         <div>
             <a href="?tab=inventory{% if query %}&q={{ query }}{% endif %}" {% if tab == "inventory" %}style="font-weight: bold"{% endif %}>Inventory View</a> |
             <a href="?tab=shortages{% if query %}&q={{ query }}{% endif %}" {% if tab == "shortages" %}style="font-weight: bold"{% endif %}>Shortages Only</a>

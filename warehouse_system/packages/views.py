@@ -6,6 +6,7 @@ from . import forms
 
 @login_required(login_url="/users/login/")
 def package_list(request):
+    query = request.GET.get("q","")
     tab = request.GET.get("tab","inventory")
 
     inventory_ = Package.objects.annotate(
@@ -16,6 +17,9 @@ def package_list(request):
             output_field=CharField()
         )
     ).order_by("name")
+
+    if query:
+        inventory_ = inventory_.filter(name__icontains=query)
     
     if tab == "shortages":
         shortages = inventory_.filter(
@@ -34,6 +38,7 @@ def package_list(request):
 
         return render(request, "packages/package_list.html", {
             "tab": tab,
+            "query":query,
             "shortage_packages": package_items
         })
 
@@ -48,6 +53,7 @@ def package_list(request):
 
     return render(request, "packages/package_list.html", {
         "tab": tab,
+        "query":query,
         "all_packages": all_items
     })
 
