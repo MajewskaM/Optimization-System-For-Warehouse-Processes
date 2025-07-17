@@ -30,9 +30,18 @@
         {% endif %}
         <p>Location: {{ package.location }}</p>
         <p>Weight: {{ package.weight }} kg</p>
-        <a href="{% url 'packages:package_edit' package_id=package.package_id %}">Edit</a> | 
-        <a href="{% url 'packages:package_delete' package_id=package.package_id %}">Delete</a>
+        <p>Dimensions: {{ package.length }} x {{ package.width }} x {{ package.height }} cm</p>
 
+        <a href="{% url 'packages:package_edit' package_id=package.package_id %}">Edit</a> |
+        
+        <!-- TODO: LIMIT ONLY FOR ADMINS -->
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" name="delete_package" onclick="return confirm('Are you sure you want to delete this package type from stock?');">
+                Remove package from stock
+            </button>
+        </form>
+        
         
     </section>
     

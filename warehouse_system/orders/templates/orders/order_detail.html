@@ -12,9 +12,6 @@
         <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
         <p>Description: {{ order.notes }}</p>
         {% comment %} display all packages included in order and all other attributes {% endcomment %}
-
-        <a href="{% url 'orders:order_edit' order.order_id %}">Edit</a> |
-        <a href="{% url 'orders:order_delete' order.order_id %}">Delete</a>
         
         {% if order.status != 'processing' %}
 
@@ -130,6 +127,9 @@
                     Cancel Order
                 </button>
             </form>
+            <a href="{% url 'orders:order_edit' order.order_id %}">
+                Edit
+            </a>
         {% endif %}
 
     </section>
