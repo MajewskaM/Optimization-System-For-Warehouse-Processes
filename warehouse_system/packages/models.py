@@ -35,7 +35,13 @@ class Package(models.Model):
         super().clean()
         for dim in [self.length, self.width, self.height]:
             if dim is not None and dim <= 0:
-                raise ValidationError("All dimensions must be positive integers.")
+                if dim == self.length:
+                    dim_name = 'length'
+                if dim == self.width:
+                    dim_name = 'width'
+                if dim == self.height:
+                    dim_name = 'height'
+                raise ValidationError({dim_name: "Dimension must be positive integer."})
             
         if self.weight <= 0:
             raise ValidationError({'weight': "Weight must be greater than 0."})
