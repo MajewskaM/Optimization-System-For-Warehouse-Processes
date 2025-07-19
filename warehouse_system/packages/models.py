@@ -14,6 +14,7 @@ class Package(models.Model):
     length = models.PositiveIntegerField()
     width = models.PositiveIntegerField()
     height = models.PositiveIntegerField()
+    stock_limit = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     author = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, null=True, related_name='created_packages')
 
@@ -30,6 +31,14 @@ class Package(models.Model):
                     order__status='processing'
                 )
         )
+
+    def stock_status(self):
+        if self.quantity == 0:
+            return "insufficient", "No item in stock"
+        elif self.quantity < self.stock_limit:
+            return "low", "Low stock"
+        else:
+            return "sufficient", "Stock available"
 
     # Funtion to display user-friendly validation messages of the package fields
     def clean(self):

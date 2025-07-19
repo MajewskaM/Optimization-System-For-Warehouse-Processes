@@ -1,12 +1,61 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
+from django.db.models import Case, When, Value, CharField, F, IntegerField, Q
 from .models import Package
 from . import forms
 
 @login_required(login_url="/users/login/")
 def package_list(request):
-    packages = Package.objects.all().order_by('name')
-    return render(request, "packages/package_list.html", {"packages": packages})
+    query = request.GET.get("q","")
+    tab = request.GET.get("tab","inventory")
+
+    inventory_ = Package.objects.annotate(
+        stock_status_state = Case(
+            When(quantity=0, then=Value("insufficient")),
+            When(quantity__lt=F("stock_limit"), then=(Value("low-stock"))),
+            default=Value("sufficient"),
+            output_field=CharField()
+        )
+    ).order_by("name")
+
+    if query:
+        inventory_ = inventory_.filter(name__icontains=query)
+    
+    if tab == "shortages":
+        shortages = inventory_.filter(
+            Q(stock_status_state="insufficient") | Q(stock_status_state="low-stock")
+        )
+        package_items = []
+        for pkg in shortages:
+            status_key, status_message = pkg.stock_status()
+            package_items.append({
+                "package": pkg, 
+                "status_message": status_message, 
+                "status_key": status_key
+            })
+        
+        package_items = sorted(package_items, key=lambda x: x['status_key'])
+
+        return render(request, "packages/package_list.html", {
+            "tab": tab,
+            "query":query,
+            "shortage_packages": package_items
+        })
+
+    all_items = []
+    for pkg in inventory_:
+        status_key, status_message = pkg.stock_status()
+        all_items.append({
+            "package": pkg,
+            "status_message": status_message,
+            "status_key": status_key,
+        })
+
+    return render(request, "packages/package_list.html", {
+        "tab": tab,
+        "query":query,
+        "all_packages": all_items
+    })
 
 # TODO: additional security from deletion, addition of new packages types
 @login_required(login_url="/users/login/")
@@ -28,7 +77,13 @@ def package_detail(request, package_id):
         }
         for order in package.reserved_orders()
     ]
-    return render(request, "packages/package_detail.html", {"package": package})
+
+    status_key, status_message = package.stock_status()
+
+    return render(request, "packages/package_detail.html", {
+        "package": package,
+        "stock_status": status_key
+    })
 
 # TODO: additional security from deletion, addition of new packages types
 @login_required(login_url="/users/login/")

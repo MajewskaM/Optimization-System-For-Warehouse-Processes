@@ -7,6 +7,7 @@ class CreatePackage(forms.ModelForm):
     
     class Meta:
         model = Package
+<<<<<<< HEAD
         fields = ['name', 'description', 'quantity', 'location', 'weight', 'length', 'width', 'height']
         labels = {
             'quantity': 'In Stock Quantity', 
@@ -61,3 +62,9 @@ class CreatePackage(forms.ModelForm):
     #         if not re.match(r'^[A-Z]+\d+(-\d+)?$', location):
     #             raise forms.ValidationError("Location format is invalid. Use formats like A1, B5-12.")
     #     return location
+=======
+        fields = ['name', 'description', 'quantity', 'stock_limit', 'location', 'weight']
+        labels = {
+            'quantity': 'In Stock Quantity','stock_limit': 'Minimum inventory', 'weight' : 'Weight of single item', 'location' : 'Warehouse Location'
+        }
+>>>>>>> origin/devel
