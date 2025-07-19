@@ -60,9 +60,7 @@ def main_dashboard(request):
             '-num_packages_can_be_completed',
             'total_items_missing'
         )
-        .distinct()
     )
-    print(open_orders)
     closed_orders = Order.objects.filter(closed_at__isnull=False).order_by('-closed_at')
     today = timezone.now().date()
 

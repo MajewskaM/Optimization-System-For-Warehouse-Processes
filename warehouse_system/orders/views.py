@@ -37,13 +37,18 @@ def order_detail(request, order_id):
         if 'cancel_order' in request.POST:
             with transaction.atomic():
                 for item in packages:
-                    if item.is_collected is False:
-                        package = item.package
+                    package = item.package
+                    if item.is_collected:
+                        package.quantity += item.quantity
+                        messages.success(request, "Order has been cancelled and items returned to stock.")
+                    else:
                         package.reserved_quantity -= item.quantity
                         if package.reserved_quantity < 0:
                             package.reserved_quantity = 0
-                        package.save()
+                        messages.success(request, "Order has been cancelled and reservations cleared.")
+                    package.save()
 
+                    # reset colection flag
                     item.is_collected = False
                     item.save()
 
@@ -52,7 +57,7 @@ def order_detail(request, order_id):
                 order.closed_at = timezone.now()
                 order.save()
 
-            messages.success(request, "Order has been cancelled and reservations cleared.")
+            
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'start_collecting' in request.POST:
@@ -96,43 +101,14 @@ def order_detail(request, order_id):
             order.cancel_collection()
             messages.info(request, "Collection cancelled. Reservations cleared.")
             return redirect('orders:order_detail', order_id=order.order_id)
-
-        # form = forms.OrderStatusForm(request.POST)
-
-        # if form.is_valid():
-        #     # Check stock
-        #     new_status = form.cleaned_data['status']
-        #     if new_status == 'completed':
-        #         insufficient_stock = []
-        #         for item in packages:
-        #             if item.package.quantity < item.quantity:
-        #                 insufficient_stock.append(
-        #                     f"{item.package.name} (needed: {item.quantity}, in stock: {item.package.quantity})"
-        #                 )
-
-        #         if insufficient_stock:
-        #             messages.error(
-        #                 request,
-        #                 f"Cannot complete order, insufficient stock for: {', '.join(insufficient_stock)}"
-        #             )
-        #         else:
-        #             with transaction.atomic():
-        #                 # Reduce warehouse stock
-        #                 for item in packages:
-        #                     package = item.package
-        #                     package.quantity -= item.quantity
-        #                     package.save()
-        #                 order.status = new_status
-        #                 order.closed_by = request.user
-        #                 order.closed_at = timezone.now()
-        #                 order.save()
-        #             messages.success(request, "Order marked as completed and stock updated.")
-        #             return redirect('orders:order_detail', order_id=order.order_id)
-        #     else:
-        #         order.status = new_status
-        #         order.save()
-        #         messages.success(request, f"Order status updated to {new_status}.")
-        #         return redirect('orders:order_detail', order_id=order.order_id)
+        
+        if 'complete_order' in request.POST:
+            order.status = 'completed'
+            order.closed_by = request.user
+            order.closed_at = timezone.now()
+            order.save()
+            messages.info(request, "Moved to closed orders.")
+            return redirect('orders:order_detail', order_id=order.order_id)
     else:
         form = forms.OrderStatusForm(instance=order)
 

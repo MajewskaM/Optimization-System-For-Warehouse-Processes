@@ -11,9 +11,8 @@
         <h1>Status: {{ order.status }}</h1>
         <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
         <p>Description: {{ order.notes }}</p>
-        {% comment %} display all packages included in order and all other attributes {% endcomment %}
-        
-        {% if order.status != 'processing' %}
+
+        {% if order.status == 'pending' %}
 
             {% if stock_info.can_be_completed %}
                 <p class="package-sufficient">
@@ -54,17 +53,16 @@
                     {% else %}
                         ),
                         
-                        Location: {{ item.package.location }} | 
-                        {% if item.can_be_completed %}
-                            <span class="package-sufficient">In stock</span>
-                        {% else %}
-                            <span class="package-insufficient">Not enough stock</span>
+                        Location: {{ item.package.location }} |
+                        {% if order.status == 'pending' %}
+                            {% if item.can_be_completed %}
+                                <span class="package-sufficient">In stock</span>
+                            {% else %}
+                                <span class="package-insufficient">Not enough stock</span>
+                            {% endif %}
                         {% endif %}
                     {% endif %}
                     
-
-                    
-
                     {% if item.reserved_elsewhere %}
                         <p class="warning-font">
                             Reserved for other orders:
@@ -84,21 +82,11 @@
                     {% endif %}
                     
                 </li>
-                <!-- TODO: more package info after hover -->
-                 <!-- add info that items are reserverd -->
             {% endfor %}
         </ul>
         {% else %}
             <p>No packages linked to this order.</p>
         {% endif %}
-
-        <!-- <h3>Change Order Status</h3>
-        <form method="post">
-            {% csrf_token %}
-            {{ status_form.as_p }}
-            <button type="submit">Update Status</button>
-        </form> -->
-
 
         {% if stock_info.can_be_completed and order.status == 'pending' %}
             <form method="post">
@@ -118,6 +106,11 @@
                 {% csrf_token %}
                 <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collection?')">Cancel Collection</button>
             </form>
+        {% elif order.status == 'collected' %}
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" name="complete_order">Complete order</button>
+            </form>
         {% endif %}
 
         {% if order.status != 'cancelled' and order.status != 'completed' %}
@@ -127,9 +120,12 @@
                     Cancel Order
                 </button>
             </form>
-            <a href="{% url 'orders:order_edit' order.order_id %}">
-                Edit Order
-            </a>
+
+            {% if order.status == 'pending' %}
+                <a href="{% url 'orders:order_edit' order.order_id %}">
+                    Edit Order
+                </a>
+            {% endif %}
         {% endif %}
 
     </section>

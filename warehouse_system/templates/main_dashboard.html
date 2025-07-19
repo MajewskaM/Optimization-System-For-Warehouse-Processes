@@ -21,11 +21,6 @@
                 {% with order=item.order %}
                     <article> 
                         -------------------------------------------------------
-                        <!-- <h2>
-                            <a href="{% url "orders:order_detail" order_id=order.order_id %}">
-                                {{ order.order_id }}
-                            </a>
-                        </h2> -->
                         <a href="{% url "orders:order_detail" order_id=order.order_id %}">
                             <h2>{{ order.company }}_{{ order.due_date }}</h2>
                             {% if order.is_overdue %}
@@ -37,9 +32,8 @@
                         </a>
                         <h1>{{ order.status }}</h1>
                         <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
-                        {% comment %} TODO: display number of packaes, priority etc {% endcomment %}
-                        
-                        {% if order.status != 'processing' and order.status != 'collected' %}
+
+                        {% if order.status == 'pending' %}
 
                             {% if item.stock_info.can_be_completed %}
                                 <p class="package-sufficient">
@@ -71,16 +65,16 @@
             {% for order in closed_orders %}
                 <article>
                     -------------------------------------------------------
-                    <h2>
-                    <!-- <a href="{% url "orders:order_detail" order_id=order.order_id %}">
-                        {{ order.order_id }}
-                    </a> -->
-                    </h2>
-                    <!-- <a href="{% url "orders:order_detail" order_id=order.order_id %}">
-                        <h2>{{ order.company }}_{{ order.due_date }}</h2>
-                    </a> NO OPTION TO EDIT CLOSED ORDERS! -->
                     <h2>{{ order.company }}_{{ order.due_date }}</h2>
-                    <h1>{{ order.status }}</h1>
+                    {% if order.status == 'completed' %}
+                        <span class="order-completed">
+                            {{ order.status }}
+                        </span>
+                    {% elif order.status == 'cancelled' %}
+                        <span class="order-cancelled">
+                            {{ order.status }}
+                        </span>
+                    {% endif %}
                     <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
                     <p><strong>Closed at:</strong> {{ order.closed_at }} by {{ order.closed_by }}</p>
                 </article>

@@ -15,12 +15,12 @@ h1 {
     color: red;
 }
 
-.package-sufficient {
+.package-sufficient, .order-completed {
     color: green;
     font-weight: bold;
 }
 
-.package-insufficient {
+.package-insufficient, .order-cancelled {
     color: red;
     font-weight: bold;
 }
