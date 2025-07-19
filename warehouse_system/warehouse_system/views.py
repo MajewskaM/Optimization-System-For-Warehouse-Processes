@@ -61,17 +61,6 @@ def main_dashboard(request):
             'total_items_missing'
         )
     )
-
-
-    # for order in open_orders:
-    #     print(f"Order ID: {order.company}")
-    #     print(f"  Due date: {order.due_date}")
-    #     print(f"  Status: {order.status}")
-    #     print(f"  Status Priority: {order.status_priority}")
-    #     print(f"  Num packages can be completed: {order.num_packages_can_be_completed}")
-    #     print(f"  Total total_items_missing: {order.total_items_missing}")
-    #     print("---")
-
     closed_orders = Order.objects.filter(closed_at__isnull=False).order_by('-closed_at')
     today = timezone.now().date()
 

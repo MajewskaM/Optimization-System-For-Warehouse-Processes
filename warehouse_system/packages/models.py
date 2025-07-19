@@ -1,19 +1,23 @@
 from django.db import models
 import uuid
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+import re
 
 class Package(models.Model):
     package_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True, null=True)
     quantity = models.PositiveIntegerField(default=0)
-    location = models.CharField(max_length=255)  # location in warehouse, 
-    weight = models.FloatField(default=0) #TODO checks >0
-    # TODO: format of data (kg, location, dimensions) to be definied later, adding help text for users
-    # TODO: dimensions = models.CharField(max_length=100, help_text="e.g., 30x20x15 cm (x,y,z)", blank=True)
+    location = models.CharField(max_length=255)  # location in warehouse TODO: format to be validated!/ choose on a map?
+    weight = models.FloatField(default=0)
+    length = models.PositiveIntegerField()
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
     stock_limit = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
-    author = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, null=True)
+    author = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, null=True, related_name='created_packages')
+
     reserved_quantity = models.PositiveIntegerField(default=0)
     
     def __str__(self):
@@ -36,5 +40,34 @@ class Package(models.Model):
         else:
             return "sufficient", "Stock available"
 
-    def total_reserved_quantity(self):
-        return sum(order.quantity for order in self.reserved_orders())
+    # Funtion to display user-friendly validation messages of the package fields
+    def clean(self):
+        super().clean()
+        for dim in [self.length, self.width, self.height]:
+            if dim is not None and dim <= 0:
+                if dim == self.length:
+                    dim_name = 'length'
+                if dim == self.width:
+                    dim_name = 'width'
+                if dim == self.height:
+                    dim_name = 'height'
+                raise ValidationError({dim_name: "Dimension must be positive integer."})
+            
+        if self.weight <= 0:
+            raise ValidationError({'weight': "Weight must be greater than 0."})
+
+        if self.quantity < 0:
+            raise ValidationError({'quantity': "Quantity value must be greater/equal 0."})
+
+        # TODO: to be established, validate location format (e.g., A1, B5-12, etc.) 
+        if not re.match(r'^[A-Z]+\d+(-\d+)?$', self.location):
+            raise ValidationError({'location': "Location format is invalid. Use formats like A1, B5-12."})
+
+        # Ensure unique name
+        if Package.objects.exclude(pk=self.pk).filter(name__iexact=self.name).exists():
+            raise ValidationError({'name': "Package with this name already exist. Provide unique name."})
+    
+    # Ensure we call clean function each time we save package
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)

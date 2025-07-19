@@ -37,13 +37,18 @@ def order_detail(request, order_id):
         if 'cancel_order' in request.POST:
             with transaction.atomic():
                 for item in packages:
-                    if item.is_collected is False:
-                        package = item.package
+                    package = item.package
+                    if item.is_collected:
+                        package.quantity += item.quantity
+                        messages.success(request, "Order has been cancelled and items returned to stock.")
+                    else:
                         package.reserved_quantity -= item.quantity
                         if package.reserved_quantity < 0:
-                            package.reserved_quantity = 0 
-                        package.save()
+                            package.reserved_quantity = 0
+                        messages.success(request, "Order has been cancelled and reservations cleared.")
+                    package.save()
 
+                    # reset colection flag
                     item.is_collected = False
                     item.save()
 
@@ -52,7 +57,7 @@ def order_detail(request, order_id):
                 order.closed_at = timezone.now()
                 order.save()
 
-            messages.success(request, "Order has been cancelled and reservations cleared.")
+            
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'start_collecting' in request.POST:
@@ -94,45 +99,16 @@ def order_detail(request, order_id):
 
         if 'cancel_collection' in request.POST:
             order.cancel_collection()
-            messages.info(request, "Collection cancelled. Reservations cleared.")
+            messages.info(request, "Collection cancelled. Reservations cleared, items returned to stock.")
             return redirect('orders:order_detail', order_id=order.order_id)
-
-        # form = forms.OrderStatusForm(request.POST)
-
-        # if form.is_valid():
-        #     # Check stock
-        #     new_status = form.cleaned_data['status']
-        #     if new_status == 'completed':
-        #         insufficient_stock = []
-        #         for item in packages:
-        #             if item.package.quantity < item.quantity:
-        #                 insufficient_stock.append(
-        #                     f"{item.package.name} (needed: {item.quantity}, in stock: {item.package.quantity})"
-        #                 )
-
-        #         if insufficient_stock:
-        #             messages.error(
-        #                 request,
-        #                 f"Cannot complete order, insufficient stock for: {', '.join(insufficient_stock)}"
-        #             )
-        #         else:
-        #             with transaction.atomic():
-        #                 # Reduce warehouse stock
-        #                 for item in packages:
-        #                     package = item.package
-        #                     package.quantity -= item.quantity
-        #                     package.save()
-        #                 order.status = new_status
-        #                 order.closed_by = request.user
-        #                 order.closed_at = timezone.now()
-        #                 order.save()
-        #             messages.success(request, "Order marked as completed and stock updated.")
-        #             return redirect('orders:order_detail', order_id=order.order_id)
-        #     else:
-        #         order.status = new_status
-        #         order.save()
-        #         messages.success(request, f"Order status updated to {new_status}.")
-        #         return redirect('orders:order_detail', order_id=order.order_id)
+        
+        if 'complete_order' in request.POST:
+            order.status = 'completed'
+            order.closed_by = request.user
+            order.closed_at = timezone.now()
+            order.save()
+            messages.info(request, "Moved to closed orders.")
+            return redirect('orders:order_detail', order_id=order.order_id)
     else:
         form = forms.OrderStatusForm(instance=order)
 
@@ -143,7 +119,8 @@ def order_new(request):
     if request.method == "POST":
         form = forms.CreateOrder(request.POST, request.FILES)
         order = Order()
-        formset = forms.OrderPackageFormSet(request.POST, instance=order)
+        formset_class = forms.get_order_package_formset(instance=order)
+        formset = formset_class(request.POST, instance=order)
 
         if form.is_valid() and formset.is_valid():
             # save with user
@@ -155,7 +132,8 @@ def order_new(request):
             return redirect('main_dashboard')
     else:
         form = forms.CreateOrder()
-        formset = forms.OrderPackageFormSet()
+        formset_class = forms.get_order_package_formset()
+        formset = formset_class()
     return render(request, 'orders/order_new.html', { 'form' : form, 'formset' : formset})
 
 # TODO: save edit history
@@ -165,28 +143,18 @@ def order_edit(request, order_id):
 
     if request.method == "POST":
         form = forms.CreateOrder(request.POST, instance=order)
-        formset = forms.OrderPackageFormSet(request.POST, instance=order)
+        formset_class = forms.get_order_package_formset(instance=order)
+        formset = formset_class(request.POST, instance=order)
         if form.is_valid() and formset.is_valid():
             form.save()
             formset.save()
             return redirect('orders:order_detail', order_id=order.order_id)
     else:
         form = forms.CreateOrder(instance=order)
-        formset = forms.OrderPackageFormSet(instance=order)
+        formset_class = forms.get_order_package_formset(instance=order)
+        formset = formset_class(instance=order)
 
     return render(request, 'orders/order_edit.html', { 'form': form, 'formset':formset, 'order': order})
-
-
-@login_required(login_url="/users/login/")
-def order_delete(request, order_id):
-    order = Order.objects.get(order_id=order_id)
-
-    if request.method == "POST":
-        order.delete()
-        return redirect('main_dashboard')
-
-    return render(request, 'orders/order_confirm_delete.html', { 'order': order })
-
 
 @login_required(login_url="/users/login/")
 def closed_orders(request):
@@ -211,6 +179,8 @@ def collect_package(request, order_id):
                 package.reserved_quantity -= item.quantity
                 package.save()
             order.status = 'collected'
+            order.collected_by = request.user
+            order.collected_at = timezone.now()
             order.save()
         messages.success(request, "Order fully collected.")
         return redirect('orders:order_detail', order_id=order.order_id)
