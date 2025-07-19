@@ -41,7 +41,7 @@ def order_detail(request, order_id):
                         package = item.package
                         package.reserved_quantity -= item.quantity
                         if package.reserved_quantity < 0:
-                            package.reserved_quantity = 0 
+                            package.reserved_quantity = 0
                         package.save()
 
                     item.is_collected = False

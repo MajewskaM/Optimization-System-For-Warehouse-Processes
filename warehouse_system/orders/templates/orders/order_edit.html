@@ -14,22 +14,28 @@
             {% csrf_token %}
             {% now "Y-m-d" as today %}
             {% for field in form %}
-            <p>
-                {{ field.label_tag }}
-                {% if field.field.widget.input_type == "date" %}
-                    <input
-                        type="date"
-                        name="{{ field.html_name }}"
-                        id="{{ field.id_for_label }}"
-                        value="{{ field.value|date:'Y-m-d' }}"
-                        min="{{ today }}"
-                    >
-                {% else %}
-                    {{ field }}
+                {% if field.name != "confirm_past_due" %}
+                    <p>
+                        {{ field.label_tag }}
+                        {{ field }}
+                        {{ field.errors }}
+                    </p>
                 {% endif %}
-                {{ field.errors }}
-            </p>
             {% endfor %}
+
+            <!-- {% if not form.hide_confirm %}
+                <p>
+                    {{ form.confirm_past_due }} {{ form.confirm_past_due.label_tag }}
+                    {{ form.confirm_past_due.errors }}
+                </p>
+            {% endif %} -->
+            
+            
+            <p id="confirm-container">
+                {{ form.confirm_past_due }} {{ form.confirm_past_due.label_tag }}
+                {{ form.confirm_past_due.errors }}
+            </p>
+
 
 
             <h3>Packages in this Order</h3>
@@ -55,5 +61,6 @@
             <a href="{% url 'orders:order_detail' order_id=order.order_id %}">Cancel</a>
         </form>
         <script src="{% static 'js/order_package_form_functionality.js' %}"></script>
+        <script src="{% static 'js/reload_confirm_past_due_date.js' %}"></script>
     </section>
 {% endblock %}
