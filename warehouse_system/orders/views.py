@@ -176,18 +176,6 @@ def order_edit(request, order_id):
 
     return render(request, 'orders/order_edit.html', { 'form': form, 'formset':formset, 'order': order})
 
-
-@login_required(login_url="/users/login/")
-def order_delete(request, order_id):
-    order = Order.objects.get(order_id=order_id)
-
-    if request.method == "POST":
-        order.delete()
-        return redirect('main_dashboard')
-
-    return render(request, 'orders/order_confirm_delete.html', { 'order': order })
-
-
 @login_required(login_url="/users/login/")
 def closed_orders(request):
     closed_orders = Order.objects.filter(status__in=['completed', 'cancelled']).order_by('-closed_at', 'status')
@@ -211,6 +199,8 @@ def collect_package(request, order_id):
                 package.reserved_quantity -= item.quantity
                 package.save()
             order.status = 'collected'
+            order.collected_by = request.user
+            order.collected_at = timezone.now()
             order.save()
         messages.success(request, "Order fully collected.")
         return redirect('orders:order_detail', order_id=order.order_id)

@@ -15,7 +15,8 @@ class Package(models.Model):
     width = models.PositiveIntegerField()
     height = models.PositiveIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
-    author = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, null=True)
+    author = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, null=True, related_name='created_packages')
+
     reserved_quantity = models.PositiveIntegerField(default=0)
     
     def __str__(self):
