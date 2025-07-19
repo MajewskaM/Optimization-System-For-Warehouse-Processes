@@ -33,3 +33,7 @@ h1 {
 .form-row .select2-container {
     width: 25% !important;
 }
+
+input[type=checkbox][name$="-DELETE"] {
+    display: none;
+}

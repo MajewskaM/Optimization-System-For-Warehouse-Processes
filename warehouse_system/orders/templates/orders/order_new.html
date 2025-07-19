@@ -12,9 +12,7 @@
         <h1>Creating new order</h1>
         <form class="" action="{% url 'orders:order_new' %}" method="post" enctype="multipart/form-data">
             {% csrf_token %}
-            <!-- {{ form.as_p }} -->
-            
-            <!-- validate that entered date is not later than today's date  -->
+
             {% now "Y-m-d" as today %}
             {% for field in form %}
                 <p>
@@ -35,6 +33,7 @@
                 <div class="form-row">
                     {{ form.package.label_tag }} {{ form.package }}
                     {{ form.quantity.label_tag }} {{ form.quantity }}
+                    {{ form.DELETE }}
                     <button type="button" class="remove-form">Remove</button>
                 </div>
                 {% endfor %}

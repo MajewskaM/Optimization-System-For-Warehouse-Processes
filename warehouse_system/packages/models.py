@@ -11,6 +11,7 @@ class Package(models.Model):
     weight = models.FloatField(default=0) #TODO checks >0
     # TODO: format of data (kg, location, dimensions) to be definied later, adding help text for users
     # TODO: dimensions = models.CharField(max_length=100, help_text="e.g., 30x20x15 cm (x,y,z)", blank=True)
+    stock_limit = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     author = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, null=True)
     reserved_quantity = models.PositiveIntegerField(default=0)
@@ -26,6 +27,14 @@ class Package(models.Model):
                     order__status='processing'
                 )
         )
+
+    def stock_status(self):
+        if self.quantity == 0:
+            return "insufficient", "No item in stock"
+        elif self.quantity < self.stock_limit:
+            return "low", "Low stock"
+        else:
+            return "sufficient", "Stock available"
 
     def total_reserved_quantity(self):
         return sum(order.quantity for order in self.reserved_orders())

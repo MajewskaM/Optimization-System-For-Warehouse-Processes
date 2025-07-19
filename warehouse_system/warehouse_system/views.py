@@ -93,10 +93,10 @@ def main_dashboard(request):
             if item.package.reserved_orders():
                 order.reserved = True
                 break
-    open_orders_with_progress.append({
-        'order': order,
-        'stock_info': order.items_stock_info()
-    })
+        open_orders_with_progress.append({
+            'order': order,
+            'stock_info': order.items_stock_info()
+        })
     
     context = {
         'order_status': order_status,

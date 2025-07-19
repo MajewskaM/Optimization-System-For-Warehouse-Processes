@@ -5,17 +5,17 @@ from django.core.exceptions import ValidationError
 from time import timezone
 
 class CreateOrder(forms.ModelForm):
-    due_date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}), required=True)
+    due_date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date', 'min': datetime.date.today().isoformat()}), required=True)
 
     class Meta:
         model = models.Order
         fields = ['company', 'due_date', 'notes']
     
     def clean_order_date(self):
-        date = self.cleaned_data['order_date']
+        date = self.cleaned_data['due_date']
         # TODO: where to rise Validation Errors
         if date < datetime.date.today():
-            raise ValidationError("Order date cannot be in the past.")
+            raise ValidationError("Due date cannot be in the past.")
         return date
 
 class OrderPackageForm(forms.ModelForm):
