@@ -99,7 +99,7 @@ def order_detail(request, order_id):
 
         if 'cancel_collection' in request.POST:
             order.cancel_collection()
-            messages.info(request, "Collection cancelled. Reservations cleared.")
+            messages.info(request, "Collection cancelled. Reservations cleared, items returned to stock.")
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'complete_order' in request.POST:

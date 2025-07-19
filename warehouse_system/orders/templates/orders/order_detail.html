@@ -111,6 +111,10 @@
                 {% csrf_token %}
                 <button type="submit" name="complete_order">Complete order</button>
             </form>
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collected status?')">Cancel Collected Status</button>
+            </form>
         {% endif %}
 
         {% if order.status != 'cancelled' and order.status != 'completed' %}

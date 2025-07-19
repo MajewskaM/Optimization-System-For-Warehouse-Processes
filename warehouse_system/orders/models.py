@@ -56,12 +56,19 @@ class Order(models.Model):
         }
 
     def cancel_collection(self):
+
         with transaction.atomic():
             for item in self.orderpackage_set.select_related('package'):
-                if not item.is_collected:
-                    package = item.package
+                package = item.package
+                if item.is_collected:
+                    package.quantity += item.quantity
+                else:
                     package.reserved_quantity -= item.quantity
-                    package.save()
+                    if package.reserved_quantity < 0:
+                        package.reserved_quantity = 0
+                package.save()
+
+                # reset colection flag
                 item.is_collected = False
                 item.save()
             self.status = 'pending'
