@@ -12,21 +12,21 @@
         <h1>Creating new order</h1>
         <form class="" action="{% url 'orders:order_new' %}" method="post" enctype="multipart/form-data">
             {% csrf_token %}
-            <!-- {{ form.as_p }} -->
-            
-            <!-- validate that entered date is not later than today's date  -->
             {% now "Y-m-d" as today %}
             {% for field in form %}
-                <p>
-                    {{ field.label_tag }}
-                    {% if field.field.widget.input_type == "date" %}
-                        <input type="date" name="{{ field.html_name }}" value="{{ field.value|default_if_none:'' }}" min="{{ today }}">
-                    {% else %}
+                {% if field.name != "confirm_past_due" %}
+                    <p>
+                        {{ field.label_tag }}
                         {{ field }}
-                    {% endif %}
-                    {{ field.errors }}
-                </p>
+                        {{ field.errors }}
+                    </p>
+                {% endif %}
             {% endfor %}
+            
+            <p id="confirm-container">
+                {{ form.confirm_past_due }} {{ form.confirm_past_due.label_tag }}
+                {{ form.confirm_past_due.errors }}
+            </p>
 
             <h3>Packages in this Order</h3>
             {{ formset.management_form }}
@@ -44,9 +44,10 @@
             
             <button type="button" id="add-form">Add another package</button> 
 
-            <button class="">Create order</button>
+            <button type="submit">Create order</button>
         </form>
         <script src="{% static 'js/order_package_form_functionality.js' %}"></script>
+        <script src="{% static 'js/reload_confirm_past_due_date.js' %}"></script>
     </section>
 {% endblock %}
 

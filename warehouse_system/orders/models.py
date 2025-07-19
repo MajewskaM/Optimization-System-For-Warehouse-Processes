@@ -71,8 +71,9 @@ class Order(models.Model):
         super().clean()
 
         # If the order exists in DB, check if it has at least one package
-        if self.pk and not self.orderpackage_set.exists():
-            raise ValidationError("Order must contain at least one package.")
+        if self.pk and self.__class__.objects.filter(pk=self.pk).exists():
+            if not self.orderpackage_set.exists():
+                raise ValidationError("Order must contain at least one package.")
         
 class OrderPackage(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE)
@@ -80,6 +81,10 @@ class OrderPackage(models.Model):
     quantity = models.PositiveIntegerField(default=1)
     is_collected = models.BooleanField(default=False)
     
+    # to ensure that this combination is unique
+    class Meta:
+        unique_together = ('order', 'package')
+
     def __str__(self):
         return f"{self.package.name} x {self.quantity} in Order #{self.order.order_id}"
     
@@ -92,3 +97,10 @@ class OrderPackage(models.Model):
         super().clean()
         if self.quantity <= 0:
             raise ValidationError({'quantity': "You must order at least 1 unit of this package."})
+        
+        if self.order and self.order.pk:
+            existing = OrderPackage.objects.filter(order=self.order, package=self.package)
+            if self.pk:
+                existing = existing.exclude(pk=self.pk)
+            if existing.exists():
+                raise ValidationError({'package': "This package is already added to this order."})

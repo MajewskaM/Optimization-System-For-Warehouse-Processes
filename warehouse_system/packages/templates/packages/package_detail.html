@@ -32,7 +32,7 @@
         <p>Weight: {{ package.weight }} kg</p>
         <p>Dimensions: {{ package.length }} x {{ package.width }} x {{ package.height }} cm</p>
 
-        <a href="{% url 'packages:package_edit' package_id=package.package_id %}">Edit</a> |
+        <a href="{% url 'packages:package_edit' package_id=package.package_id %}">Edit Package</a> |
         
         <!-- TODO: LIMIT ONLY FOR ADMINS -->
         <form method="post">

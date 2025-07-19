@@ -143,7 +143,8 @@ def order_new(request):
     if request.method == "POST":
         form = forms.CreateOrder(request.POST, request.FILES)
         order = Order()
-        formset = forms.OrderPackageFormSet(request.POST, instance=order)
+        formset_class = forms.get_order_package_formset(instance=order)
+        formset = formset_class(request.POST, instance=order)
 
         if form.is_valid() and formset.is_valid():
             # save with user
@@ -155,7 +156,8 @@ def order_new(request):
             return redirect('main_dashboard')
     else:
         form = forms.CreateOrder()
-        formset = forms.OrderPackageFormSet()
+        formset_class = forms.get_order_package_formset()
+        formset = formset_class()
     return render(request, 'orders/order_new.html', { 'form' : form, 'formset' : formset})
 
 # TODO: save edit history
@@ -165,14 +167,16 @@ def order_edit(request, order_id):
 
     if request.method == "POST":
         form = forms.CreateOrder(request.POST, instance=order)
-        formset = forms.OrderPackageFormSet(request.POST, instance=order)
+        formset_class = forms.get_order_package_formset(instance=order)
+        formset = formset_class(request.POST, instance=order)
         if form.is_valid() and formset.is_valid():
             form.save()
             formset.save()
             return redirect('orders:order_detail', order_id=order.order_id)
     else:
         form = forms.CreateOrder(instance=order)
-        formset = forms.OrderPackageFormSet(instance=order)
+        formset_class = forms.get_order_package_formset(instance=order)
+        formset = formset_class(instance=order)
 
     return render(request, 'orders/order_edit.html', { 'form': form, 'formset':formset, 'order': order})
 

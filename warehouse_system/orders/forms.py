@@ -2,6 +2,7 @@ from . import models
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.utils.timezone import is_naive
 
 class CreateOrder(forms.ModelForm):
     due_date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}), required=True)
@@ -13,12 +14,15 @@ class CreateOrder(forms.ModelForm):
     class Meta:
         model = models.Order
         fields = ['company', 'due_date', 'notes']
-    
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        # Add custom visibility flag instead of removing field
-        due_date = self.initial.get('due_date') or self.instance.due_date
+        due_date = self.initial.get('due_date') or getattr(self.instance, 'due_date', None)
+
+        if due_date and isinstance(due_date, timezone.datetime):
+            due_date = due_date.date()
+
         self.hide_confirm = False
         if due_date and due_date >= timezone.now().date():
             self.hide_confirm = True
@@ -29,7 +33,10 @@ class CreateOrder(forms.ModelForm):
         due_date = cleaned_data.get('due_date')
         confirm = cleaned_data.get('confirm_past_due')
 
-        if due_date and due_date < timezone.now().date() and not confirm:
+        if due_date and isinstance(due_date, timezone.datetime):
+            due_date = due_date.date()
+
+        if not confirm and due_date and due_date < timezone.now().date():
             self.add_error('confirm_past_due', "You must confirm that the due date is in the past.")
 
 class OrderPackageForm(forms.ModelForm):
@@ -51,15 +58,18 @@ class OrderPackageForm(forms.ModelForm):
         if val is None or val <= 0:
             raise ValidationError("Quantity must be greater than zero.")
         return val
+    
+# Shows 1 extra blank form only when creating a new order
+def get_order_package_formset(instance=None):
 
-OrderPackageFormSet = forms.inlineformset_factory(
-    models.Order,
-    models.OrderPackage,
-    form=OrderPackageForm,
-    fields=['package', 'quantity'],
-    extra=0,
-    can_delete=True,
-)
+    return forms.inlineformset_factory(
+        models.Order,
+        models.OrderPackage,
+        form=OrderPackageForm,
+        fields=['package', 'quantity'],
+        extra=1 if instance is None else 0,
+        can_delete=True
+    )
 
 class OrderStatusForm(forms.ModelForm):
     class Meta:

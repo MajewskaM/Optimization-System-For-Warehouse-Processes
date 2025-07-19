@@ -60,18 +60,9 @@ def main_dashboard(request):
             '-num_packages_can_be_completed',
             'total_items_missing'
         )
+        .distinct()
     )
-
-
-    # for order in open_orders:
-    #     print(f"Order ID: {order.company}")
-    #     print(f"  Due date: {order.due_date}")
-    #     print(f"  Status: {order.status}")
-    #     print(f"  Status Priority: {order.status_priority}")
-    #     print(f"  Num packages can be completed: {order.num_packages_can_be_completed}")
-    #     print(f"  Total total_items_missing: {order.total_items_missing}")
-    #     print("---")
-
+    print(open_orders)
     closed_orders = Order.objects.filter(closed_at__isnull=False).order_by('-closed_at')
     today = timezone.now().date()
 
@@ -93,10 +84,10 @@ def main_dashboard(request):
             if item.package.reserved_orders():
                 order.reserved = True
                 break
-    open_orders_with_progress.append({
-        'order': order,
-        'stock_info': order.items_stock_info()
-    })
+        open_orders_with_progress.append({
+            'order': order,
+            'stock_info': order.items_stock_info()
+        })
     
     context = {
         'order_status': order_status,

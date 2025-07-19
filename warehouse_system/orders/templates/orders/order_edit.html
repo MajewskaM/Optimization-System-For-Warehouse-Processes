@@ -22,21 +22,11 @@
                     </p>
                 {% endif %}
             {% endfor %}
-
-            <!-- {% if not form.hide_confirm %}
-                <p>
-                    {{ form.confirm_past_due }} {{ form.confirm_past_due.label_tag }}
-                    {{ form.confirm_past_due.errors }}
-                </p>
-            {% endif %} -->
-            
             
             <p id="confirm-container">
                 {{ form.confirm_past_due }} {{ form.confirm_past_due.label_tag }}
                 {{ form.confirm_past_due.errors }}
             </p>
-
-
 
             <h3>Packages in this Order</h3>
             {{ formset.management_form }}
