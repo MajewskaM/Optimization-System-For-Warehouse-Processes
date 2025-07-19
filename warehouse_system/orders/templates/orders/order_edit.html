@@ -16,17 +16,7 @@
             {% for field in form %}
             <p>
                 {{ field.label_tag }}
-                {% if field.field.widget.input_type == "date" %}
-                    <input
-                        type="date"
-                        name="{{ field.html_name }}"
-                        id="{{ field.id_for_label }}"
-                        value="{{ field.value|date:'Y-m-d' }}"
-                        min="{{ today }}"
-                    >
-                {% else %}
-                    {{ field }}
-                {% endif %}
+                {{ field }}
                 {{ field.errors }}
             </p>
             {% endfor %}
@@ -43,6 +33,9 @@
                         {{ form.package.errors }}
                         {{ form.quantity.errors }}
                         {{ form.id.errors }}
+
+                        {{ form.DELETE }}
+
                         <button type="button" class="remove-form">Remove</button>
                     </div>
                 {% endfor %}
