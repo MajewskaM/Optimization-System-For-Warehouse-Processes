@@ -34,12 +34,19 @@ class Order(models.Model):
     collected_at = models.DateTimeField(null=True, blank=True)
     collected_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='collected_orders')
 
+    last_updated_at = models.DateTimeField(null=True, blank=True)
+    last_updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='updated_orders')
+    
     def __str__(self):
         return f"Order #{self.order_id} for {self.company}"
     
     # Ensure we call clean function each time we save order
     def save(self, *args, **kwargs):
         self.full_clean()
+        user = kwargs.pop('user', None)
+        if user:
+            self.last_updated_by = user
+            self.last_updated_at = timezone.now()
         super().save(*args, **kwargs)
 
     def items_stock_info(self):
@@ -55,7 +62,7 @@ class Order(models.Model):
             'can_be_completed': sufficient_items == total_items,
         }
 
-    def cancel_collection(self):
+    def cancel_collection(self, request_user):
 
         with transaction.atomic():
             for item in self.orderpackage_set.select_related('package'):
@@ -72,7 +79,7 @@ class Order(models.Model):
                 item.is_collected = False
                 item.save()
             self.status = 'pending'
-            self.save()
+            self.save(user=request_user)
 
     def clean(self):
         super().clean()

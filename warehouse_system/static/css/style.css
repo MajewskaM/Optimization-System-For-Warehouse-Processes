@@ -8,6 +8,16 @@ h1 {
     color: rgb(134, 174, 255);
 }
 
+h2 .order-completed {
+    color: green;
+    font-weight: bold;
+}
+
+h2 .order-cancelled {
+    color: red;
+    font-weight: bold;
+}
+
 #form-error {
     color: rgb(0, 0, 0); 
     display: none;
@@ -15,12 +25,12 @@ h1 {
     color: red;
 }
 
-.package-sufficient, .order-completed {
+.package-sufficient {
     color: green;
     font-weight: bold;
 }
 
-.package-insufficient, .order-cancelled {
+.package-insufficient {
     color: red;
     font-weight: bold;
 }

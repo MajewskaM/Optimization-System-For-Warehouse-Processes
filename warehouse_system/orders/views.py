@@ -55,7 +55,7 @@ def order_detail(request, order_id):
                 order.status = 'cancelled'
                 order.closed_by = request.user
                 order.closed_at = timezone.now()
-                order.save()
+                order.save(user=request.user)
 
             
             return redirect('orders:order_detail', order_id=order.order_id)
@@ -91,14 +91,14 @@ def order_detail(request, order_id):
                             item.is_collected = False
                             item.save()
                         order.status = 'processing'
-                        order.save()
+                        order.save(user=request.user)
                         messages.success(request, "Started collecting. Packages reserved.")
                     elif order.status == 'processing':
                         messages.info(request, "Continuing collection. Packages were already reserved.")
                 return redirect('orders:collect_package', order_id=order.order_id)
 
         if 'cancel_collection' in request.POST:
-            order.cancel_collection()
+            order.cancel_collection(request.user)
             messages.info(request, "Collection cancelled. Reservations cleared, items returned to stock.")
             return redirect('orders:order_detail', order_id=order.order_id)
         
@@ -106,9 +106,21 @@ def order_detail(request, order_id):
             order.status = 'completed'
             order.closed_by = request.user
             order.closed_at = timezone.now()
-            order.save()
+            order.save(user=request.user)
             messages.info(request, "Moved to closed orders.")
             return redirect('orders:order_detail', order_id=order.order_id)
+        
+        if 'reopen_order' in request.POST:
+            if order.status == 'completed':
+                order.status = 'collected'
+            elif order.status == 'cancelled':
+                order.status = 'pending'
+            order.closed_by = None
+            order.closed_at = None
+            order.save(user=request.user) 
+            messages.info(request, "Moved to open orders.")
+            return redirect('orders:order_detail', order_id=order.order_id)
+        
     else:
         form = forms.OrderStatusForm(instance=order)
 
@@ -126,7 +138,7 @@ def order_new(request):
             # save with user
             new_order = form.save(commit=False)
             new_order.author = request.user
-            new_order.save()
+            new_order.save(user=request.user)
             formset.instance = new_order
             formset.save()
             return redirect('main_dashboard')
@@ -136,7 +148,6 @@ def order_new(request):
         formset = formset_class()
     return render(request, 'orders/order_new.html', { 'form' : form, 'formset' : formset})
 
-# TODO: save edit history
 @login_required(login_url="/users/login/")
 def order_edit(request, order_id):
     order = Order.objects.get(order_id=order_id)
@@ -146,7 +157,8 @@ def order_edit(request, order_id):
         formset_class = forms.get_order_package_formset(instance=order)
         formset = formset_class(request.POST, instance=order)
         if form.is_valid() and formset.is_valid():
-            form.save()
+            updated_order = form.save(commit=False)
+            updated_order.save(user=request.user)
             formset.save()
             return redirect('orders:order_detail', order_id=order.order_id)
     else:
@@ -181,7 +193,7 @@ def collect_package(request, order_id):
             order.status = 'collected'
             order.collected_by = request.user
             order.collected_at = timezone.now()
-            order.save()
+            order.save(user=request.user)
         messages.success(request, "Order fully collected.")
         return redirect('orders:order_detail', order_id=order.order_id)
 
@@ -191,7 +203,7 @@ def collect_package(request, order_id):
             next_item.save()
             return redirect('orders:collect_package', order_id=order_id)
         elif 'cancel_collection' in request.POST:
-            order.cancel_collection()
+            order.cancel_collection(request.user)
             messages.info(request, "Collection cancelled. Reservations cleared.")
             return redirect('orders:order_detail', order_id=order_id)
 
