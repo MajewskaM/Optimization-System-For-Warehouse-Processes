@@ -65,15 +65,17 @@
             {% for order in closed_orders %}
                 <article>
                     -------------------------------------------------------
-                    <h2>{{ order.company }}_{{ order.due_date }}</h2>
+                    <a href="{% url "orders:order_detail" order_id=order.order_id %}">
+                        <h2>{{ order.company }}_{{ order.due_date }}</h2>
+                    </a>
                     {% if order.status == 'completed' %}
-                        <span class="order-completed">
+                        <h1 class="order-completed">
                             {{ order.status }}
-                        </span>
+                        </h1>
                     {% elif order.status == 'cancelled' %}
-                        <span class="order-cancelled">
+                        <h1 class="order-cancelled">
                             {{ order.status }}
-                        </span>
+                        </h1>
                     {% endif %}
                     <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
                     <p><strong>Closed at:</strong> {{ order.closed_at }} by {{ order.closed_by }}</p>

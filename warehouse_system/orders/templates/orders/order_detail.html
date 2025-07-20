@@ -8,7 +8,18 @@
     <section>
         
         <h2>Name: {{ order.company }}_{{ order.due_date }}</h2>
-        <h1>Status: {{ order.status }}</h1>
+        {% if order.status == 'completed' %}
+            <h1 class="order-completed">
+                Status: {{ order.status }}
+            </h1>
+        {% elif order.status == 'cancelled' %}
+            <h1 class="order-cancelled">
+                Status: {{ order.status }}
+            </h1>
+        {% else %}
+            <h1>Status: {{ order.status }}</h1>
+        {% endif %}
+        
         <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
         <p>Description: {{ order.notes }}</p>
 
@@ -130,7 +141,15 @@
                     Edit Order
                 </a>
             {% endif %}
+        {% else %}
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" name="reopen_order" onclick="return confirm('Are you sure you want to reopen this order?');">
+                    Reopen
+                </button>
+            </form>
         {% endif %}
+        <p>Last updated at: {{ order.last_updated_at }} by {{ order.last_updated_by }}</p>
 
     </section>
     
