@@ -23,6 +23,9 @@
             <a href="{% url 'packages:package_list' %}">
                 <span role="img" aria-label="Warehouse Stock">Stock</span>
             </a> |
+            <a href="{% url 'orders:deleted_orders_bin' %}" class="text-blue-600 hover:underline">
+                <span role="img" aria-label="Deleted Orders Bin">Deleted Orders</span>
+            </a>
 
             <form class = "logout" action="{% url 'users:logout' %}" method="POST">
                 {% csrf_token %}

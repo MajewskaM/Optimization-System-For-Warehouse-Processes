@@ -6,12 +6,11 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import F, Value, IntegerField, Sum, Case, When, Q, ExpressionWrapper
 from django.db.models.functions import Coalesce
 
-
 @login_required(login_url="/users/login/")
 def main_dashboard(request):
     order_status = request.GET.get('order_status', 'open')
     open_orders = (
-        Order.objects.filter(closed_at__isnull=True)
+        Order.objects.filter(closed_at__isnull=True, is_deleted=False)
         .annotate(
             available_diff=ExpressionWrapper(
                 F('orderpackage__package__quantity') -
@@ -61,7 +60,7 @@ def main_dashboard(request):
             'total_items_missing'
         )
     )
-    closed_orders = Order.objects.filter(closed_at__isnull=False).order_by('-closed_at')
+    closed_orders = Order.objects.filter(closed_at__isnull=False, is_deleted=False).order_by('-closed_at')
     today = timezone.now().date()
 
     open_orders_with_progress = []

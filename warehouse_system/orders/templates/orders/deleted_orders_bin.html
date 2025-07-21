@@ -1,0 +1,65 @@
+{% extends "layout.html" %}
+
+{% block title %}
+    {{ order.order_id }}
+{% endblock %}
+
+{% block content %}
+<section>
+    <form method="post">
+        {% csrf_token %}
+        {% if show_cleanup_prompt %}
+        <div>
+            <strong>Notice:</strong> {{ old_order_count }} order{{ old_order_count|pluralize }} have been in the bin for over 30 days.
+            <button type="submit" name="confirm_bulk_delete" value="yes">
+                Permanently delete old order{{ old_order_count|pluralize }}
+            </button>
+        </div>
+    {% endif %}
+
+    {% if deleted_orders %}
+        <table>
+            <thead>
+            <tr>
+                <th></th>
+                <th>Order ID</th>
+                <th>Company</th>
+                <th>Deleted At</th>
+                <th>Deleted By</th>
+                <th>Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for order in deleted_orders %}
+                
+                <tr>
+                    <td>
+                        <input type="checkbox" name="selected_orders" value="{{ order.order_id }}">
+                    </td>
+                    <td>{{ order.order_id }}</td>
+                    <td>{{ order.company }}</td>
+                    <td>{{ order.deleted_at|date:"Y-m-d H:i" }}</td>
+                    <td>{{ order.deleted_by }}</td>
+                    <td>
+                        <button type="submit" name="restore_order" value="{{ order.order_id }}">Restore</button>
+                        <button type="submit" name="order_details" value="{{ order.order_id }}">Details</button>
+                        <button type="submit" name="delete_order_permanently" value="{{ order.order_id }}"
+                            onclick="return confirm('Are you sure you want to permanently delete this order?');">
+                            Delete Permanently
+                        </button>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+
+        <button type="submit" name="delete_order_permanently_selected" value="1" onclick="return confirm('Are you sure you want to permanently delete the selected orders?');">
+            Delete Selected Permanently
+        </button>
+    {% else %}
+        <p>No deleted orders found.</p>
+    {% endif %}
+    </form>
+</section>
+
+{% endblock %}
