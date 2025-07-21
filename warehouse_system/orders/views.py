@@ -269,6 +269,23 @@ def deleted_orders_bin(request):
             order.delete(hard_delete=True)
             messages.info(request, f"Order {order_id} has been permanently deleted.")
             return redirect("orders:deleted_orders_bin")
+        
+        if 'delete_order_permanently_selected' in request.POST:
+            selected = request.POST.getlist("selected_orders")
+            deleted_count = 0
+            for order_id in selected:
+                try:
+                    order = get_object_or_404(Order, order_id=order_id, is_deleted=True)
+                    order.delete(hard_delete=True)
+                    deleted_count += 1
+                except Order.DoesNotExist:
+                    # if someone deleted this already
+                    continue
+            if deleted_count:
+                messages.success(request, f"Permanently deleted {deleted_count} order(s).")
+            else:
+                messages.info(request, "No orders selected or found for deletion.")
+            return redirect("orders:deleted_orders_bin")
 
         if 'confirm_bulk_delete' in request.POST:
             if request.POST.get("confirm_bulk_delete") == "yes":
