@@ -99,57 +99,47 @@
             <p>No packages linked to this order.</p>
         {% endif %}
 
-        {% if stock_info.can_be_completed and order.status == 'pending' %}
-            <form method="post">
-                {% csrf_token %}
+        <form method="post">
+            {% csrf_token %}
+            {% if stock_info.can_be_completed and order.status == 'pending' %}
                 <button type="submit" name="start_collecting">
                     Start Collecting
                 </button>
-            </form>
-        {% elif order.status == 'processing' %}
-            <form method="post">
-                {% csrf_token %}
+            {% elif order.status == 'processing' %}
                 <button type="submit" name="start_collecting">
                     Continue Collecting
                 </button>
-            </form>
-            <form method="post">
-                {% csrf_token %}
                 <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collection?')">Cancel Collection</button>
-            </form>
-        {% elif order.status == 'collected' %}
-            <form method="post">
-                {% csrf_token %}
+                
+            {% elif order.status == 'collected' %}
                 <button type="submit" name="complete_order">Complete order</button>
-            </form>
-            <form method="post">
-                {% csrf_token %}
                 <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collected status?')">Cancel Collected Status</button>
-            </form>
-        {% endif %}
+            {% endif %}
 
-        {% if order.status != 'cancelled' and order.status != 'completed' %}
-            <form method="post">
-                {% csrf_token %}
+            {% if order.status != 'cancelled' and order.status != 'completed' %}
                 <button type="submit" name="cancel_order" onclick="return confirm('Are you sure you want to cancel this order?');">
                     Cancel Order
                 </button>
-            </form>
-
-            {% if order.status == 'pending' %}
-                <a href="{% url 'orders:order_edit' order.order_id %}">
-                    Edit Order
-                </a>
-            {% endif %}
-        {% else %}
-            <form method="post">
-                {% csrf_token %}
+                {% if order.status == 'pending' %}
+                    <button type="submit" name="edit_order">Edit order</button>
+                {% endif %}
+            {% else %}
                 <button type="submit" name="reopen_order" onclick="return confirm('Are you sure you want to reopen this order?');">
                     Reopen
                 </button>
-            </form>
-        {% endif %}
-        <p>Last updated at: {{ order.last_updated_at }} by {{ order.last_updated_by }}</p>
+            {% endif %}
+            <p>Last updated at: {{ order.last_updated_at }} by {{ order.last_updated_by }}</p>
+            {% if order.is_deleted %}
+                <button name="restore_order" value="{{ order.order_id }}">Restore</button>
+                <button type="submit" name="delete_order_permanently" value="{{ order.order_id }}"
+                    onclick="return confirm('Are you sure you want to permanently delete this order?');">
+                    Delete Permanently
+                </button>
+
+            {% else %}
+                <button name="delete_order" value="{{ order.order_id }}">Delete</button>
+            {% endif %}
+        </form>
 
     </section>
     
