@@ -10,8 +10,24 @@
         <h2>Create new order</h2>
     </a> 
 
-    <a href="?order_status=open"> <span>Open Orders</span> </a> |
-    <a href="?order_status=closed"> <span>Closed Orders</span> </a>
+    <form method="get" action="">
+        <input type="hidden" name="order_status" value="{{ order_status }}">
+        <input type="text" name="q" placeholder="Company name" value="{{ query }}">
+        <input type="text" name="author" placeholder="Author username" value="{{ request.GET.author }}">
+        <label>Created From:</label>
+        <input type="date" name="start_date" value="{{ start_date }}">
+        <label>To:</label>
+        <input type="date" name="end_date" value="{{ end_date }}">
+
+        <label>Due From:</label>
+        <input type="date" name="due_start_date" value="{{ due_start_date }}">
+        <label>To:</label>
+        <input type="date" name="due_end_date" value="{{ due_end_date }}">
+        <button type="submit">Search</button>
+    </form>
+
+    <a href="?order_status=open{% if query %}&q={{ query }}{% endif %}"> <span>Open Orders</span> </a> |
+    <a href="?order_status=closed{% if query %}&q={{ query }}{% endif %}"> <span>Closed Orders</span> </a>
 
      {% if order_status == 'open' %}
         <section>
