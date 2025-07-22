@@ -1,4 +1,5 @@
 {% extends 'layout.html' %}
+{% load static %}
 
 {% block title %}
     Warehouse Dashboard
@@ -10,21 +11,14 @@
         <h2>Create new order</h2>
     </a> 
 
-    <form method="get" action="">
-        <input type="hidden" name="order_status" value="{{ order_status }}">
-        <input type="text" name="q" placeholder="Company name" value="{{ query }}">
-        <input type="text" name="author" placeholder="Author username" value="{{ request.GET.author }}">
-        <label>Created From:</label>
-        <input type="date" name="start_date" value="{{ start_date }}">
-        <label>To:</label>
-        <input type="date" name="end_date" value="{{ end_date }}">
+    <br>
 
-        <label>Due From:</label>
-        <input type="date" name="due_start_date" value="{{ due_start_date }}">
-        <label>To:</label>
-        <input type="date" name="due_end_date" value="{{ due_end_date }}">
+    <form method="get" action="">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <input type="text" name="order_id" placeholder="Search orders" value="{{ order_id }}">
         <button type="submit">Search</button>
     </form>
+    <button onclick="openModal()">Filter list</button><br><br>
 
     <a href="?order_status=open{% if query %}&q={{ query }}{% endif %}"> <span>Open Orders</span> </a> |
     <a href="?order_status=closed{% if query %}&q={{ query }}{% endif %}"> <span>Closed Orders</span> </a>
@@ -99,7 +93,49 @@
             {% empty %}
                 <p>No closed orders yet.</p>
             {% endfor %}
+
         </section>
-    {% endif %}
+    {% endif %}   
+
+    <div id="filterModal" class="modal-bcg">
+        <div class="modal-content">
+            <button onclick="closeModal()" class="modal-x-button">X</button>
+            <form method="get" action="">
+                <input type="hidden" name="order_status" value="{{ order_status }}">
+                <input type="text" name="company" placeholder="Company name" value="{{ company }}">
+                <input type="text" name="author" placeholder="Author username" value="{{ author }}"><br>
+
+                <label>Status:</label>
+                <select name="status">
+                    <option value="">All</option>
+                    {% for key, value in order_status_choices %}
+                        <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
+                    {% endfor %}
+                </select><br>
+
+                <label>Created From:</label>
+                <input type="date" name="start_date" value="{{ start_date }}">
+                <label>To:</label>
+                <input type="date" name="end_date" value="{{ end_date }}"><br>
     
+                <label>Due From:</label>
+                <input type="date" name="due_start_date" value="{{ due_start_date }}">
+                <label>To:</label>
+                <input type="date" name="due_end_date" value="{{ due_end_date }}"><br>
+                <label for="sort_by">Sort by:</label>
+                <select name="sort_by" id="sort_by">
+                    <option value="">-- Select --</option>
+                    <option value="created_at" {% if sort_by == 'created_at' %}selected{% endif %}>Creation Date</option>
+                    <option value="company" {% if sort_by == 'company' %}selected{% endif %}>Company Name</option>
+                    <option value="status" {% if sort_by == 'status' %}selected{% endif %}>Status</option>
+                </select>
+                <br><br>
+                <button type="submit">Apply Filters</button>
+
+                <a href="?order_status={{ order_status }}" style="margin-left: 10px;">Clear Filters</a>
+            </form>
+        </div>
+    </div>
+    
+    <script src="{% static 'js/pop_up_filter.js' %}"></script> 
 {% endblock %}

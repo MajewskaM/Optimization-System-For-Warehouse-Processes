@@ -10,10 +10,15 @@ from datetime import timedelta, datetime
 
 @login_required(login_url="/users/login/")
 def main_dashboard(request):
+    open_orders_with_progress = []
     order_status = request.GET.get('order_status', 'open')
-    query = request.GET.get('q', '').strip()
+    company = request.GET.get('company', '').strip()
     author = request.GET.get('author', '').strip()
     days = request.GET.get('days', '').strip()
+    order_id = request.GET.get('order_id','').strip() #change into name of order later
+    status = request.GET.get('status','').strip()
+    sort_by = request.GET.get('sort_by', '').strip()
+
     orders_filter = Order.objects.all()
 
     if order_status == 'open':
@@ -22,10 +27,14 @@ def main_dashboard(request):
         orders_filter = orders_filter.filter(closed_at__isnull=False, is_deleted=False)
 
 
-    if query:
-        orders_filter = orders_filter.filter(company__icontains=query)
+    if company:
+        orders_filter = orders_filter.filter(company__icontains=company)
     if author:
         orders_filter = orders_filter.filter(author__username__icontains=author)
+    if order_id:
+        orders_filter = orders_filter.filter(order_id__icontains=order_id)
+    if status:
+        orders_filter = orders_filter.filter(status__icontains=status)
 
     start_date = request.GET.get('start_date')
     end_date = request.GET.get('end_date')
@@ -98,17 +107,18 @@ def main_dashboard(request):
                     )
                 )
             )
-            .order_by(
-                'due_date',
-                'status_priority',
-                '-num_packages_can_be_completed',
-                'total_items_missing'
-            )
         )
+
+        ordering = {
+            'created_at': ['created_at'],
+            'company': ['company'],
+            'status': ['status_priority'],
+        }.get(sort_by, ['due_date', 'status_priority', '-num_packages_can_be_completed', 'total_items_missing'])
+        open_orders = open_orders.order_by(*ordering)
+
         closed_orders = Order.objects.filter(closed_at__isnull=False, is_deleted=False).order_by('-closed_at')
         today = timezone.now().date()
 
-        open_orders_with_progress = []
         for order in open_orders:
             if order.due_date and order.due_date < today and order.status not in ('completed', 'cancelled'):
                 order.is_overdue = True
@@ -131,17 +141,24 @@ def main_dashboard(request):
                 'stock_info': order.items_stock_info()
             })
     else:
-        closed_orders = orders_filter.order_by('-closed_at')
+        ordering_closed = {
+            'created_at': ['created_at'],
+            'company': ['company'],
+            'status': ['status'],
+        }.get(sort_by, ['-closed_at'])
+        closed_orders = orders_filter.order_by(*ordering_closed)
     
     context = {
         'order_status': order_status,
         'open_orders': open_orders_with_progress,
         'closed_orders': closed_orders,
-        'query': query,
+        'company': company,
         'author': author,
         'start_date': start_date,
         'end_date': end_date,
         'due_start_date': due_start_date,
         'due_end_date': due_end_date,
+        'order_status_choices': Order.ORDER_STATUS_CHOICES,
+        'sort_by': sort_by,
     }
     return render(request, 'main_dashboard.html', context)
