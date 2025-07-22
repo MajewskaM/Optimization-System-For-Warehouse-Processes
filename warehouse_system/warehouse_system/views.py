@@ -17,9 +17,9 @@ def main_dashboard(request):
     orders_filter = Order.objects.all()
 
     if order_status == 'open':
-        orders_filter = orders_filter.filter(closed_at__isnull=True)
+        orders_filter = orders_filter.filter(closed_at__isnull=True, is_deleted=False)
     else:
-        orders_filter = orders_filter.filter(closed_at__isnull=False)
+        orders_filter = orders_filter.filter(closed_at__isnull=False, is_deleted=False)
 
 
     if query:
@@ -105,7 +105,7 @@ def main_dashboard(request):
                 'total_items_missing'
             )
         )
-        closed_orders = Order.objects.filter(closed_at__isnull=False).order_by('-closed_at')
+        closed_orders = Order.objects.filter(closed_at__isnull=False, is_deleted=False).order_by('-closed_at')
         today = timezone.now().date()
 
         open_orders_with_progress = []

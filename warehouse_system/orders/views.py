@@ -1,4 +1,4 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from .models import Order
 from .models import OrderPackage
 from django.contrib.auth.decorators import login_required
@@ -6,10 +6,11 @@ from . import forms
 from django.db import transaction
 from django.contrib import messages
 from django.utils import timezone
+from datetime import timedelta
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
-    order = Order.objects.get(order_id=order_id)
+    order = get_object_or_404(Order, order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).select_related('package')
 
     packages_with_stock = []
@@ -110,6 +111,10 @@ def order_detail(request, order_id):
             messages.info(request, "Moved to closed orders.")
             return redirect('orders:order_detail', order_id=order.order_id)
         
+        if 'edit_order' in request.POST:
+            if order_id:
+                return redirect("orders:order_edit", order_id=order_id)
+            
         if 'reopen_order' in request.POST:
             if order.status == 'completed':
                 order.status = 'collected'
@@ -121,6 +126,20 @@ def order_detail(request, order_id):
             messages.info(request, "Moved to open orders.")
             return redirect('orders:order_detail', order_id=order.order_id)
         
+        if 'delete_order' in request.POST:
+            order.delete(request.user)
+            messages.info(request, "Order moved to bin.")
+            return redirect('main_dashboard')
+        
+        if 'restore_order' in request.POST:
+            order.restore(request.user)
+            messages.info(request, "Order restored.")
+            return redirect('main_dashboard')
+        
+        if 'delete_order_permanently' in request.POST:
+            order.delete(hard_delete=True)
+            messages.info(request, f"Order {order_id} has been permanently deleted.")
+            return redirect("orders:deleted_orders_bin")
     else:
         form = forms.OrderStatusForm(instance=order)
 
@@ -150,7 +169,7 @@ def order_new(request):
 
 @login_required(login_url="/users/login/")
 def order_edit(request, order_id):
-    order = Order.objects.get(order_id=order_id)
+    order = get_object_or_404(Order, order_id=order_id)
 
     if request.method == "POST":
         form = forms.CreateOrder(request.POST, instance=order)
@@ -177,7 +196,7 @@ def closed_orders(request):
 
 @login_required(login_url="/users/login/")
 def collect_package(request, order_id):
-    order = Order.objects.get(order_id=order_id)
+    order = get_object_or_404(Order, order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).order_by('id').select_related('package')
 
     # TODO: add logic to sort items based on graph
@@ -221,3 +240,63 @@ def collect_package(request, order_id):
         }
     )
 
+@login_required(login_url="/users/login/")
+def deleted_orders_bin(request):
+
+    now = timezone.now()
+    threshold_date = now - timedelta(days=30)
+
+    old_orders = Order.deleted().filter(deleted_at__lt=threshold_date)
+    deleted_orders = Order.deleted().order_by("-deleted_at")
+
+    if request.method == "POST":
+        
+        if 'restore_order' in request.POST:
+            order_id = request.POST.get("restore_order")
+            if order_id:
+                order = get_object_or_404(Order, order_id=order_id, is_deleted=True)
+                order.restore(request.user)
+                messages.success(request, f"Order {order_id} has been restored.")
+                return redirect("orders:deleted_orders_bin")
+        if 'order_details' in request.POST:
+            order_id = request.POST.get("order_details")
+            if order_id:
+                return redirect("orders:order_detail", order_id=order_id)
+            
+        if 'delete_order_permanently' in request.POST:
+            order_id = request.POST.get("delete_order_permanently")
+            order = get_object_or_404(Order, order_id=order_id, is_deleted=True)
+            order.delete(hard_delete=True)
+            messages.info(request, f"Order {order_id} has been permanently deleted.")
+            return redirect("orders:deleted_orders_bin")
+        
+        if 'delete_order_permanently_selected' in request.POST:
+            selected = request.POST.getlist("selected_orders")
+            deleted_count = 0
+            for order_id in selected:
+                try:
+                    order = get_object_or_404(Order, order_id=order_id, is_deleted=True)
+                    order.delete(hard_delete=True)
+                    deleted_count += 1
+                except Order.DoesNotExist:
+                    # if someone deleted this already
+                    continue
+            if deleted_count:
+                messages.success(request, f"Permanently deleted {deleted_count} order(s).")
+            else:
+                messages.info(request, "No orders selected or found for deletion.")
+            return redirect("orders:deleted_orders_bin")
+
+        if 'confirm_bulk_delete' in request.POST:
+            if request.POST.get("confirm_bulk_delete") == "yes":
+                count = old_orders.count()
+                for order in old_orders:
+                    order.delete(hard_delete=True)
+                messages.success(request, f"{count} old orders permanently deleted.")
+                return redirect("orders:deleted_orders_bin")
+
+    return render(request, "orders/deleted_orders_bin.html", {
+        "deleted_orders": deleted_orders,
+        "old_order_count": old_orders.count(),
+        "show_cleanup_prompt": old_orders.exists(),
+    })

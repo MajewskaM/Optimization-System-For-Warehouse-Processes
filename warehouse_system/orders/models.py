@@ -2,11 +2,13 @@ import uuid
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
+from datetime import timedelta
 from packages.models import Package
 from django.db import transaction
 from django.core.exceptions import ValidationError
 
 class Order(models.Model):
+    
     ORDER_STATUS_CHOICES = [
         ('pending', 'Pending'), # can be processed by emplyee
         ('processing', 'Processing'), # employee is currently completing this order
@@ -36,6 +38,10 @@ class Order(models.Model):
 
     last_updated_at = models.DateTimeField(null=True, blank=True)
     last_updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='updated_orders')
+    
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='deleted_orders')
+    is_deleted = models.BooleanField(default=False)
     
     def __str__(self):
         return f"Order #{self.order_id} for {self.company}"
@@ -81,6 +87,26 @@ class Order(models.Model):
             self.status = 'pending'
             self.save(user=request_user)
 
+    def delete(self, request_user=None,  hard_delete=False, using=None, keep_parents=False):
+
+        if hard_delete:
+            super().delete()
+        else:
+            self.is_deleted = True
+            self.deleted_at = timezone.now()
+            self.deleted_by = request_user
+            self.save(user=request_user)
+
+    def restore(self, request_user):
+        self.is_deleted = False
+        self.deleted_at = None
+        self.deleted_by = None
+        self.save(user=request_user)
+
+    @classmethod
+    def deleted(cls):
+        return cls.objects.filter(is_deleted=True)
+
     def clean(self):
         super().clean()
 
@@ -88,6 +114,7 @@ class Order(models.Model):
         if self.pk and self.__class__.objects.filter(pk=self.pk).exists():
             if not self.orderpackage_set.exists():
                 raise ValidationError("Order must contain at least one package.")
+    
         
 class OrderPackage(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE)
