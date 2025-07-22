@@ -63,8 +63,9 @@ input[type=checkbox][name$="-DELETE"] {
     background:white;
     margin:10% auto;
     padding:20px; 
-    width:300px; 
+    width:400px; 
     position:relative;
+    line-height: 2;
 }
 
 .modal-x-button{
