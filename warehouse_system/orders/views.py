@@ -47,11 +47,11 @@ def order_detail(request, order_id):
                         if package.reserved_quantity < 0:
                             package.reserved_quantity = 0
                         messages.success(request, "Order has been cancelled and reservations cleared.")
-                    package.save()
+                    package.save(user=request.user)
 
                     # reset colection flag
                     item.is_collected = False
-                    item.save()
+                    item.save(user=request.user)
 
                 order.status = 'cancelled'
                 order.closed_by = request.user
@@ -88,9 +88,9 @@ def order_detail(request, order_id):
                         for item in packages:
                             package = item.package
                             package.reserved_quantity += item.quantity
-                            package.save()
+                            package.save(user=request.user)
                             item.is_collected = False
-                            item.save()
+                            item.save(user=request.user)
                         order.status = 'processing'
                         order.save(user=request.user)
                         messages.success(request, "Started collecting. Packages reserved.")
@@ -208,7 +208,7 @@ def collect_package(request, order_id):
                 package = item.package
                 package.quantity -= item.quantity
                 package.reserved_quantity -= item.quantity
-                package.save()
+                package.save(user=request.user)
             order.status = 'collected'
             order.collected_by = request.user
             order.collected_at = timezone.now()
@@ -219,7 +219,7 @@ def collect_package(request, order_id):
     if request.method == "POST":
         if 'package_collected' in request.POST:
             next_item.is_collected = True
-            next_item.save()
+            next_item.save(user=request.user)
             return redirect('orders:collect_package', order_id=order_id)
         elif 'cancel_collection' in request.POST:
             order.cancel_collection(request.user)

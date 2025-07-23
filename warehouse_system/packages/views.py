@@ -94,13 +94,12 @@ def package_new(request):
             # save with user
             new_package = form.save(commit=False)
             new_package.author = request.user
-            new_package.save()
+            new_package.save(user=request.user)
             return redirect("packages:package_list")
     else:
         form = forms.CreatePackage()
     return render(request, "packages/package_new.html", { 'form' : form })
 
-# TODO: additional security from deletion, addition of new packages types
 @login_required(login_url="/users/login/")
 def package_edit(request, package_id):
     package = Package.objects.get(package_id=package_id)
@@ -108,7 +107,8 @@ def package_edit(request, package_id):
     if request.method == "POST":
         form = forms.CreatePackage(request.POST, instance=package)
         if form.is_valid():
-            form.save()
+            package = form.save(commit=False)
+            package.save(user=request.user)
             return redirect("packages:package_detail", package_id=package.package_id)
     else:
         form = forms.CreatePackage(instance=package)

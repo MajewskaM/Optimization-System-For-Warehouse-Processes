@@ -2,6 +2,8 @@ from django.db import models
 import uuid
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.utils import timezone
+
 import re
 
 class Package(models.Model):
@@ -19,6 +21,9 @@ class Package(models.Model):
     author = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, null=True, related_name='created_packages')
 
     reserved_quantity = models.PositiveIntegerField(default=0)
+
+    last_updated_at = models.DateTimeField(null=True, blank=True)
+    last_updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='updated_packages')
     
     def __str__(self):
         return f"{self.name} (In Stock: {self.quantity})"
@@ -70,4 +75,8 @@ class Package(models.Model):
     # Ensure we call clean function each time we save package
     def save(self, *args, **kwargs):
         self.full_clean()
+        user = kwargs.pop('user', None)
+        if user:
+            self.last_updated_by = user
+            self.last_updated_at = timezone.now()
         super().save(*args, **kwargs)

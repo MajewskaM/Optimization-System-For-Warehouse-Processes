@@ -44,6 +44,8 @@
 
         <a href="{% url 'packages:package_edit' package_id=package.package_id %}">Edit Package</a> |
         
+        <p>Last updated at: {{ package.last_updated_at }} by {{ package.last_updated_by }}</p>
+
         <!-- TODO: LIMIT ONLY FOR ADMINS -->
         <form method="post">
             {% csrf_token %}
