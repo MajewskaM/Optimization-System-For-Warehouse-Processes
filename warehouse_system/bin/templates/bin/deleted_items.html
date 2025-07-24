@@ -11,7 +11,7 @@
 
     <form method="get" action="">
         <input type="hidden" name="tab" value="{{ tab }}">
-        <input type="text" name="search_id" placeholder="Search orders" value="{{ search_id }}">
+        <input type="text" name="name" placeholder="Search by name" value="{{ name }}">
         <button type="submit">Search</button>
     </form>
     <button onclick="openModal()">Filter list</button><br><br>
@@ -99,10 +99,10 @@
             <input type="hidden" name="bin_filter" value="{{ bin_filter }}">
     
             {% if bin_filter == 'orders' or bin_filter == 'all' %}
-                <input type="text" name="company" placeholder="Company name" value="{{ request.GET.company }}">
+                <input type="text" name="search_id" placeholder="Object id" value="{{ search_id }}">
             {% endif %}
 
-            <input type="text" name="deleted_by" placeholder="Deleted by" value="{{ request.GET.deleted_by }}">
+            <input type="text" name="deleted_by" placeholder="Deleted by" value="{{ deleted_by }}">
 
             {% if bin_filter == 'all' %}
                 <label for="type">Type:</label>
@@ -114,9 +114,9 @@
             {% endif %}<br>
 
             <label>Deleted from:</label>
-            <input type="date" name="deleted_date_from" value="{{ request.GET.deleted_date_from }}">
+            <input type="date" name="deleted_date_from" value="{{ deleted_date_from }}">
             <label>To:</label>
-            <input type="date" name="deleted_date_to" value="{{ request.GET.deleted_date_to }}"><br><br>
+            <input type="date" name="deleted_date_to" value="{{ deleted_date_to }}"><br><br>
 
             <button type="submit">Search</button>
             <a href="{% url 'bin:deleted_items' %}?bin_filter={{ bin_filter }}" class="button-link">Clear</a>
