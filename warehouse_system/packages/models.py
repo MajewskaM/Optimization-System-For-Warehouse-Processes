@@ -25,6 +25,10 @@ class Package(models.Model):
     last_updated_at = models.DateTimeField(null=True, blank=True)
     last_updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='updated_packages')
     
+    is_deleted = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="deleted_packages")
+
     def __str__(self):
         return f"{self.name} (In Stock: {self.quantity})"
     
@@ -80,3 +84,23 @@ class Package(models.Model):
             self.last_updated_by = user
             self.last_updated_at = timezone.now()
         super().save(*args, **kwargs)
+
+    def delete(self, request_user=None,  hard_delete=False, using=None, keep_parents=False):
+
+        if hard_delete:
+            super().delete()
+        else:
+            self.is_deleted = True
+            self.deleted_at = timezone.now()
+            self.deleted_by = request_user
+            self.save(user=request_user)
+
+    def restore(self, request_user):
+        self.is_deleted = False
+        self.deleted_at = None
+        self.deleted_by = None
+        self.save(user=request_user)
+
+    @classmethod
+    def deleted(cls):
+        return cls.objects.filter(is_deleted=True)
