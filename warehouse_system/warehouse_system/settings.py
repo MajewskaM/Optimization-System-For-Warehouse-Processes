@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'users',
     'orders',
     'packages',
+    'bin',
 ]
 
 MIDDLEWARE = [

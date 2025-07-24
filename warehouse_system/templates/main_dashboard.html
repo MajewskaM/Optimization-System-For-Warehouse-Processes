@@ -23,7 +23,7 @@
     <a href="?order_status=open{% if query %}&q={{ query }}{% endif %}"> <span>Open Orders</span> </a> |
     <a href="?order_status=closed{% if query %}&q={{ query }}{% endif %}"> <span>Closed Orders</span> </a>
 
-     {% if order_status == 'open' %}
+    {% if order_status == 'open' %}
         <section>
             <h1>Open Orders</h1>
 

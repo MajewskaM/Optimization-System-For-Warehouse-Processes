@@ -3,13 +3,14 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Case, When, Value, CharField, F, IntegerField, Q
 from .models import Package
 from . import forms
+from django.contrib import messages
 
 @login_required(login_url="/users/login/")
 def package_list(request):
     query = request.GET.get("q","")
     tab = request.GET.get("tab","inventory")
 
-    inventory_ = Package.objects.annotate(
+    inventory_ = Package.objects.filter(is_deleted=False).annotate(
         stock_status_state = Case(
             When(quantity=0, then=Value("insufficient")),
             When(quantity__lt=F("stock_limit"), then=(Value("low-stock"))),
@@ -57,15 +58,26 @@ def package_list(request):
         "all_packages": all_items
     })
 
-# TODO: additional security from deletion, addition of new packages types
 @login_required(login_url="/users/login/")
 def package_detail(request, package_id):
     package = Package.objects.get(package_id=package_id)
 
     if request.method == "POST":
+        
         if 'delete_package' in request.POST:
-            package.delete()
+            package.delete(request.user)
+            messages.info(request, "Package moved to bin.")
             return redirect("packages:package_list")
+        
+        if 'restore_package' in request.POST:
+            package.restore(request.user)
+            messages.info(request, "Package restored.")
+            # return redirect('packages:package_detail')
+        
+        if 'delete_package_permanently' in request.POST:
+            package.delete(hard_delete=True)
+            messages.info(request, f"Package {package_id} has been permanently deleted.")
+            return redirect("bin:deleted_items")
         
     package.available_quantity = package.quantity - package.reserved_quantity
     package.reserved_elsewhere = [
@@ -78,7 +90,7 @@ def package_detail(request, package_id):
         for order in package.reserved_orders()
     ]
 
-    status_key, status_message = package.stock_status()
+    status_key = package.stock_status()
 
     return render(request, "packages/package_detail.html", {
         "package": package,
@@ -94,13 +106,12 @@ def package_new(request):
             # save with user
             new_package = form.save(commit=False)
             new_package.author = request.user
-            new_package.save()
+            new_package.save(user=request.user)
             return redirect("packages:package_list")
     else:
         form = forms.CreatePackage()
     return render(request, "packages/package_new.html", { 'form' : form })
 
-# TODO: additional security from deletion, addition of new packages types
 @login_required(login_url="/users/login/")
 def package_edit(request, package_id):
     package = Package.objects.get(package_id=package_id)
@@ -108,7 +119,8 @@ def package_edit(request, package_id):
     if request.method == "POST":
         form = forms.CreatePackage(request.POST, instance=package)
         if form.is_valid():
-            form.save()
+            package = form.save(commit=False)
+            package.save(user=request.user)
             return redirect("packages:package_detail", package_id=package.package_id)
     else:
         form = forms.CreatePackage(instance=package)
