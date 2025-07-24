@@ -6,7 +6,7 @@ from . import forms
 from django.db import transaction
 from django.contrib import messages
 from django.utils import timezone
-from datetime import timedelta
+from datetime import timedelta, datetime
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
@@ -243,11 +243,39 @@ def collect_package(request, order_id):
 @login_required(login_url="/users/login/")
 def deleted_orders_bin(request):
 
+    company = request.GET.get('company', '').strip()
+    deleted_by = request.GET.get('deleted_by', '').strip()
+    order_id = request.GET.get('order_id','').strip()
+
+    orders_filter = Order.deleted().order_by("-deleted_at")
+
+    if company:
+        orders_filter = orders_filter.filter(company__icontains=company)
+    if deleted_by:
+        orders_filter = orders_filter.filter(deleted_by__username__icontains=deleted_by)
+    if order_id:
+        orders_filter = orders_filter.filter(order_id__icontains=order_id)
+    
+    deleted_date_from = request.GET.get('deleted_date_from')
+    deleted_date_to = request.GET.get('deleted_date_to')
+
+    if deleted_date_from:
+        try:
+            orders_filter = orders_filter.filter(deleted_at__gte=datetime.strptime(deleted_date_from, "%Y-%m-%d").date())
+        except ValueError:
+            pass
+    if deleted_date_to:
+        try:
+            orders_filter = orders_filter.filter(deleted_at__lte=datetime.strptime(deleted_date_to, "%Y-%m-%d").date())
+        except ValueError:
+            pass
+    
+
     now = timezone.now()
     threshold_date = now - timedelta(days=30)
 
     old_orders = Order.deleted().filter(deleted_at__lt=threshold_date)
-    deleted_orders = Order.deleted().order_by("-deleted_at")
+    deleted_orders = orders_filter
 
     if request.method == "POST":
         
@@ -299,4 +327,9 @@ def deleted_orders_bin(request):
         "deleted_orders": deleted_orders,
         "old_order_count": old_orders.count(),
         "show_cleanup_prompt": old_orders.exists(),
+        "company":company,
+        "deleted_by":deleted_by,
+        "order_id":order_id,
+        "deleted_date_from":deleted_date_from,
+        "deleted_date_to": deleted_date_to,
     })

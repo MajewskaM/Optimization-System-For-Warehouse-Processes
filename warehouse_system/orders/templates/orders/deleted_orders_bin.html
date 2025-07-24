@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% load static %}
 
 {% block title %}
     {{ order.order_id }}
@@ -6,6 +7,14 @@
 
 {% block content %}
 <section>
+    <br>
+    <form method="get" action="">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <input type="text" name="order_id" placeholder="Search orders" value="{{ order_id }}">
+        <button type="submit">Search</button>
+    </form>
+    <button onclick="openModal()">Filter list</button><br>
+
     <form method="post">
         {% csrf_token %}
         {% if show_cleanup_prompt %}
@@ -61,5 +70,29 @@
     {% endif %}
     </form>
 </section>
+
+<div id="filterModal" class="modal-bcg">
+    <div class="modal-content">
+        <button onclick="closeModal()" class="modal-x-button">X</button>
+        <form method="get" action="">
+            <label>Filter with:</label><br>
+            <input type="text" name="company" placeholder="Company name" value="{{ company }}"><br>
+            <input type="text" name="deleted_by" placeholder="Deleted by user" value="{{ deleted_by }}"><br>
+
+            
+            <label>Deleted from:</label>
+            <input type="date" name="deleted_date_from" value="{{ deleted_date_from }}">
+            <label>To:</label>
+            <input type="date" name="deleted_date_to" value="{{ deleted_date_to }}"><br>
+            
+            <br>
+            <button type="submit">Apply Filters</button>
+
+            <a href="?deleted_orders={{ deleted_orders }}" class="button-link">Clear Filters</a>
+        </form>
+    </div>
+</div>
+
+<script src="{% static 'js/pop_up_filter.js' %}"></script> 
 
 {% endblock %}
