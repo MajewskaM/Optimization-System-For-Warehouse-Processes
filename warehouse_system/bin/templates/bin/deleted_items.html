@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% load static %}
 
 {% block title %}
     Objects Bin
@@ -6,7 +7,14 @@
 
 {% block content %}
 <section>
-    <h1>Recently deleted items</h1>
+    <h1>Recently deleted items</h1><br>
+
+    <form method="get" action="">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <input type="text" name="search_id" placeholder="Search orders" value="{{ search_id }}">
+        <button type="submit">Search</button>
+    </form>
+    <button onclick="openModal()">Filter list</button><br><br>
     
     <a href="?bin_filter=all"> <span>All</span> </a> |
     <a href="?bin_filter=orders"> <span>Orders</span> </a> |
@@ -82,5 +90,41 @@
         
     </form>
 </section>
+
+<div id="filterModal" class="modal-bcg">
+    <div class="modal-content">
+        <button onclick="closeModal()" class="modal-x-button">X</button>
+        <form method="get" action="">
+            <label>Filter with:</label><br>
+            <input type="hidden" name="bin_filter" value="{{ bin_filter }}">
+    
+            {% if bin_filter == 'orders' or bin_filter == 'all' %}
+                <input type="text" name="company" placeholder="Company name" value="{{ request.GET.company }}">
+            {% endif %}
+
+            <input type="text" name="deleted_by" placeholder="Deleted by" value="{{ request.GET.deleted_by }}">
+
+            {% if bin_filter == 'all' %}
+                <label for="type">Type:</label>
+                <select name="type" id="type">
+                    <option value="">All</option>
+                    <option value="order" {% if object_type == "order" %}selected{% endif %}>Order</option>
+                    <option value="package" {% if object_type == "package" %}selected{% endif %}>Package</option>
+                </select>
+            {% endif %}<br>
+
+            <label>Deleted from:</label>
+            <input type="date" name="deleted_date_from" value="{{ request.GET.deleted_date_from }}">
+            <label>To:</label>
+            <input type="date" name="deleted_date_to" value="{{ request.GET.deleted_date_to }}"><br><br>
+
+            <button type="submit">Search</button>
+            <a href="{% url 'bin:deleted_items' %}?bin_filter={{ bin_filter }}" class="button-link">Clear</a>
+            
+        </form>
+    </div>
+</div>
+
+<script src="{% static 'js/pop_up_filter.js' %}"></script> 
 
 {% endblock %}
