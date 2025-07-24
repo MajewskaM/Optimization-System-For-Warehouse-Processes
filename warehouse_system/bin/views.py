@@ -12,7 +12,7 @@ def bin(request):
     orders_filter = Order.deleted().order_by("-deleted_at")
     package_filter = Package.deleted().order_by("-deleted_at")
     
-    company = request.GET.get('company', '').strip()
+    name = request.GET.get('name', '').strip()
     search_id = request.GET.get('search_id', '').strip()
     deleted_by = request.GET.get('deleted_by', '').strip()
     object_type = request.GET.get('type', '').strip().lower()
@@ -25,8 +25,10 @@ def bin(request):
         orders_filter = orders_filter.filter(deleted_by__username__icontains=deleted_by)
         package_filter = package_filter.filter(deleted_by__username__icontains=deleted_by)
 
-    if company:
-        orders_filter = orders_filter.filter(company__icontains=company)
+    if name:
+        orders_filter = orders_filter.filter(company__icontains=name)
+        package_filter = package_filter.filter(name__icontains=name)
+    
     
     deleted_date_from = request.GET.get('deleted_date_from')
     deleted_date_to = request.GET.get('deleted_date_to')
@@ -155,7 +157,7 @@ def bin(request):
         "old_orders_count": old_orders.count(),
         "old_packages_count": old_packages.count(),
 
-        "company":company,
+        "name":name,
         "search_id":search_id,
         "deleted_by":deleted_by,
         "object_type": object_type,
