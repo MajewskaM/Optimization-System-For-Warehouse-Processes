@@ -17,7 +17,7 @@ class CreateOrder(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
+        
         due_date = self.initial.get('due_date') or getattr(self.instance, 'due_date', None)
 
         if due_date and isinstance(due_date, timezone.datetime):
@@ -53,6 +53,11 @@ class OrderPackageForm(forms.ModelForm):
             'package': forms.Select(attrs={'class': 'select-package'}),
         }
     
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Show only packages that are not soft-deleted
+        self.fields['package'].queryset = models.Package.objects.filter(is_deleted=False)
+        
     def clean_quantity(self):
         val = self.cleaned_data.get('quantity')
         if val is None or val <= 0:

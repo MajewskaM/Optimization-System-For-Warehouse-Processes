@@ -2,7 +2,6 @@ import uuid
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
-from datetime import timedelta
 from packages.models import Package
 from django.db import transaction
 from django.core.exceptions import ValidationError
@@ -79,11 +78,11 @@ class Order(models.Model):
                     package.reserved_quantity -= item.quantity
                     if package.reserved_quantity < 0:
                         package.reserved_quantity = 0
-                package.save()
+                package.save(user=request_user)
 
                 # reset colection flag
                 item.is_collected = False
-                item.save()
+                item.save(user=request_user)
             self.status = 'pending'
             self.save(user=request_user)
 

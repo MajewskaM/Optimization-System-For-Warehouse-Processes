@@ -1,0 +1,86 @@
+{% extends "layout.html" %}
+
+{% block title %}
+    Objects Bin
+{% endblock %}
+
+{% block content %}
+<section>
+    <h1>Recently deleted items</h1>
+    
+    <a href="?bin_filter=all"> <span>All</span> </a> |
+    <a href="?bin_filter=orders"> <span>Orders</span> </a> |
+    <a href="?bin_filter=packages"> <span>Packages</span> </a>
+
+    <form method="post">
+        {% csrf_token %}
+        
+        {% if old_orders_count > 0 or old_packages_count > 0%}
+        <div>
+            <strong>Notice:</strong>
+            {% if old_orders_count > 0 %}
+                {{ old_orders_count }} order{{ old_orders_count|pluralize }} have been in the bin for over 30 days.
+            {% endif %}
+            {% if old_packages_count > 0 %}
+                {{ old_packages_count }} package{{ old_packages_count|pluralize }} have been in the bin for over 30 days.
+            {% endif %}
+            <button type="submit" name="confirm_bulk_delete" value="yes">
+                Permanently delete old objects
+            </button>
+        </div>
+        {% endif %}
+
+        {% if deleted_objects %}
+            <table>
+                <thead>
+                <tr>
+                    <th></th>
+                    {% if bin_filter == 'all' %}
+                        <th>Type</th>
+                    {% endif %}
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Deleted At</th>
+                    <th>Deleted By</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for obj in deleted_objects %}
+                    
+                    <tr>
+                        <td>
+                            <input type="checkbox" name="selected_objects" value="{{ obj.type }}:{{ obj.id }}">
+                        </td>
+                        {% if bin_filter == 'all' %}
+                            <td>{{ obj.type }}</td>
+                        {% endif %}
+                        <td>{{ obj.id }}</td>
+                        <td>{{ obj.name }}</td>
+                        <td>{{ obj.deleted_at|date:"Y-m-d H:i" }}</td>
+                        <td>{{ obj.deleted_by }}</td>
+                        <td>
+                            <button type="submit" name="restore_object" value="{{ obj.type }}:{{ obj.id }}">Restore</button>
+                            <button type="submit" name="object_details" value="{{ obj.type }}:{{ obj.id }}">Details</button>
+                            <button type="submit" name="delete_object_permanently" value="{{ obj.type }}:{{ obj.id }}"
+                                onclick="return confirm('Are you sure you want to permanently delete this {{ obj.type }}?');">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <button type="submit" name="delete_object_permanently_selected" value="1"
+                    onclick="return confirm('Are you sure you want to permanently delete selected items?');">
+                Delete Selected
+            </button>
+
+        {% else %}
+            <p>No deleted items found.</p>
+        {% endif %}
+        
+    </form>
+</section>
+
+{% endblock %}

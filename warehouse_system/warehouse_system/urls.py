@@ -23,8 +23,8 @@ from django.views.static import serve
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    # TODO: home screen
-    path('', views.main_dashboard, name='main_dashboard'), # homepage with current orders?
+    path('', views.main_dashboard, name='main_dashboard'),
+    path('bin/', include('bin.urls')),
     path('users/', include('users.urls')),
     path('orders/', include('orders.urls')),
     path('packages/', include('packages.urls')),
