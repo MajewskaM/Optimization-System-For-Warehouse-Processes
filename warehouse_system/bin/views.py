@@ -4,22 +4,58 @@ from django.utils import timezone
 from orders.models import Order, Package
 from packages.models import Package
 from django.contrib import messages
-from datetime import timedelta
+from datetime import timedelta, datetime
 from operator import itemgetter
 
 @login_required(login_url="/users/login/")
 def bin(request):
+    orders_filter = Order.deleted().order_by("-deleted_at")
+    package_filter = Package.deleted().order_by("-deleted_at")
+    
+    company = request.GET.get('company', '').strip()
+    search_id = request.GET.get('search_id', '').strip()
+    deleted_by = request.GET.get('deleted_by', '').strip()
+    object_type = request.GET.get('type', '').strip().lower()
+
+    if search_id:
+        orders_filter = orders_filter.filter(order_id__icontains=search_id)
+        package_filter = package_filter.filter(package_id__icontains=search_id)
+
+    if deleted_by:
+        orders_filter = orders_filter.filter(deleted_by__username__icontains=deleted_by)
+        package_filter = package_filter.filter(deleted_by__username__icontains=deleted_by)
+
+    if company:
+        orders_filter = orders_filter.filter(company__icontains=company)
+    
+    deleted_date_from = request.GET.get('deleted_date_from')
+    deleted_date_to = request.GET.get('deleted_date_to')
+
+    if deleted_date_from:
+        try:
+            orders_filter = orders_filter.filter(deleted_at__gte=datetime.strptime(deleted_date_from, "%Y-%m-%d").date())
+            package_filter = package_filter.filter(deleted_at__gte=datetime.strptime(deleted_date_from, "%Y-%m-%d").date())
+        except ValueError:
+            pass
+    if deleted_date_to:
+        try:
+            orders_filter = orders_filter.filter(deleted_at__lte=datetime.strptime(deleted_date_to, "%Y-%m-%d").date())
+            package_filter = package_filter.filter(deleted_at__lte=datetime.strptime(deleted_date_to, "%Y-%m-%d").date())
+        except ValueError:
+            pass
+    
+
     bin_filter = request.GET.get('bin_filter', 'all')   
     now = timezone.now()
     threshold_date = now - timedelta(days=30)
 
     old_orders = Order.deleted().filter(deleted_at__lt=threshold_date)
-    deleted_orders = Order.deleted().order_by("-deleted_at")
+    deleted_orders = orders_filter
     old_packages = Package.deleted().filter(deleted_at__lt=threshold_date)
-    deleted_packages = Package.deleted().order_by("-deleted_at")
+    deleted_packages = package_filter
     combined_deleted = []
 
-    if bin_filter in ('all', 'orders'):
+    if bin_filter in ('all', 'orders') and (not object_type or object_type == 'order'):
         for order in deleted_orders:
             combined_deleted.append({
                 'type': 'order',
@@ -30,7 +66,7 @@ def bin(request):
                 'object': order,
             })
 
-    if bin_filter in ('all', 'packages'):
+    if bin_filter in ('all', 'packages') and (not object_type or object_type == 'package'):
         for package in deleted_packages:
             combined_deleted.append({
                 'type': 'package',
@@ -118,5 +154,10 @@ def bin(request):
         "deleted_objects": combined_deleted,
         "old_orders_count": old_orders.count(),
         "old_packages_count": old_packages.count(),
+
+        "company":company,
+        "search_id":search_id,
+        "deleted_by":deleted_by,
+        "object_type": object_type,
     }
     return render(request, 'bin/deleted_items.html', context)
