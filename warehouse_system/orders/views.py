@@ -20,15 +20,16 @@ def order_detail(request, order_id):
         item.can_be_completed = available >= item.quantity
         item.reserved_for_this_order = item.quantity if order.status == 'processing' else 0
         reserved_in_orders = (
-            item.package.reserved_orders()
+            item.package.related_open_orders()
             .exclude(order=order) # exclude current order
+            .filter(order__status='processing')
         )
         item.reserved_elsewhere = [
             {
                 'order_id': order.order.order_id,
                 'company': order.order.company,
                 'due_date': order.order.due_date,
-                'quantity': order.quantity,
+                'quantity': order.quantity
             }
             for order in reserved_in_orders
         ]
@@ -42,16 +43,17 @@ def order_detail(request, order_id):
                     if item.is_collected:
                         package.quantity += item.quantity
                         messages.success(request, "Order has been cancelled and items returned to stock.")
+                        package.save(user=request.user)
+                        # reset collection flag
+                        item.is_collected = False
+                        item.save(user=request.user)
                     else:
-                        package.reserved_quantity -= item.quantity
-                        if package.reserved_quantity < 0:
-                            package.reserved_quantity = 0
-                        messages.success(request, "Order has been cancelled and reservations cleared.")
-                    package.save(user=request.user)
-
-                    # reset colection flag
-                    item.is_collected = False
-                    item.save(user=request.user)
+                        if order.status == 'processing':
+                            package.reserved_quantity -= item.quantity
+                            if package.reserved_quantity < 0:
+                                package.reserved_quantity = 0
+                            messages.success(request, "Order has been cancelled and reservations cleared.")
+                            package.save(user=request.user)
 
                 order.status = 'cancelled'
                 order.closed_by = request.user
@@ -181,6 +183,12 @@ def order_edit(request, order_id):
             updated_order.save(user=request.user)
             formset.save()
             return redirect('orders:order_detail', order_id=order.order_id)
+        else:
+            return render(request, 'orders/order_edit.html', {
+            "form": form,
+            "formset": formset,
+            "order": order,
+        })
     else:
         form = forms.CreateOrder(instance=order)
         formset_class = forms.get_order_package_formset(instance=order)

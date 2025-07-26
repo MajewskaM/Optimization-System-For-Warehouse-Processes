@@ -130,6 +130,7 @@ class OrderPackage(models.Model):
     
     # Ensure we call clean function each time we save order package model
     def save(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -137,10 +138,11 @@ class OrderPackage(models.Model):
         super().clean()
         if self.quantity <= 0:
             raise ValidationError({'quantity': "You must order at least 1 unit of this package."})
-        
-        if self.order and self.order.pk:
-            existing = OrderPackage.objects.filter(order=self.order, package=self.package)
-            if self.pk:
-                existing = existing.exclude(pk=self.pk)
-            if existing.exists():
-                raise ValidationError({'package': "This package is already added to this order."})
+        if not self.order_id or not self.package_id:
+            return
+        existing = OrderPackage.objects.filter(order=self.order, package=self.package)
+        if self.pk:
+            existing = existing.exclude(pk=self.pk)
+
+        if existing.exists():
+            raise ValidationError({'package': "This package is already added to this order."})

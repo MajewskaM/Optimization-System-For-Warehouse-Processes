@@ -133,7 +133,7 @@ def main_dashboard(request):
                 item.available_quantity = available
                 item.can_be_completed = available >= item.quantity
                 item.reserved_for_this_order = item.quantity if order.status == 'processing' else 0
-                if item.package.reserved_orders():
+                if item.package.related_open_orders():
                     order.reserved = True
                     break
             open_orders_with_progress.append({

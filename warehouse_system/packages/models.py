@@ -32,13 +32,9 @@ class Package(models.Model):
     def __str__(self):
         return f"{self.name} (In Stock: {self.quantity})"
     
-    def reserved_orders(self):
+    def related_open_orders(self):
         return (
-            self.orderpackage_set
-                .select_related('order')
-                .filter(
-                    order__status='processing'
-                )
+            self.orderpackage_set.select_related("order").filter(order__is_deleted=False, order__closed_at__isnull=True)
         )
 
     def stock_status(self):
