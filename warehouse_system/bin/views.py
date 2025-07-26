@@ -140,6 +140,29 @@ def bin(request):
                 messages.info(request, "No objects selected or found for deletion.")
             return redirect("bin:deleted_items")
 
+        if 'restore_object_selected' in request.POST:
+            selected = request.POST.getlist("selected_objects")
+            restored_count = 0
+            for object in selected:
+                try:
+                    obj_type, obj_id = object.split(":", 1)
+                    if obj_type == "order" and obj_id:
+                        order = Order.objects.get(pk=obj_id)
+                        order.restore(request_user=request.user)
+
+                    elif obj_type == "package" and obj_id:
+                        package = Package.objects.get(pk=obj_id)
+                        package.restore(request_user=request.user)
+
+                    restored_count += 1
+                except Order.DoesNotExist or Package.DoesNotExist:
+                    continue
+            if restored_count:
+                messages.success(request, f"Restored {restored_count} selected object(s).")
+            else:
+                messages.info(request, "No objects selected or found to restore.")
+            return redirect('bin:deleted_items')
+    
         if 'confirm_bulk_delete' in request.POST:
             if request.POST.get("confirm_bulk_delete") == "yes":
                 count_orders = old_orders.count()

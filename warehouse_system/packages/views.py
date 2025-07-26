@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.db.models import Case, When, Value, CharField, F, IntegerField, Q
 from .models import Package
+from orders.models import OrderPackage
 from . import forms
 from django.contrib import messages
 
@@ -79,15 +80,19 @@ def package_detail(request, package_id):
             messages.info(request, f"Package {package_id} has been permanently deleted.")
             return redirect("bin:deleted_items")
         
+        if 'edit_package' in request.POST:
+            return redirect("packages:package_edit", package_id=package_id)
+            
     package.available_quantity = package.quantity - package.reserved_quantity
-    package.reserved_elsewhere = [
+    package.used_elsewhere = [
         {
             'order_id': order.order.order_id,
             'company': order.order.company,
             'due_date': order.order.due_date,
             'quantity': order.quantity,
+            'status': order.order.status
         }
-        for order in package.reserved_orders()
+        for order in package.related_open_orders()
     ]
 
     status_key = package.stock_status()

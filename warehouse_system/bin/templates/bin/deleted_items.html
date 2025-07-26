@@ -79,10 +79,15 @@
                 {% endfor %}
                 </tbody>
             </table>
+            <button type="submit" name="restore_object_selected" value="1">
+                Restore Selected
+            </button>
             <button type="submit" name="delete_object_permanently_selected" value="1"
                     onclick="return confirm('Are you sure you want to permanently delete selected items?');">
                 Delete Selected
             </button>
+            
+
 
         {% else %}
             <p>No deleted items found.</p>
