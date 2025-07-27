@@ -63,69 +63,56 @@ def main_dashboard(request):
         except ValueError:
             pass
     
-    
+    today = timezone.now().date()
     if order_status == 'open':
-        open_orders = (
-            orders_filter
-            .annotate(
-                available_diff=ExpressionWrapper(
-                    F('orderpackage__package__quantity') -
-                    Coalesce(F('orderpackage__package__reserved_quantity'), Value(0)) -
-                    F('orderpackage__quantity'),
-                    output_field=IntegerField()
-                )
-            )
-            .annotate(
-                status_priority=Case(
-                    When(status='collected', then=Value(1)),
-                    When(status='processing', then=Value(2)),
-                    When(status='pending', then=Value(3)),
-                    default=Value(4),
-                    output_field=IntegerField(),
-                ),
-                num_packages_can_be_completed=Sum(
-                    Case(
-                        When(Q(available_diff__gte=0), then=Value(1)),
-                        default=Value(0),
-                        output_field=IntegerField()
-                    )
-                ),
-                total_items_missing=Sum(
-                    Case(
-                        When(
-                            Q(available_diff__lt=0),
-                            then=ExpressionWrapper(
-                                F('orderpackage__quantity') - (
-                                    F('orderpackage__package__quantity') -
-                                    Coalesce(F('orderpackage__package__reserved_quantity'), Value(0))
-                                ),
-                                output_field=IntegerField()
-                            )
-                        ),
-                        default=Value(0),
-                        output_field=IntegerField()
-                    )
-                )
-            )
-        )
-
-        ordering = {
-            'created_at': ['created_at'],
-            'company': ['company'],
-            'status': ['status_priority'],
-        }.get(sort_by, ['due_date', 'status_priority', '-num_packages_can_be_completed', 'total_items_missing'])
-        open_orders = open_orders.order_by(*ordering)
-
-        closed_orders = Order.objects.filter(closed_at__isnull=False, is_deleted=False).order_by('-closed_at')
-        today = timezone.now().date()
+        open_orders = list(orders_filter)
 
         for order in open_orders:
-            if order.due_date and order.due_date < today and order.status not in ('completed', 'cancelled'):
-                order.is_overdue = True
-                order.overdue_days = (today - order.due_date).days
-            else:
-                order.is_overdue = False
-            
+            order_packages = list(OrderPackage.objects.filter(order=order).select_related('package'))
+
+            num_packages_can_be_completed = 0
+            total_items_missing = 0
+
+            for item in order_packages:
+                reserved_qty = item.package.reserved_quantity or 0
+                available_diff = item.package.quantity - reserved_qty - item.quantity
+
+                if available_diff >= 0:
+                    num_packages_can_be_completed += 1
+                else:
+                    total_items_missing += item.quantity - (item.package.quantity - reserved_qty)
+
+            order.num_packages_can_be_completed = num_packages_can_be_completed
+            order.total_items_missing = total_items_missing
+
+            # status priority
+            status_priority = {
+                'collected': 1,
+                'processing': 2,
+                'pending': 3,
+            }.get(order.status, 4)
+            order.status_priority = status_priority
+
+        ordering_key_map = {
+            'created_at': lambda x: x.created_at,
+            'company': lambda x: x.company.lower() if x.company else '',
+            'status': lambda x: x.status_priority,
+        }
+
+        default_order = lambda x: (
+            x.due_date,
+            x.status_priority,
+            -x.num_packages_can_be_completed,
+            x.total_items_missing,
+        )
+
+        sort_key = ordering_key_map.get(sort_by, default_order)
+        open_orders.sort(key=sort_key)
+
+        for order in open_orders:
+            order.is_overdue = bool(order.due_date and order.due_date < today and order.status not in ('completed', 'cancelled'))
+            order.overdue_days = (today - order.due_date).days if order.is_overdue else 0
+
             packages = OrderPackage.objects.filter(order=order).select_related('package')
             order.reserved = False
             for item in packages:
@@ -136,10 +123,13 @@ def main_dashboard(request):
                 if item.package.related_open_orders():
                     order.reserved = True
                     break
+
             open_orders_with_progress.append({
                 'order': order,
                 'stock_info': order.items_stock_info()
             })
+
+        closed_orders = Order.objects.filter(closed_at__isnull=False, is_deleted=False).order_by('-closed_at')
     else:
         ordering_closed = {
             'created_at': ['created_at'],
