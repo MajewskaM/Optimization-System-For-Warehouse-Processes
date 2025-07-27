@@ -1,12 +1,10 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import Order
-from .models import OrderPackage
+from .models import Order, OrderPackage
 from django.contrib.auth.decorators import login_required
 from . import forms
 from django.db import transaction
 from django.contrib import messages
 from django.utils import timezone
-from datetime import timedelta, datetime
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
@@ -248,3 +246,31 @@ def collect_package(request, order_id):
             'total_count': total_count,
         }
     )
+
+@login_required(login_url="/users/login/")
+def clone_order(request, order_id):
+    original_order = get_object_or_404(Order, pk=order_id)
+
+    if request.method == "POST":
+        # create order with the same attributes
+        if 'clone_order' in request.POST:
+            cloned_order = Order.objects.create(
+                company=original_order.company,
+                due_date=original_order.due_date,
+                status='pending',
+                author=request.user,
+                notes=original_order.notes,
+            )
+        # connect it to the same packages as orginal
+        original_items = OrderPackage.objects.filter(order=original_order)
+        for item in original_items:
+            OrderPackage.objects.create(
+                order=cloned_order,
+                package=item.package,
+                quantity=item.quantity,
+                is_collected=False
+            )
+            
+        messages.success(request, "Order cloned successfully.")
+        # return redirect('orders:order_detail', order_id=cloned_order.order_id)
+        return redirect('main_dashboard')

@@ -26,7 +26,6 @@ def main_dashboard(request):
     else:
         orders_filter = orders_filter.filter(closed_at__isnull=False, is_deleted=False)
 
-
     if company:
         orders_filter = orders_filter.filter(company__icontains=company)
     if author:
@@ -63,7 +62,6 @@ def main_dashboard(request):
         except ValueError:
             pass
     
-    
     if order_status == 'open':
         open_orders = (
             orders_filter
@@ -73,9 +71,7 @@ def main_dashboard(request):
                     Coalesce(F('orderpackage__package__reserved_quantity'), Value(0)) -
                     F('orderpackage__quantity'),
                     output_field=IntegerField()
-                )
-            )
-            .annotate(
+                ),
                 status_priority=Case(
                     When(status='collected', then=Value(1)),
                     When(status='processing', then=Value(2)),
@@ -108,7 +104,7 @@ def main_dashboard(request):
                 )
             )
         )
-
+        print(open_orders)
         ordering = {
             'created_at': ['created_at'],
             'company': ['company'],
@@ -119,7 +115,8 @@ def main_dashboard(request):
         closed_orders = Order.objects.filter(closed_at__isnull=False, is_deleted=False).order_by('-closed_at')
         today = timezone.now().date()
 
-        for order in open_orders:
+
+        for order in open_orders.distinct():
             if order.due_date and order.due_date < today and order.status not in ('completed', 'cancelled'):
                 order.is_overdue = True
                 order.overdue_days = (today - order.due_date).days
