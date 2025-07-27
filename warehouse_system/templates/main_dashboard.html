@@ -52,15 +52,14 @@
                             {% else %}
                                 <p class='{% if item.stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}'>
                                     Cannot be completed: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} positions in stock
-                                {% if order.reserved and order.status != 'processing' %}
-                                    <span class="warning-font">
-                                        (some items reserved for other orders)
-                                    </span>
-                                {% endif %}
-
                                 </p>
                             {% endif %}
                         {% endif %}
+                        <form method="post" action="{% url 'orders:clone_order' order_id=order.order_id %}">
+                            {% csrf_token %}
+                            <button type="submit" name="clone_order" title="Creates new order with the same attributes and 'pending' status">Clone Order</button>
+                        </form>
+                        
 
                     </article>
                 {% endwith %}

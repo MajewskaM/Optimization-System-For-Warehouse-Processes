@@ -1,12 +1,12 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import Order
-from .models import OrderPackage
+from .models import Order, OrderPackage, Package
 from django.contrib.auth.decorators import login_required
 from . import forms
 from django.db import transaction
 from django.contrib import messages
 from django.utils import timezone
-from datetime import timedelta, datetime
+from datetime import datetime
+from uuid import UUID
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
@@ -150,6 +150,8 @@ def order_detail(request, order_id):
 
 @login_required(login_url="/users/login/")
 def order_new(request):
+    cloned_data = request.session.pop('cloned_order_data', None)
+
     if request.method == "POST":
         form = forms.CreateOrder(request.POST, request.FILES)
         order = Order()
@@ -161,13 +163,39 @@ def order_new(request):
             new_order = form.save(commit=False)
             new_order.author = request.user
             new_order.save(user=request.user)
+
             formset.instance = new_order
             formset.save()
+            
             return redirect('main_dashboard')
     else:
-        form = forms.CreateOrder()
-        formset_class = forms.get_order_package_formset()
-        formset = formset_class()
+        if cloned_data:
+            due_date_str = cloned_data.get('due_date')
+            due_date = datetime.strptime(due_date_str, "%Y-%m-%d").date() if due_date_str else None
+
+            form = forms.CreateOrder(initial={
+                'company': cloned_data['company'],
+                'due_date': due_date,
+                'notes': cloned_data.get('notes', '')
+            })
+            formset_class = forms.get_order_package_formset()
+            
+            # add packages to form manually
+            formset = formset_class(
+                initial=[
+                    {
+                        'package': Package.objects.get(package_id=UUID(p['package'])),
+                        'quantity': p['quantity']
+                    }
+                    for p in cloned_data.get('packages', [])
+                ]
+            )
+
+        else:
+            form = forms.CreateOrder()
+            formset_class = forms.get_order_package_formset()
+            formset = formset_class()
+
     return render(request, 'orders/order_new.html', { 'form' : form, 'formset' : formset})
 
 @login_required(login_url="/users/login/")
@@ -248,3 +276,24 @@ def collect_package(request, order_id):
             'total_count': total_count,
         }
     )
+
+@login_required(login_url="/users/login/")
+def clone_order(request, order_id):
+    original_order = get_object_or_404(Order, pk=order_id)
+
+    if request.method == "POST":
+        if 'clone_order' in request.POST:
+            # store data in session
+            request.session['cloned_order_data'] = {
+                'company': original_order.company,
+                'due_date': original_order.due_date.isoformat() if original_order.due_date else None,
+                'notes': original_order.notes or '',
+                'packages': [
+                    {
+                        'package': str(op.package.package_id),
+                        'quantity': op.quantity,
+                    } for op in original_order.orderpackage_set.all()
+                ]
+            }
+            return redirect('orders:order_new')
+    return redirect('main_dashboard')
