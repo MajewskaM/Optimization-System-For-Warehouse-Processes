@@ -1,12 +1,12 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import Order
-from .models import OrderPackage
+from .models import Order, OrderPackage, Package
 from django.contrib.auth.decorators import login_required
 from . import forms
 from django.db import transaction
 from django.contrib import messages
 from django.utils import timezone
-from datetime import timedelta, datetime
+from datetime import datetime
+from uuid import UUID
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
@@ -20,15 +20,16 @@ def order_detail(request, order_id):
         item.can_be_completed = available >= item.quantity
         item.reserved_for_this_order = item.quantity if order.status == 'processing' else 0
         reserved_in_orders = (
-            item.package.reserved_orders()
+            item.package.related_open_orders()
             .exclude(order=order) # exclude current order
+            .filter(order__status='processing')
         )
         item.reserved_elsewhere = [
             {
                 'order_id': order.order.order_id,
                 'company': order.order.company,
                 'due_date': order.order.due_date,
-                'quantity': order.quantity,
+                'quantity': order.quantity
             }
             for order in reserved_in_orders
         ]
@@ -42,16 +43,17 @@ def order_detail(request, order_id):
                     if item.is_collected:
                         package.quantity += item.quantity
                         messages.success(request, "Order has been cancelled and items returned to stock.")
+                        package.save(user=request.user)
+                        # reset collection flag
+                        item.is_collected = False
+                        item.save(user=request.user)
                     else:
-                        package.reserved_quantity -= item.quantity
-                        if package.reserved_quantity < 0:
-                            package.reserved_quantity = 0
-                        messages.success(request, "Order has been cancelled and reservations cleared.")
-                    package.save(user=request.user)
-
-                    # reset colection flag
-                    item.is_collected = False
-                    item.save(user=request.user)
+                        if order.status == 'processing':
+                            package.reserved_quantity -= item.quantity
+                            if package.reserved_quantity < 0:
+                                package.reserved_quantity = 0
+                            messages.success(request, "Order has been cancelled and reservations cleared.")
+                            package.save(user=request.user)
 
                 order.status = 'cancelled'
                 order.closed_by = request.user
@@ -151,6 +153,8 @@ def order_detail(request, order_id):
 
 @login_required(login_url="/users/login/")
 def order_new(request):
+    cloned_data = request.session.pop('cloned_order_data', None)
+
     if request.method == "POST":
         form = forms.CreateOrder(request.POST, request.FILES)
         order = Order()
@@ -162,13 +166,39 @@ def order_new(request):
             new_order = form.save(commit=False)
             new_order.author = request.user
             new_order.save(user=request.user)
+
             formset.instance = new_order
             formset.save()
+            
             return redirect('main_dashboard')
     else:
-        form = forms.CreateOrder()
-        formset_class = forms.get_order_package_formset()
-        formset = formset_class()
+        if cloned_data:
+            due_date_str = cloned_data.get('due_date')
+            due_date = datetime.strptime(due_date_str, "%Y-%m-%d").date() if due_date_str else None
+
+            form = forms.CreateOrder(initial={
+                'company': cloned_data['company'],
+                'due_date': due_date,
+                'notes': cloned_data.get('notes', '')
+            })
+            formset_class = forms.get_order_package_formset()
+            
+            # add packages to form manually
+            formset = formset_class(
+                initial=[
+                    {
+                        'package': Package.objects.get(package_id=UUID(p['package'])),
+                        'quantity': p['quantity']
+                    }
+                    for p in cloned_data.get('packages', [])
+                ]
+            )
+
+        else:
+            form = forms.CreateOrder()
+            formset_class = forms.get_order_package_formset()
+            formset = formset_class()
+
     return render(request, 'orders/order_new.html', { 'form' : form, 'formset' : formset})
 
 @login_required(login_url="/users/login/")
@@ -184,6 +214,12 @@ def order_edit(request, order_id):
             updated_order.save(user=request.user)
             formset.save()
             return redirect('orders:order_detail', order_id=order.order_id)
+        else:
+            return render(request, 'orders/order_edit.html', {
+            "form": form,
+            "formset": formset,
+            "order": order,
+        })
     else:
         form = forms.CreateOrder(instance=order)
         formset_class = forms.get_order_package_formset(instance=order)
@@ -246,3 +282,24 @@ def collect_package(request, order_id):
             'total_count': total_count,
         }
     )
+
+@login_required(login_url="/users/login/")
+def clone_order(request, order_id):
+    original_order = get_object_or_404(Order, pk=order_id)
+
+    if request.method == "POST":
+        if 'clone_order' in request.POST:
+            # store data in session
+            request.session['cloned_order_data'] = {
+                'company': original_order.company,
+                'due_date': original_order.due_date.isoformat() if original_order.due_date else None,
+                'notes': original_order.notes or '',
+                'packages': [
+                    {
+                        'package': str(op.package.package_id),
+                        'quantity': op.quantity,
+                    } for op in original_order.orderpackage_set.all()
+                ]
+            }
+            return redirect('orders:order_new')
+    return redirect('main_dashboard')
