@@ -159,4 +159,7 @@ INTERNAL_IPS = [
 # automatically logging out user after some idle time
 LOGOUT_DELAY = 10 # TODO: let the admin change this, refresh the page after idle time
 
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
 # TODO: auto refresh page

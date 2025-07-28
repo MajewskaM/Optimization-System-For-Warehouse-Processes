@@ -1,0 +1,106 @@
+{% extends "layout.html" %}
+{% load static %}
+
+{% block title %}
+    User Profile
+{% endblock %}
+
+{% block content %}
+    <h1>Profile of user: {{ user_name }}</h1>
+
+    {% if profile.profile_picture and profile.profile_picture.url %}
+        <img src="{{ profile.profile_picture.url }}" alt="Profile picture" width="200">
+    {% else %}
+        <img src="/media/default_profile/default_profile.jpg" alt="Default profile picture" width="200">
+    {% endif %}
+
+    <form method="POST" enctype="multipart/form-data">
+        {% csrf_token %}
+        <p>
+            <input type="file" name="profile_picture" id="id_profile_picture">
+        </p>
+        <button type="submit">Upload / Change Picture</button>
+    </form>
+
+    {% if updated %}
+        <p>Profile picture updated!</p>
+    {% endif %}
+    <br>
+
+    <button onclick="openPasswordModal()">Change Password</button>
+
+    {% if not password_form.errors %}
+        <div id="passwordModal" class="modal-bcg">
+            <div class="modal-content">
+                <button onclick="closePasswordModal()" class="modal-x-button">X</button>
+                <form method="POST">
+                    {% csrf_token %}
+                    {{ password_form.as_p }}
+                    <button type="submit">Change Password</button>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+    <br><br>
+
+    <div>
+        <a href="?tab=collecting" {% if tab == "collecting" %}style="font-weight: bold;"{% endif %}>Orders You Are Collecting</a> |
+        <a href="?tab=completed" {% if tab == "completed" %}style="font-weight: bold;"{% endif %}>Completed Orders</a> |
+        <a href="?tab=analytic_dashboard" {% if tab == "analytic_dashboard" %}style="font-weight: bold;"{% endif %}>Analytic_dashboard</a>
+    </div>
+    
+    {% if tab == "collecting" %}
+        <h2>Orders You Are Currently Working On</h2>
+
+        {% if current_orders %}
+            <ul>
+            {% for order in current_orders %}
+                <li>● 
+                    <a href="{% url 'orders:order_detail' order_id=order.order_id %}">
+                        Order #{{ order.order_id }} - {{ order.company }} (Status: {{ order.get_status_display }})
+                    </a>
+                </li>
+            {% endfor %}
+            </ul>
+        {% else %}
+            <p>You are not currently working on any orders.</p>
+        {% endif %}
+
+    {% elif tab == "completed" %}
+        <h2>Orders You Have Completed</h2>
+
+        {% if completed_orders %}
+            <ul>
+            {% for order in completed_orders %}
+                <li>● 
+                    <a href="{% url 'orders:order_detail' order_id=order.order_id %}">
+                        Order #{{ order.order_id }} - {{ order.company }} (Completed on {{ order.closed_at|date:"Y-m-d" }})
+                    </a>
+                </li>
+            {% endfor %}
+            </ul>
+        {% else %}
+            <p>You have not completed any orders yet.</p>
+        {% endif %}
+    {% endif %}
+
+    <!-- <h2>Orders You Are Currently Working On</h2>
+
+    {% if current_orders %}
+        <ul>
+        {% for order in current_orders %}
+            <li>● 
+                <a href="{% url 'orders:order_detail' order_id=order.order_id %}">
+                    Order #{{ order.order_id }} - {{ order.company }} (Status: {{ order.get_status_display }})
+                </a>
+            </li>
+        {% endfor %}
+        </ul>
+    {% else %}
+        <p>You are not currently working on any orders.</p>
+    {% endif %} -->
+
+
+    <script src="{% static 'js/pop_up.js' %}"></script>
+
+{% endblock %}

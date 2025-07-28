@@ -2,14 +2,24 @@ from django.shortcuts import render, redirect
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth import login, logout
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from .models import UserProfile
+from .forms import ProfilePictureForm
+from django.conf import settings
+import os
+from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth import update_session_auth_hash
+from orders.models import Order
+from orders.models import OrderPackage
 
-# Create your views here.
 def register_view(request):
     if request.user.is_authenticated:
         return redirect("/")
     if(request.method == "POST"):
         form = UserCreationForm(request.POST)
         if (form.is_valid()):
+            user = form.save()
+            UserProfile.objects.create(user=user)
             login (request, form.save())
             return redirect("/")
     else:
@@ -40,3 +50,55 @@ def logout_view(request):
         messages.success(request, "You have been logged out!")
         return redirect("users:login")
     
+
+@login_required(login_url="/users/login/")
+def user_profile(request):
+    tab = request.GET.get('tab', 'collecting')
+
+    # user_type = 
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+    if profile.profile_picture:
+        full_path = os.path.join(settings.MEDIA_ROOT, str(profile.profile_picture))
+        if not os.path.exists(full_path):
+            profile.profile_picture = None
+
+    picture_form = ProfilePictureForm(request.POST or None, request.FILES or None, instance=profile)
+    password_form = PasswordChangeForm(user=request.user, data=request.POST if request.method == 'POST' else None)
+
+    current_orders = Order.objects.filter(
+        collected_by=request.user,
+        status__in=['processing', 'collected']
+    )
+
+    completed_orders = Order.objects.filter(
+        collected_by=request.user,
+        status='completed'
+    ).order_by('-closed_at')
+
+    if request.method == 'POST':
+        if 'profile_picture' in request.FILES:
+            if picture_form.is_valid():
+                picture_form.save()
+                messages.success(request, "Profile picture updated!")
+                return redirect('users:user_profile')
+
+        elif 'old_password' in request.POST:
+            if password_form.is_valid():
+                user = password_form.save()
+                update_session_auth_hash(request, user)
+                messages.success(request, "Password changed successfully!")
+                return redirect('users:user_profile')
+            else:
+                messages.error(request, "Please correct the errors in the password form.")
+
+    return render(request, 'users/user_profile.html', {
+        'user_name': request.user.username,
+        # 'user_type': user_type,
+        'form': picture_form,
+        'password_form': password_form,
+        'profile': profile,
+        'current_orders': current_orders,
+        'completed_orders': completed_orders,
+        'tab': tab,
+    })

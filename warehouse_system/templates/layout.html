@@ -25,7 +25,10 @@
             </a> |
             <a href="{% url 'bin:deleted_items' %}" class="text-blue-600 hover:underline">
                 <span role="img" aria-label="Deleted Orders Bin">Deleted Items</span>
-            </a>
+            </a> |
+            <a href="{% url 'users:user_profile' %}" class="text-blue-600 hover:underline">
+                <span role="img" aria-label="User Profile">User Profile</span>
+            </a> 
 
             <form class = "logout" action="{% url 'users:logout' %}" method="POST">
                 {% csrf_token %}
