@@ -101,6 +101,13 @@ class Order(models.Model):
         self.deleted_at = None
         self.deleted_by = None
         self.save(user=request_user)
+    
+    def start_collecting(self, request_user):
+        if self.status == 'pending':
+            self.collected_by = request_user
+            self.collected_at = timezone.now()
+            self.status = 'processing'
+            self.save(user=request_user)
 
     @classmethod
     def deleted(cls):
@@ -128,10 +135,10 @@ class OrderPackage(models.Model):
     def __str__(self):
         return f"{self.package.name} x {self.quantity} in Order #{self.order.order_id}"
     
-    # Ensure we call clean function each time we save order package model
     def save(self, *args, **kwargs):
         user = kwargs.pop('user', None)
         self.full_clean()
+        user = kwargs.pop('user', None)
         super().save(*args, **kwargs)
 
     def clean(self):

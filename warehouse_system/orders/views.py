@@ -93,6 +93,9 @@ def order_detail(request, order_id):
                             package.save(user=request.user)
                             item.is_collected = False
                             item.save(user=request.user)
+                            
+                        order.collected_by = request.user
+                        order.collected_at = timezone.now()
                         order.status = 'processing'
                         order.save(user=request.user)
                         messages.success(request, "Started collecting. Packages reserved.")
@@ -235,6 +238,9 @@ def closed_orders(request):
 def collect_package(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).order_by('id').select_related('package')
+
+    if order.status == 'pending':
+        order.start_collecting(request.user)
 
     # TODO: add logic to sort items based on graph
     next_item = next((p for p in packages if not p.is_collected), None)
