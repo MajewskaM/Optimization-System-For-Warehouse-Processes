@@ -18,6 +18,17 @@ class Order(models.Model):
         ('cancelled', 'Cancelled'), # not valid any more
     ]
 
+    OPEN_ORDER_STATUSES = [
+        ('pending', 'Pending'),
+        ('processing', 'Processing'),
+        ('collected', 'Collected'),
+    ]
+
+    CLOSED_ORDER_STATUSES = [
+        ('completed', 'Completed'),
+        ('cancelled', 'Cancelled'),
+    ]
+
     order_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     company = models.CharField(max_length=255, null=False, blank=False)
     due_date = models.DateField(null=False, blank=False, default=timezone.now)

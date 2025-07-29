@@ -148,7 +148,8 @@ def main_dashboard(request):
         'end_date': end_date,
         'due_start_date': due_start_date,
         'due_end_date': due_end_date,
-        'order_status_choices': Order.ORDER_STATUS_CHOICES,
+        'open_order_status_choices': Order.OPEN_ORDER_STATUSES,
+        'closed_order_status_choices': Order.CLOSED_ORDER_STATUSES,
         'sort_by': sort_by,
     }
     return render(request, 'main_dashboard.html', context)

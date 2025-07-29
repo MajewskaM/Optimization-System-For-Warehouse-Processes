@@ -100,6 +100,10 @@
         <div class="modal-content">
             <button onclick="closeModal()" class="modal-x-button">X</button>
             <form method="get" action="">
+                <input type="hidden" name="tab" value="{{ tab }}">
+                <input type="hidden" name="order_status" value="{{ order_status }}">
+
+
                 <label>Filter with:</label><br>
                 <input type="text" name="company" placeholder="Company name" value="{{ company }}"><br>
                 <input type="text" name="author" placeholder="Author username" value="{{ author }}"><br>
@@ -107,9 +111,15 @@
                 <label>Status:</label>
                 <select name="status">
                     <option value="">All</option>
-                    {% for key, value in order_status_choices %}
-                        <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
-                    {% endfor %}
+                    {% if order_status == 'open' %}
+                        {% for key, value in open_order_status_choices %}
+                            <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
+                        {% endfor %}
+                    {% elif order_status == 'closed' %}
+                        {% for key, value in closed_order_status_choices %}
+                            <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
+                        {% endfor %}
+                    {% endif %}
                 </select><br>
 
                 <label>Created From:</label>
