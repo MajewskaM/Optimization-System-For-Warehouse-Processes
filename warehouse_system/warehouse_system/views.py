@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import F, Value, IntegerField, Sum, Case, When, Q, ExpressionWrapper
 from django.db.models.functions import Coalesce
 from datetime import timedelta, datetime
+from django.contrib.auth.models import User
 
 
 @login_required(login_url="/users/login/")
@@ -15,12 +16,17 @@ def main_dashboard(request):
     order_status = request.GET.get('order_status', 'open')
     company = request.GET.get('company', '').strip()
     author = request.GET.get('author', '').strip()
+    collected_by = request.GET.get('collected_by', '').strip()
+    assigned_to = request.GET.get('assigned_to', '').strip()
+    closed_by = request.GET.get('closed_by', '').strip()
+    deleted_by = request.GET.get('deleted_by', '').strip() 
     days = request.GET.get('days', '').strip()
     order_id = request.GET.get('order_id','').strip() #change into name of order later
     status = request.GET.get('status','').strip()
     sort_by = request.GET.get('sort_by', '').strip()
 
     orders_filter = Order.objects.all()
+    users = User.objects.all()
 
     if order_status == 'open':
         orders_filter = orders_filter.filter(closed_at__isnull=True, is_deleted=False)
@@ -32,6 +38,10 @@ def main_dashboard(request):
         orders_filter = orders_filter.filter(company__icontains=company)
     if author:
         orders_filter = orders_filter.filter(author__username__icontains=author)
+    if collected_by:
+        orders_filter = orders_filter.filter(collected_by__username__icontains=collected_by)
+    if closed_by:
+        orders_filter = orders_filter.filter(closed_by__username__icontains=closed_by)
     if order_id:
         orders_filter = orders_filter.filter(order_id__icontains=order_id)
     if status:
@@ -157,6 +167,10 @@ def main_dashboard(request):
         'closed_orders': closed_orders,
         'company': company,
         'author': author,
+        'collected_by': collected_by,
+        'assigned_to': assigned_to,
+        'closed_by': closed_by,
+        'deleted_by': deleted_by,    
         'start_date': start_date,
         'end_date': end_date,
         'due_start_date': due_start_date,
@@ -165,5 +179,6 @@ def main_dashboard(request):
         'closed_order_status_choices': Order.CLOSED_ORDER_STATUSES,
         'sort_by': sort_by,
         'assigned_orders': assigned_orders,
+        'users': users,
     }
     return render(request, 'main_dashboard.html', context)

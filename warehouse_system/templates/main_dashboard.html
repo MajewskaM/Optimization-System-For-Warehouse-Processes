@@ -138,13 +138,44 @@
 
 
                 <label>Filter with:</label><br>
-                <input type="text" name="company" placeholder="Company name" value="{{ company }}"><br>
-                <input type="text" name="author" placeholder="Author username" value="{{ author }}"><br>
 
+                <label>Author:</label>
+                <select name="author">
+                    <option value="">All</option>
+                    {% for user in users %}
+                        <option value="{{ user.username }}" {% if author == user.username %}selected{% endif %}>
+                            {{ user.username }}
+                        </option>
+                    {% endfor %}
+                </select><br>
+                
+                <label>Collected By:</label>
+                <select name="collected_by">
+                    <option value="">All</option>
+                    {% for user in users %}
+                        <option value="{{ user.username }}" {% if collected_by == user.username %}selected{% endif %}>
+                            {{ user.username }}
+                        </option>
+                    {% endfor %}
+                </select><br>
+
+                {% if order_status == 'closed' %}
+                    <label>Closed By:</label>
+                    <select name="closed_by">
+                        <option value="">All</option>
+                        {% for user in users %}
+                            <option value="{{ user.username }}" {% if closed_by == user.username %}selected{% endif %}>
+                                {{ user.username }}
+                            </option>
+                        {% endfor %}
+                    </select><br>
+                {% endif %}
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                <input type="text" name="company" placeholder="Company name" value="{{ company }}"><br>
                 <label>Status:</label>
                 <select name="status">
                     <option value="">All</option>
-                    {% if order_status == 'open' %}
+                    {% if order_status == 'open' or order_status == 'my_assigned'%}
                         {% for key, value in open_order_status_choices %}
                             <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
                         {% endfor %}
@@ -163,7 +194,8 @@
                 <label>Due From:</label>
                 <input type="date" name="due_start_date" value="{{ due_start_date }}">
                 <label>To:</label>
-                <input type="date" name="due_end_date" value="{{ due_end_date }}"><br><br>
+                <input type="date" name="due_end_date" value="{{ due_end_date }}"><br>
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
                 <label for="sort_by">Sort by:</label><br>
                 <select name="sort_by" id="sort_by">
                     <option value="">-- Select --</option>

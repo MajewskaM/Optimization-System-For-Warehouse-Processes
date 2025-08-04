@@ -38,17 +38,6 @@ def order_detail(request, order_id):
         packages_with_stock.append(item)
     
     if request.method == "POST":
-        if request.method == "POST":
-            if 'assign_user' in request.POST:
-                assign_form = AssignUserForm(request.POST)
-                if assign_form.is_valid():
-                    user = assign_form.cleaned_data['user']
-                    try:
-                        order.assign_to_user(user=user, request_user=request.user)
-                        return redirect('orders:order_detail', order_id=order.order_id)
-                    except ValidationError as e:
-                        messages.error(request, str(e))
-
         if 'cancel_order' in request.POST:
             with transaction.atomic():
                 for item in packages:
@@ -159,6 +148,16 @@ def order_detail(request, order_id):
             order.delete(hard_delete=True)
             messages.info(request, f"Order {order_id} has been permanently deleted.")
             return redirect("bin:deleted_items")
+        
+        if 'assign_user' in request.POST:
+            assign_form = AssignUserForm(request.POST)
+            if assign_form.is_valid():
+                user = assign_form.cleaned_data['user']
+                try:
+                    order.assign_to_user(user=user, request_user=request.user)
+                    return redirect('orders:order_detail', order_id=order.order_id)
+                except ValidationError as e:
+                    messages.error(request, str(e))
     else:
         form = forms.OrderStatusForm(instance=order)
 
