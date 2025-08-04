@@ -20,10 +20,43 @@
     </form>
     <button onclick="openModal()">Filter list</button><br><br>
 
+    <a href="?order_status=my_assigned{% if query %}&q={{ query }}{% endif %}"> <span>My Assigned Orders</span> </a> |
     <a href="?order_status=open{% if query %}&q={{ query }}{% endif %}"> <span>Open Orders</span> </a> |
     <a href="?order_status=closed{% if query %}&q={{ query }}{% endif %}"> <span>Closed Orders</span> </a>
 
-    {% if order_status == 'open' %}
+    {% if order_status == 'my_assigned' %}
+        <section>
+            <h1>My Assigned Orders</h1>
+            {% for order in assigned_orders %}
+                <article>
+                    -------------------------------------------------------
+                    <a href="{% url 'orders:order_detail' order_id=order.order_id %}">
+                        <h2>{{ order.company }}_{{ order.due_date }}</h2>
+                    </a>
+                    {% if order.is_overdue %}
+                        <p class="warning-font">
+                            Overdue by {{ order.overdue_days }} day{% if order.overdue_days > 1 %}s{% endif %}.
+                        </p>
+                    {% endif %}
+                    <p>Status: {{ order.status }}</p>
+                    <p>Created by: {{ order.author }}</p>
+                    <p>
+                        {% if order.stock_info.can_be_completed %}
+                            <span class="package-sufficient">
+                                Ready to complete: {{ order.stock_info.sufficient_items }}/{{ order.stock_info.total_items }} positions in stock
+                            </span>
+                        {% else %}
+                            <span class="{% if order.stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}">
+                                Cannot be completed: {{ order.stock_info.sufficient_items }}/{{ order.stock_info.total_items }} positions in stock
+                            </span>
+                        {% endif %}
+                    </p>
+                </article>
+            {% empty %}
+                <p>You have no assigned orders.</p>
+            {% endfor %}
+        </section>
+    {% elif order_status == 'open' %}
         <section>
             <h1>Open Orders</h1>
 

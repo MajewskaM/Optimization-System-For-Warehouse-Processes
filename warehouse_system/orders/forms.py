@@ -3,6 +3,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.timezone import is_naive
+from django.contrib.auth.models import User
 
 class CreateOrder(forms.ModelForm):
     due_date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}), required=True)
@@ -80,3 +81,11 @@ class OrderStatusForm(forms.ModelForm):
     class Meta:
         model = models.Order
         fields = ['status']
+
+class AssignUserForm(forms.Form):
+    user = forms.ModelChoiceField(
+        queryset=User.objects.all(),
+        required=True,
+        label="Assign to user",
+        widget=forms.Select(attrs={'class': 'form-control'})
+    )

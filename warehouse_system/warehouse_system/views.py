@@ -11,6 +11,7 @@ from datetime import timedelta, datetime
 @login_required(login_url="/users/login/")
 def main_dashboard(request):
     open_orders_with_progress = []
+    # assigned_orders = Order.objects.filter(assigned_to=request.user, status='pending')
     order_status = request.GET.get('order_status', 'open')
     company = request.GET.get('company', '').strip()
     author = request.GET.get('author', '').strip()
@@ -62,6 +63,18 @@ def main_dashboard(request):
             orders_filter = orders_filter.filter(due_date__lte=datetime.strptime(due_end_date, "%Y-%m-%d").date())
         except ValueError:
             pass
+    
+    #######################
+    assigned_orders = []
+    if order_status == 'my_assigned':
+        assigned_orders_list = Order.objects.filter(assigned_to=request.user, status='pending', closed_at__isnull=True, is_deleted=False)
+
+        for order in assigned_orders_list:
+            order.is_overdue = bool(order.due_date and order.due_date < timezone.now().date())
+            order.overdue_days = (timezone.now().date() - order.due_date).days if order.is_overdue else 0
+            order.stock_info = order.items_stock_info()
+
+            assigned_orders.append(order)
     
     today = timezone.now().date()
     if order_status == 'open':
@@ -151,5 +164,6 @@ def main_dashboard(request):
         'open_order_status_choices': Order.OPEN_ORDER_STATUSES,
         'closed_order_status_choices': Order.CLOSED_ORDER_STATUSES,
         'sort_by': sort_by,
+        'assigned_orders': assigned_orders,
     }
     return render(request, 'main_dashboard.html', context)
