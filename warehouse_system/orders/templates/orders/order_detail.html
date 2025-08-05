@@ -118,18 +118,32 @@
             {% if stock_info.can_be_completed and order.status == 'pending' %}
                 {% if order.assigned_to == request.user %}
                     <button type="submit" name="start_collecting">Start Collecting</button>
-                    {% else %}
+                {% else %}
                     <button type="submit" name="start_collecting" disabled title="You are not assigned to the order">
                         Start Collecting
                     </button>
                 {% endif %}
             {% elif order.status == 'processing' %}
-                <button type="submit" name="start_collecting">
-                    Continue Collecting
-                </button>
+                {% if order.assigned_to == request.user %}
+                    <button type="submit" name="start_collecting">
+                        Continue Collecting
+                    </button>
+                {% else %}
+                    <button type="submit" name="start_collecting" disabled title="You are not assigned to the order">
+                        Continue Collecting
+                    </button>
+                {% endif %}
                 <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collection?')">Cancel Collection</button>    
             {% elif order.status == 'collected' %}
-                <button type="submit" name="complete_order">Complete order</button>
+                {% if order.assigned_to == request.user %}
+                    <button type="submit" name="complete_order">
+                        Complete order
+                    </button>
+                {% else %}
+                    <button type="submit" name="start_collecting" disabled title="You are not assigned to the order">
+                        Complete order
+                    </button>
+                {% endif %}
                 <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collected status?')">Cancel Collected Status</button>
             {% endif %}
 
