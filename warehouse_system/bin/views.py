@@ -6,6 +6,7 @@ from packages.models import Package
 from django.contrib import messages
 from datetime import timedelta, datetime
 from operator import itemgetter
+from django.db import transaction
 
 @login_required(login_url="/users/login/")
 def bin(request):
@@ -91,7 +92,8 @@ def bin(request):
             elif obj_type == "package" and obj_id:
                 obj = get_object_or_404(Package, package_id=obj_id, is_deleted=True)
 
-            obj.restore(request.user)
+            with transaction.atomic():
+                obj.restore(request.user)
             messages.success(request, f"Object {obj_id} has been restored.")
             return redirect("bin:deleted_items")
             
@@ -113,8 +115,9 @@ def bin(request):
             elif obj_type == "package" and obj_id:
                 obj = get_object_or_404(Package, package_id=obj_id, is_deleted=True)
 
-            obj.delete(hard_delete=True)
-            messages.info(request, f"Object {obj_id} has been permanently deleted.")
+            with transaction.atomic():
+                obj.delete(hard_delete=True)
+            messages.success(request, f"Object {obj_id} has been permanently deleted.")
             return redirect("bin:deleted_items")
         
         if 'delete_object_permanently_selected' in request.POST:
@@ -129,7 +132,8 @@ def bin(request):
                     elif obj_type == "package" and obj_id:
                         obj = get_object_or_404(Package, package_id=obj_id, is_deleted=True)
 
-                    obj.delete(hard_delete=True)
+                    with transaction.atomic():
+                        obj.delete(hard_delete=True)
                     deleted_count += 1
                 except Order.DoesNotExist or Package.DoesNotExist:
                     continue
@@ -148,11 +152,13 @@ def bin(request):
                     obj_type, obj_id = object.split(":", 1)
                     if obj_type == "order" and obj_id:
                         order = Order.objects.get(pk=obj_id)
-                        order.restore(request_user=request.user)
+                        with transaction.atomic():
+                            order.restore(request_user=request.user)
 
                     elif obj_type == "package" and obj_id:
                         package = Package.objects.get(pk=obj_id)
-                        package.restore(request_user=request.user)
+                        with transaction.atomic():
+                            package.restore(request_user=request.user)
 
                     restored_count += 1
                 except Order.DoesNotExist or Package.DoesNotExist:
@@ -168,9 +174,11 @@ def bin(request):
                 count_orders = old_orders.count()
                 count_packages = old_packages.count()
                 for order in old_orders:
-                    order.delete(hard_delete=True)
+                    with transaction.atomic():
+                        order.delete(hard_delete=True)
                 for package in old_packages:
-                    package.delete(hard_delete=True)
+                    with transaction.atomic():
+                        package.delete(hard_delete=True)
                 messages.success(request, f"{count_orders} old orders and {count_packages} old packages permanently deleted.")
                 return redirect("bin:deleted_items")
 

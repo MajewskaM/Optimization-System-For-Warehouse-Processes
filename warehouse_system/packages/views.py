@@ -1,10 +1,10 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.db.models import Case, When, Value, CharField, F, IntegerField, Q
+from django.db.models import Case, When, Value, CharField, F, Q
 from .models import Package
-from orders.models import OrderPackage
 from . import forms
 from django.contrib import messages
+from django.db import transaction
 
 @login_required(login_url="/users/login/")
 def package_list(request):
@@ -61,23 +61,25 @@ def package_list(request):
 
 @login_required(login_url="/users/login/")
 def package_detail(request, package_id):
-    package = Package.objects.get(package_id=package_id)
+    package = get_object_or_404(Package, package_id=package_id)
 
     if request.method == "POST":
         
         if 'delete_package' in request.POST:
-            package.delete(request.user)
-            messages.info(request, "Package moved to bin.")
+            with transaction.atomic():
+                package.delete(request.user)
+            messages.success(request, "Package moved to bin.")
             return redirect("packages:package_list")
         
         if 'restore_package' in request.POST:
-            package.restore(request.user)
-            messages.info(request, "Package restored.")
-            # return redirect('packages:package_detail')
+            with transaction.atomic():
+                package.restore(request.user)
+            messages.success(request, "Package restored.")
         
         if 'delete_package_permanently' in request.POST:
-            package.delete(hard_delete=True)
-            messages.info(request, f"Package {package_id} has been permanently deleted.")
+            with transaction.atomic():
+                package.delete(hard_delete=True)
+            messages.success(request, f"Package {package_id} has been permanently deleted.")
             return redirect("bin:deleted_items")
         
         if 'edit_package' in request.POST:
@@ -102,31 +104,38 @@ def package_detail(request, package_id):
         "stock_status": status_key
     })
 
-# TODO: additional security from deletion, addition of new packages types
 @login_required(login_url="/users/login/")
 def package_new(request):
     if request.method == "POST":
         form = forms.CreatePackage(request.POST, request.FILES)
         if form.is_valid():
             # save with user
-            new_package = form.save(commit=False)
-            new_package.author = request.user
-            new_package.save(user=request.user)
+            with transaction.atomic():
+                new_package = form.save(commit=False)
+                new_package.author = request.user
+                new_package.save(user=request.user)
+            messages.success(request, "Package added.")
             return redirect("packages:package_list")
+        else:
+            messages.error(request, "Invalid form.")
     else:
         form = forms.CreatePackage()
     return render(request, "packages/package_new.html", { 'form' : form })
 
 @login_required(login_url="/users/login/")
 def package_edit(request, package_id):
-    package = Package.objects.get(package_id=package_id)
+    package = get_object_or_404(Package, package_id=package_id)
 
     if request.method == "POST":
         form = forms.CreatePackage(request.POST, instance=package)
         if form.is_valid():
-            package = form.save(commit=False)
-            package.save(user=request.user)
+            with transaction.atomic():
+                package = form.save(commit=False)
+                package.save(user=request.user)
+            messages.success(request, "Package saved.")
             return redirect("packages:package_detail", package_id=package.package_id)
+        else:
+            messages.error(request, "Invalid form.")
     else:
         form = forms.CreatePackage(instance=package)
 

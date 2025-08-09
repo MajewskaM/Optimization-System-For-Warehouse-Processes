@@ -71,6 +71,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'users.context_processors.idle_timeout',
             ],
         },
     },
@@ -156,7 +157,11 @@ INTERNAL_IPS = [
     "127.0.0.1",
 ]
 
-# automatically logging out user after some idle time
-LOGOUT_DELAY = 10 # TODO: let the admin change this, refresh the page after idle time
+LOGIN_URL = '/users/login/'
 
-# TODO: auto refresh page
+# automatically logging out user after some idle time
+LOGOUT_DELAY = 0.2
+LOGOUT_WARNING = 0.1
+
+
+
