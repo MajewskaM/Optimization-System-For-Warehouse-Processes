@@ -18,12 +18,26 @@ class Order(models.Model):
         ('cancelled', 'Cancelled'), # not valid any more
     ]
 
+    OPEN_ORDER_STATUSES = [
+        ('pending', 'Pending'),
+        ('processing', 'Processing'),
+        ('collected', 'Collected'),
+    ]
+
+    CLOSED_ORDER_STATUSES = [
+        ('completed', 'Completed'),
+        ('cancelled', 'Cancelled'),
+    ]
+
     order_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     company = models.CharField(max_length=255, null=False, blank=False)
     due_date = models.DateField(null=False, blank=False, default=timezone.now)
     status = models.CharField(max_length=20, choices=ORDER_STATUS_CHOICES, default='pending')
     created_at = models.DateTimeField(auto_now_add=True)
     author = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, null=True, related_name='created_orders')
+
+    assigned_to = models.ForeignKey(User,null=True,blank=True,on_delete=models.SET_NULL,related_name='assigned_orders')
+    assigned_at = models.DateTimeField(null=True, blank=True)
 
     notes = models.TextField(blank=True, null=True)
     packages = models.ManyToManyField(Package, through='OrderPackage')
@@ -101,6 +115,30 @@ class Order(models.Model):
         self.deleted_at = None
         self.deleted_by = None
         self.save(user=request_user)
+    
+    def start_collecting(self, request_user):
+        if self.status != 'pending':
+            raise ValidationError("Only pending orders can be collected.")
+
+        if self.assigned_to != request_user:
+            raise ValidationError("This order is assigned to another user.")
+
+        self.collected_by = request_user
+        self.collected_at = timezone.now()
+        self.status = 'processing'
+        self.save(user=request_user)
+
+    def assign_to_user(self, user, request_user=None):
+        if self.status != 'pending':
+            raise ValidationError("Only pending orders can be assigned.")
+        self.assigned_to = user
+        self.assigned_at = timezone.now()
+        self.last_updated_by = request_user
+        self.last_updated_at = timezone.now()
+        self.save(user=request_user)
+    
+    def is_assigned(self):
+        return self.assigned_to is not None
 
     @classmethod
     def deleted(cls):
@@ -128,10 +166,10 @@ class OrderPackage(models.Model):
     def __str__(self):
         return f"{self.package.name} x {self.quantity} in Order #{self.order.order_id}"
     
-    # Ensure we call clean function each time we save order package model
     def save(self, *args, **kwargs):
         user = kwargs.pop('user', None)
         self.full_clean()
+        user = kwargs.pop('user', None)
         super().save(*args, **kwargs)
 
     def clean(self):

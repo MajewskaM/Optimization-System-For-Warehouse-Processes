@@ -160,8 +160,8 @@ INTERNAL_IPS = [
 LOGIN_URL = '/users/login/'
 
 # automatically logging out user after some idle time
-LOGOUT_DELAY = 0.2
-LOGOUT_WARNING = 0.1
+LOGOUT_DELAY = 5
+LOGOUT_WARNING = 1
 
 
 

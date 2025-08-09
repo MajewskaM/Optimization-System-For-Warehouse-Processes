@@ -7,11 +7,13 @@ from django.contrib import messages
 from django.utils import timezone
 from datetime import datetime
 from uuid import UUID
+from .forms import AssignUserForm
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).select_related('package')
+    assign_form = AssignUserForm()
 
     packages_with_stock = []
     for item in packages:
@@ -92,6 +94,9 @@ def order_detail(request, order_id):
                             package.save(user=request.user)
                             item.is_collected = False
                             item.save(user=request.user)
+                            
+                        order.collected_by = request.user
+                        order.collected_at = timezone.now()
                         order.status = 'processing'
                         order.save(user=request.user)
                         messages.success(request, "Started collecting. Packages reserved.")
@@ -147,10 +152,20 @@ def order_detail(request, order_id):
                 order.delete(hard_delete=True)
             messages.success(request, f"Order {order_id} has been permanently deleted.")
             return redirect("bin:deleted_items")
+        
+        if 'assign_user' in request.POST:
+            assign_form = AssignUserForm(request.POST)
+            if assign_form.is_valid():
+                user = assign_form.cleaned_data['user']
+                try:
+                    order.assign_to_user(user=user, request_user=request.user)
+                    return redirect('orders:order_detail', order_id=order.order_id)
+                except ValidationError as e:
+                    messages.error(request, str(e))
     else:
         form = forms.OrderStatusForm(instance=order)
 
-    return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages_with_stock, 'stock_info' : order.items_stock_info(), 'status_form': form})
+    return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages_with_stock, 'stock_info' : order.items_stock_info(), 'status_form': form, 'assign_form': assign_form})
 
 @login_required(login_url="/users/login/")
 def order_new(request):
@@ -245,6 +260,9 @@ def closed_orders(request):
 def collect_package(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).order_by('id').select_related('package')
+
+    if order.status == 'pending':
+        order.start_collecting(request.user)
 
     # TODO: add logic to sort items based on graph
     next_item = next((p for p in packages if not p.is_collected), None)

@@ -7,6 +7,7 @@ from django.contrib import messages
 from datetime import timedelta, datetime
 from operator import itemgetter
 from django.db import transaction
+from django.contrib.auth.models import User
 
 @login_required(login_url="/users/login/")
 def bin(request):
@@ -15,13 +16,26 @@ def bin(request):
     
     name = request.GET.get('name', '').strip()
     search_id = request.GET.get('search_id', '').strip()
-    deleted_by = request.GET.get('deleted_by', '').strip()
     object_type = request.GET.get('type', '').strip().lower()
+
+    author = request.GET.get('author', '').strip()
+    collected_by = request.GET.get('collected_by', '').strip()
+    deleted_by = request.GET.get('deleted_by', '').strip() 
+
+    users = User.objects.all()
 
     if search_id:
         orders_filter = orders_filter.filter(order_id__icontains=search_id)
         package_filter = package_filter.filter(package_id__icontains=search_id)
 
+    if author:
+        orders_filter = orders_filter.filter(author__username__icontains=author)
+        package_filter = package_filter.filter(author__username__icontains=author)
+    
+    if collected_by:
+        orders_filter = orders_filter.filter(collected_by__username__icontains=collected_by)
+        package_filter = package_filter.filter(collected_by__username__icontains=collected_by)
+    
     if deleted_by:
         orders_filter = orders_filter.filter(deleted_by__username__icontains=deleted_by)
         package_filter = package_filter.filter(deleted_by__username__icontains=deleted_by)
@@ -192,5 +206,7 @@ def bin(request):
         "search_id":search_id,
         "deleted_by":deleted_by,
         "object_type": object_type,
+        "author": author,
+        "users": users
     }
     return render(request, 'bin/deleted_items.html', context)
