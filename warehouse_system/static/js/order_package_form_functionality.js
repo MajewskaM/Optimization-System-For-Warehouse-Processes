@@ -10,15 +10,12 @@
         function updateAllForms() {
             const forms = formsetDiv.querySelectorAll(".form-row");
             let index = 0;
-        
+
             forms.forEach((form) => {
-                const idInput = form.querySelector(`input[name$="-id"]`);
-                const isExisting = idInput && idInput.value !== "";
-        
-                // Re-index only if the form is not marked for deletion
-                const isMarkedDeleted = form.querySelector('input[name$="-DELETE"]')?.checked;
-        
-                if (!isExisting && !isMarkedDeleted) {
+                const deleteInput = form.querySelector('input[name$="-DELETE"]');
+                const isMarkedDeleted = deleteInput?.checked;
+
+                if (!isMarkedDeleted) {
                     const elements = form.querySelectorAll("input, select, textarea, label");
                     elements.forEach((el) => {
                         if (el.name) {
@@ -36,7 +33,7 @@
                 index++;
             });
         
-            totalForms.value = forms.length;
+            totalForms.value = index;
         }
 
         function hideError() {
@@ -123,13 +120,13 @@
 
         //Submit the form
         formElement.addEventListener("submit", function (e) {
-            e.preventDefault();
-
             const forms = formsetDiv.querySelectorAll(".form-row");
             const invalidForms = [];
             let validForms = 0;
         
             forms.forEach((form) => {
+                if (form.style.display === "none") return;
+
                 const packageInput = form.querySelector(`[name^="${prefix}"][name$="package"]`);
                 const isPackageEmpty = !packageInput || packageInput.value.trim() === "";
                 if (isPackageEmpty) {
