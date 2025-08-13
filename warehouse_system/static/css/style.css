@@ -8,6 +8,7 @@ h1 {
     color: rgb(134, 174, 255);
 }
 
+/* orders */
 h2 .order-completed {
     color: green;
     font-weight: bold;
@@ -18,13 +19,7 @@ h2 .order-cancelled {
     font-weight: bold;
 }
 
-#form-error {
-    color: rgb(0, 0, 0); 
-    display: none;
-    margin-top: 8px;
-    color: red;
-}
-
+/* packages */
 .package-sufficient {
     color: green;
     font-weight: bold;
@@ -40,6 +35,14 @@ h2 .order-cancelled {
     font-weight: bold;
 }
 
+/* user interaction */
+#form-error {
+    color: rgb(0, 0, 0); 
+    display: none;
+    margin-top: 8px;
+    color: red;
+}
+
 .form-row .select2-container {
     width: 25% !important;
 }
@@ -48,6 +51,22 @@ input[type=checkbox][name$="-DELETE"] {
     display: none;
 }
 
+/* main layout.html */
+#idle-warning {
+    background: #ffa500;
+    color: white;
+    position: fixed;
+    z-index: 9999;
+    display: none;
+    bottom: 0;
+    width: 100%;
+    text-align: center;
+    padding: 12px 0;
+    font-weight: bold;
+    font-size: 16px;
+}
+
+/* UI windows */
 .modal-bcg{
     display:none; 
     position:fixed; 

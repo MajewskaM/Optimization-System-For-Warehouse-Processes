@@ -106,16 +106,18 @@ def order_detail(request, order_id):
                 return redirect('orders:collect_package', order_id=order.order_id)
 
         if 'cancel_collection' in request.POST:
-            order.cancel_collection(request.user)
-            messages.info(request, "Collection cancelled. Reservations cleared, items returned to stock.")
+            with transaction.atomic():
+                order.cancel_collection(request.user)
+            messages.success(request, "Collection cancelled. Reservations cleared, items returned to stock.")
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'complete_order' in request.POST:
-            order.status = 'completed'
-            order.closed_by = request.user
-            order.closed_at = timezone.now()
-            order.save(user=request.user)
-            messages.info(request, "Moved to closed orders.")
+            with transaction.atomic():
+                order.status = 'completed'
+                order.closed_by = request.user
+                order.closed_at = timezone.now()
+                order.save(user=request.user)
+            messages.success(request, "Moved to closed orders.")
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'edit_order' in request.POST:
@@ -123,30 +125,33 @@ def order_detail(request, order_id):
                 return redirect("orders:order_edit", order_id=order_id)
             
         if 'reopen_order' in request.POST:
-            if order.status == 'completed':
-                order.status = 'collected'
-            elif order.status == 'cancelled':
-                order.status = 'pending'
-            order.closed_by = None
-            order.closed_at = None
-            order.save(user=request.user) 
-            messages.info(request, "Moved to open orders.")
+            with transaction.atomic():
+                if order.status == 'completed':
+                    order.status = 'collected'
+                elif order.status == 'cancelled':
+                    order.status = 'pending'
+                order.closed_by = None
+                order.closed_at = None
+                order.save(user=request.user) 
+            messages.success(request, "Moved to open orders.")
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'delete_order' in request.POST:
-            order.delete(request.user)
-            messages.info(request, "Order moved to bin.")
+            with transaction.atomic():
+                order.delete(request.user)
+            messages.success(request, "Order moved to bin.")
             return redirect('main_dashboard')
         
         if 'restore_order' in request.POST:
-            order.restore(request.user)
-            messages.info(request, "Order restored.")
+            with transaction.atomic():
+                order.restore(request.user)
+            messages.success(request, "Order restored.")
             form = forms.OrderStatusForm(instance=order)
-            # return redirect('orders:order_detail')
         
         if 'delete_order_permanently' in request.POST:
-            order.delete(hard_delete=True)
-            messages.info(request, f"Order {order_id} has been permanently deleted.")
+            with transaction.atomic():
+                order.delete(hard_delete=True)
+            messages.success(request, f"Order {order_id} has been permanently deleted.")
             return redirect("bin:deleted_items")
         
         if 'assign_user' in request.POST:
@@ -175,14 +180,17 @@ def order_new(request):
 
         if form.is_valid() and formset.is_valid():
             # save with user
-            new_order = form.save(commit=False)
-            new_order.author = request.user
-            new_order.save(user=request.user)
+            with transaction.atomic():
+                new_order = form.save(commit=False)
+                new_order.author = request.user
+                new_order.save(user=request.user)
 
-            formset.instance = new_order
-            formset.save()
-            
+                formset.instance = new_order
+                formset.save()
+            messages.success(request, "Order added.")
             return redirect('main_dashboard')
+        else:
+            messages.error(request, "Invalid form.")
     else:
         if cloned_data:
             due_date_str = cloned_data.get('due_date')
@@ -272,17 +280,20 @@ def collect_package(request, order_id):
             order.collected_by = request.user
             order.collected_at = timezone.now()
             order.save(user=request.user)
-        messages.success(request, "Order fully collected.")
+        messages.info(request, "Order fully collected.")
         return redirect('orders:order_detail', order_id=order.order_id)
 
     if request.method == "POST":
         if 'package_collected' in request.POST:
-            next_item.is_collected = True
-            next_item.save(user=request.user)
+            with transaction.atomic():
+                next_item.is_collected = True
+                next_item.save(user=request.user)
+            messages.success(request, "Package collected.")
             return redirect('orders:collect_package', order_id=order_id)
         elif 'cancel_collection' in request.POST:
-            order.cancel_collection(request.user)
-            messages.info(request, "Collection cancelled. Reservations cleared.")
+            with transaction.atomic():
+                order.cancel_collection(request.user)
+            messages.success(request, "Collection cancelled. Reservations cleared.")
             return redirect('orders:order_detail', order_id=order_id)
 
     collected_count = packages.filter(is_collected=True).count()
@@ -317,5 +328,6 @@ def clone_order(request, order_id):
                     } for op in original_order.orderpackage_set.all()
                 ]
             }
+            messages.success(request, f"Order {original_order.company}_{original_order.due_date} cloned.")
             return redirect('orders:order_new')
     return redirect('main_dashboard')
