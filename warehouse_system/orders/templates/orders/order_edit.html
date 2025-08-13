@@ -10,6 +10,7 @@
 {% block content %}
     <section>
         <h2>Edit Order: {{ order.order_id }}</h2>
+        
         <form method="post" enctype="multipart/form-data">
             {% csrf_token %}
             {% now "Y-m-d" as today %}
@@ -36,9 +37,9 @@
                         {{ form.id }}
                         {{ form.package.label_tag }} {{ form.package }}
                         {{ form.quantity.label_tag }} {{ form.quantity }}
-                        {{ form.package.errors }}
+                        <!-- {{ form.package.errors }}
                         {{ form.quantity.errors }}
-                        {{ form.id.errors }}
+                        {{ form.id.errors }} -->
 
                         {{ form.DELETE }}
 

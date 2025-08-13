@@ -8,32 +8,9 @@
 
         //Function to update indexes and names/ids
         function updateAllForms() {
-            const forms = formsetDiv.querySelectorAll(".form-row");
-            let index = 0;
-
-            forms.forEach((form) => {
-                const deleteInput = form.querySelector('input[name$="-DELETE"]');
-                const isMarkedDeleted = deleteInput?.checked;
-
-                if (!isMarkedDeleted) {
-                    const elements = form.querySelectorAll("input, select, textarea, label");
-                    elements.forEach((el) => {
-                        if (el.name) {
-                            el.name = el.name.replace(new RegExp(`${prefix}-\\d+-`), `${prefix}-${index}-`);
-                        }
-                        if (el.id) {
-                            el.id = el.id.replace(new RegExp(`${prefix}-\\d+-`), `${prefix}-${index}-`);
-                        }
-                        if (el.htmlFor) {
-                            el.htmlFor = el.htmlFor.replace(new RegExp(`${prefix}-\\d+-`), `${prefix}-${index}-`);
-                        }
-                    });
-                }
-        
-                index++;
-            });
-        
-            totalForms.value = index;
+            const allForms = formsetDiv.querySelectorAll(".form-row");
+            const totalFormsInput = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
+            totalFormsInput.value = allForms.length;
         }
 
         function hideError() {
@@ -96,30 +73,32 @@
         formsetDiv.addEventListener("click", function (event) {
             if (event.target.classList.contains("remove-form")) {
                 hideError();
-                
+        
                 const forms = formsetDiv.querySelectorAll(".form-row");
-                const visibleForms = Array.from(formsetDiv.querySelectorAll(".form-row")).filter(row => row.style.display !== "none");
+                const visibleForms = Array.from(forms).filter(row => row.style.display !== "none");
+        
                 if (visibleForms.length > 1) {
                     const formRow = event.target.closest(".form-row");
                     const deleteInput = formRow.querySelector('input[type="checkbox"][name$="-DELETE"]');
+        
                     if (deleteInput) {
                         deleteInput.checked = true;
                         formRow.style.display = "none";
                     }
+        
                     updateAllForms();
                     updateSelectOptions();
                 } else {
                     errorDiv.innerText = "You cannot remove all packages. At least one package is required.";
                     errorDiv.style.display = "block";
                 }
-        
-                updateAllForms();
-                updateSelectOptions();
             }
         });
 
         //Submit the form
         formElement.addEventListener("submit", function (e) {
+            // e.preventDefault();
+
             const forms = formsetDiv.querySelectorAll(".form-row");
             const invalidForms = [];
             let validForms = 0;
@@ -151,11 +130,11 @@
         
             updateAllForms();
 
-            if (formElement.checkValidity()) {
-                formElement.submit();
-            } else {
-                formElement.reportValidity();
-            }
+            // if (formElement.checkValidity()) {
+            //     formElement.submit();
+            // } else {
+            //     formElement.reportValidity();
+            // }
         });
 
         updateSelectOptions();
@@ -182,24 +161,40 @@
         
             $('.select-package').select2('destroy');
         
-            const visibleForms = Array.from(formsetDiv.querySelectorAll(".form-row")).filter(form => form.style.display !== "none");
-            const lastForm = visibleForms[visibleForms.length - 1];
-            const newForm = lastForm.cloneNode(true);
+            const forms = formsetDiv.querySelectorAll(".form-row");
+            const totalFormsInput = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
+            const totalForms = parseInt(totalFormsInput.value, 10);
         
-            // Clear inputs and reset DELETE
-            newForm.querySelectorAll("input, select, textarea").forEach(el => el.value = "");
-            const deleteInput = newForm.querySelector('input[type="checkbox"][name$="-DELETE"]');
-            if (deleteInput) {
-                deleteInput.checked = false;
-            }
+            const newForm = forms[0].cloneNode(true);
+
+            const regex = new RegExp(`${prefix}-\\d+-`, "g");
+            newForm.innerHTML = newForm.innerHTML.replace(regex, `${prefix}-${totalForms}-`);
         
-            newForm.querySelectorAll('.select2-container').forEach(el => el.remove());
+            newForm.querySelectorAll("input, select, textarea").forEach(el => {
+                
+                if (el.type === "checkbox") {
+                    el.checked = false;
+                } else if (el.tagName.toLowerCase() === "select") {
+                    el.selectedIndex = 0;
+                } else {
+                    el.value = "";
+                }
+            });
+
+            const hiddenIdInput = newForm.querySelector('input[name$="-id"]');
+            if (hiddenIdInput) hiddenIdInput.remove();
         
+        
+            newForm.style.display = "";
+
             formsetDiv.appendChild(newForm);
         
-            updateAllForms();
-            updateSelectOptions();
+            totalFormsInput.value = totalForms + 1;
         
             applySelect2();
+            $(newForm).find('.select-package').val(null).trigger('change');
+            
+            updateSelectOptions();
+            // applySelect2();
         });
     });

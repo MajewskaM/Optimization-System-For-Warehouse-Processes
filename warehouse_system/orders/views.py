@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.utils import timezone
 from datetime import datetime
 from uuid import UUID
-from .forms import AssignUserForm
+from .forms import AssignUserForm, OrderPackageForm
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
@@ -221,23 +221,27 @@ def order_edit(request, order_id):
         form = forms.CreateOrder(request.POST, instance=order)
         formset_class = forms.get_order_package_formset(instance=order)
         formset = formset_class(request.POST, instance=order)
+
         if form.is_valid() and formset.is_valid():
-            updated_order = form.save(commit=False)
-            updated_order.save(user=request.user)
-            formset.save()
-            return redirect('orders:order_detail', order_id=order.order_id)
-        else:
-            return render(request, 'orders/order_edit.html', {
-            "form": form,
-            "formset": formset,
-            "order": order,
-        })
+            if not any([form.cleaned_data and not form.cleaned_data.get('DELETE', False) for form in formset.forms]):
+                form.add_error(None, "Order must contain at least one package.")
+            else:
+                updated_order = form.save(commit=False)
+                updated_order.save(user=request.user)
+                formset.instance = updated_order
+                formset.save()
+                return redirect('orders:order_detail', order_id=order.order_id)
     else:
         form = forms.CreateOrder(instance=order)
+        # formset = formset_class(instance=order)
         formset_class = forms.get_order_package_formset(instance=order)
         formset = formset_class(instance=order)
 
-    return render(request, 'orders/order_edit.html', { 'form': form, 'formset':formset, 'order': order})
+    return render(request, 'orders/order_edit.html', {
+        'form': form,
+        'formset': formset,
+        'order': order,
+    })
 
 @login_required(login_url="/users/login/")
 def closed_orders(request):

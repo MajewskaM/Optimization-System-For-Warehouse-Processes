@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.timezone import is_naive
 from django.contrib.auth.models import User
+from django.forms import inlineformset_factory
 
 class CreateOrder(forms.ModelForm):
     due_date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}), required=True)
@@ -66,14 +67,16 @@ class OrderPackageForm(forms.ModelForm):
         return val
     
 # Shows 1 extra blank form only when creating a new order
-def get_order_package_formset(instance=None):
+def get_order_package_formset(instance=None, extra=1):
+    if instance != None:
+        extra = 1 if instance.orderpackage_set.count() == 0 else 0
 
     return forms.inlineformset_factory(
         models.Order,
         models.OrderPackage,
         form=OrderPackageForm,
         fields=['package', 'quantity'],
-        extra=1 if instance is None else 0,
+        extra=extra,
         can_delete=True
     )
 

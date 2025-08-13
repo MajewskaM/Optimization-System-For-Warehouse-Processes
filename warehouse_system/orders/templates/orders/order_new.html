@@ -32,12 +32,12 @@
             {{ formset.management_form }}
             <div id="formset" data-prefix="{{ formset.prefix }}">
                 {% for form in formset %}
-                <div class="form-row">
-                    {{ form.package.label_tag }} {{ form.package }}
-                    {{ form.quantity.label_tag }} {{ form.quantity }}
-                    {{ form.DELETE }}
-                    <button type="button" class="remove-form">Remove</button>
-                </div>
+                    <div class="form-row">
+                        {{ form.package.label_tag }} {{ form.package }}
+                        {{ form.quantity.label_tag }} {{ form.quantity }}
+                        {{ form.DELETE }}
+                        <button type="button" class="remove-form">Remove</button>
+                    </div>
                 {% endfor %}
             </div>
 
