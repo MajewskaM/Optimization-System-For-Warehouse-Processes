@@ -15,11 +15,17 @@
             {% now "Y-m-d" as today %}
             {% for field in form %}
                 {% if field.name != "confirm_past_due" %}
-                    <p>
+                    <div>
                         {{ field.label_tag }}
                         {{ field }}
-                        {{ field.errors }}
-                    </p>
+                        {% if field.errors %}
+                            <ul class="warning-font">
+                                {% for error in field.errors %}
+                                    <li>{{ error }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
                 {% endif %}
             {% endfor %}
             

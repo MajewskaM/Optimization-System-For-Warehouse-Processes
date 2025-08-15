@@ -78,12 +78,13 @@
                     {% else %}
                         ),
                         
-                        Location: {{ item.package.location }} |
+                        Location: {{ item.package.location }}
                         {% if order.status == 'pending' %}
+                            | 
                             {% if item.can_be_completed %}
-                                <span class="package-sufficient">In stock</span>
+                                <span class="package-sufficient"> In stock</span>
                             {% else %}
-                                <span class="package-insufficient">Not enough stock</span>
+                                <span class="package-insufficient"> Not enough stock</span>
                             {% endif %}
                         {% endif %}
                     {% endif %}

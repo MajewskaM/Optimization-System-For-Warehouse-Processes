@@ -30,5 +30,4 @@ class AutoLogoutMiddleware:
                 return redirect(f"{login_url}?{params}")
             
             request.session['last_activity'] = now
-            print(f"user last activity {last_activity}")
         return self.get_response(request)
