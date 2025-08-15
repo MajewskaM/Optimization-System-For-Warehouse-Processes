@@ -61,7 +61,6 @@ def logout_view(request):
 def update_activity(request):
     now = datetime.datetime.now().timestamp()
     request.session['last_activity'] = now
-    print('received update to activity')
     return JsonResponse({'status': 'ok', 'last_activity': now})
 
 

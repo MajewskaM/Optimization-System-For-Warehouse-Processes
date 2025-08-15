@@ -10,7 +10,7 @@ const idleWarning = document.getElementById('idle-warning');
 let warningShown = false;
 
 // additional defaults (used if banner not present) 
-// TODO: it should be on each page, it is used in layout
+// it should be on each page, it is used in default layout
 let lastActivity = Math.floor(Date.now() / 1000);
 let logoutDelay = 5 * 60;
 let logoutWarning = 60;
