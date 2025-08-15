@@ -84,7 +84,16 @@ class Package(models.Model):
     def delete(self, request_user=None,  hard_delete=False, using=None, keep_parents=False):
 
         if hard_delete:
-            super().delete()
+            # Lazy import to avoid circular import
+            from orders.models import Order
+            
+            # ensure that there all connected orders are also deleted from the db
+            # this responds to external deletions (e.g. from admin panel or postgresql)
+            # for system deletions: deletion ONLY happen if there are no linked orders
+            orders = Order.objects.filter(packages=self)
+            for order in orders:
+                order.delete(hard_delete=True)
+            super().delete(using=using, keep_parents=keep_parents)
         else:
             self.is_deleted = True
             self.deleted_at = timezone.now()
