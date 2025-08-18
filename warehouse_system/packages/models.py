@@ -3,6 +3,7 @@ import uuid
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.conf import settings
 
 import re
 
@@ -11,7 +12,10 @@ class Package(models.Model):
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True, null=True)
     quantity = models.PositiveIntegerField(default=0)
-    location = models.CharField(max_length=255)  # location in warehouse TODO: format to be validated!/ choose on a map?
+    # these 3 location attributes when combined specify the exact location of the package within the warehouse 
+    location_shelf_number = models.PositiveIntegerField()
+    location_position_number = models.PositiveIntegerField()
+    location_level = models.PositiveIntegerField()
     weight = models.FloatField(default=0)
     length = models.PositiveIntegerField()
     width = models.PositiveIntegerField()
@@ -32,6 +36,11 @@ class Package(models.Model):
     def __str__(self):
         return f"{self.name} (In Stock: {self.quantity})"
     
+    # this will be used later when displaying the location in format
+    @property
+    def location(self):
+        return f"{self.location_shelf_number:02}-{self.location_position_number:02}-{self.location_level:02}"
+
     def related_open_orders(self):
         return (
             self.orderpackage_set.select_related("order").filter(order__is_deleted=False, order__closed_at__isnull=True)
@@ -64,9 +73,13 @@ class Package(models.Model):
         if self.quantity < 0:
             raise ValidationError({'quantity': "Quantity value must be greater/equal 0."})
 
-        # TODO: to be established, validate location format (e.g., A1, B5-12, etc.) 
-        if not re.match(r'^[A-Z]+\d+(-\d+)?$', self.location):
-            raise ValidationError({'location': "Location format is invalid. Use formats like A1, B5-12."})
+        # Validate warehouse location attributes
+        if not (1 <= self.location_shelf_number <= settings.WAREHOUSE_MAX_SHELVES):
+            raise ValidationError({'location_shelf_number': f"Shelf number must be between 1 and {settings.WAREHOUSE_MAX_SHELVES}"})
+        if not (1 <= self.location_position_number <= settings.WAREHOUSE_MAX_POSITIONS):
+            raise ValidationError({'location_position_number': f"Position on shelf must be between 1 and {settings.WAREHOUSE_MAX_POSITIONS}"})
+        if not (settings.WAREHOUSE_LEVEL_HIGH <= self.location_level <= settings.WAREHOUSE_MAX_LEVELS) or self.location_level % settings.WAREHOUSE_LEVEL_HIGH != 0:
+            raise ValidationError({'location_level': f"Level high must be multiplication of single level high in shelf {settings.WAREHOUSE_LEVEL_HIGH} and less than {settings.WAREHOUSE_MAX_LEVELS}"})
 
         # Ensure unique name
         if Package.objects.exclude(pk=self.pk).filter(name__iexact=self.name).exists():
@@ -84,7 +97,16 @@ class Package(models.Model):
     def delete(self, request_user=None,  hard_delete=False, using=None, keep_parents=False):
 
         if hard_delete:
-            super().delete()
+            # Lazy import to avoid circular import
+            from orders.models import Order
+            
+            # ensure that there all connected orders are also deleted from the db
+            # this responds to external deletions (e.g. from admin panel or postgresql)
+            # for system deletions: deletion ONLY happen if there are no linked orders
+            orders = Order.objects.filter(packages=self)
+            for order in orders:
+                order.delete(hard_delete=True)
+            super().delete(using=using, keep_parents=keep_parents)
         else:
             self.is_deleted = True
             self.deleted_at = timezone.now()

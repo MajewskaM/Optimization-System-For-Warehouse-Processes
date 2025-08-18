@@ -2,25 +2,21 @@
 from django import forms
 from .models import Package
 import re
+from django.conf import settings
 
 class CreatePackage(forms.ModelForm):
     
     class Meta:
         model = Package
-        fields = ['name', 'description', 'quantity', 'stock_limit', 'location', 'weight', 'length', 'width', 'height']
+        fields = ['name', 'description', 'quantity', 'stock_limit', 'location_shelf_number', 'location_position_number', 'location_level', 'weight', 'length', 'width', 'height']
         labels = {
             'quantity': 'In Stock Quantity', 
             'stock_limit': 'Minimum inventory',
             'weight' : 'Weight of single item [kg]', 
-            'location' : 'Warehouse Location:', # TODO: to be establshed
+            'location_shelf_number' : f"Shelf number in warhouse [01-{settings.WAREHOUSE_MAX_SHELVES}]",
+            'location_position_number' : f"Position on shelf number in warhouse [01-{settings.WAREHOUSE_MAX_POSITIONS}]",
+            'location_level' : f"Level on shelf in warhouse [10-{settings.WAREHOUSE_MAX_LEVELS}]",
             'length': 'Length [cm]',
             'width': 'Width [cm]',
             'height': 'Height [cm]'
-        }
-        help_texts = {
-            'location': 'Use warehouse format like A1, B2-4, etc.',
-            # 'weight': 'Weight in kilograms.',
-            # 'length': 'In cm.',
-            # 'width': 'In cm.',
-            # 'height': 'In cm.',
         }
