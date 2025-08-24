@@ -115,7 +115,9 @@ class WarehouseGraph:
         self.connect_pallet_nodes(pallet_take_aisle_offsets, "PALLET:TAKE", aisle_entrances, directional=False)
 
     def add_bidirectional_edge(self, n1, n2, weight):
-        """Add two directed edges between nodes: n1 and n2 if not already present."""
+        """
+        Add two directed edges between nodes: n1 and n2 if not already present.
+        """
 
         if not self.G.has_edge(n1, n2):
             self.G.add_edge(n1, n2, weight=weight)
@@ -123,7 +125,9 @@ class WarehouseGraph:
             self.G.add_edge(n2, n1, weight=weight)
 
     def connect_pallet_nodes(self, offset_dict, pallet_node, aisle_entrances, directional=True):
-        """Connect pallet node to entrances with given offsets."""
+        """
+        Connect pallet node to entrances with given offsets.
+        """
         
         for aisle_id, offset in offset_dict.items():
             entrance = aisle_entrances[aisle_id]
@@ -132,11 +136,13 @@ class WarehouseGraph:
             else:
                 self.G.add_edge(pallet_node, entrance, weight=offset)
 
-# TODO: validate the config file
+
     def draw_graph(self, add_labels=True):
         """
         Draws the warehouse graph with matplotlib + networkx.
-        Different node types get different colors.
+        Different node types got different colors.
+        
+        ** Simple visualization to validate the graph
         """
         
         pos = nx.spring_layout(self.G, seed=42)
@@ -150,7 +156,7 @@ class WarehouseGraph:
         # Draw edges
         nx.draw_networkx_edges(self.G, pos, alpha=0.3)
 
-        # Draw nodes by category
+        # Draw nodes by category, different setting for different node types
         nx.draw_networkx_nodes(self.G, pos, nodelist=aisle_slots, node_color="lightblue", node_size=100, label="Aisle slots")
         nx.draw_networkx_nodes(self.G, pos, nodelist=entrances, node_color="orange", node_size=200, label="Entrances")
         nx.draw_networkx_nodes(self.G, pos, nodelist=pallet_drop, node_color="red", node_size=400, label="Pallet Drop")
