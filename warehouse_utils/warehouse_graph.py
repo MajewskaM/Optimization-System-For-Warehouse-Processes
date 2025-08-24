@@ -44,13 +44,30 @@ class WarehouseGraph:
         * [FL] floor level of respecitive package
     """
 
-    # creating directional graph, setting the config for a graph and building the graph
+    REQUIRED_KEYS = [
+        "num_shelves",
+        "slots_per_shelf",
+        "slot_spacing",
+        "aisle_spacing",
+        "entrance_first_slot",
+        "aisle_shelves_connections",
+        "aisle_adjacency",
+        "aisle_pallet_drop_offsets",
+        "pallet_take_aisle_offsets",
+        "pallet_drop_take_offset"
+    ]
+
     def __init__(self, config):
+        """
+        Creation of directional graph: 
+        - setting the config for a graph
+        - building the graph
+        """
         self.G = nx.DiGraph()
         self.config = config
         self.build_graph()
 
-    # setting up the names of the nodes
+    # Setting up the names of the nodes
     def aisle_name(self, shelves):
         return f"SN{'_SN'.join(map(str, shelves))}"
 
@@ -60,59 +77,63 @@ class WarehouseGraph:
     def entrance_node(self, aisle):
         return f"ENTRANCE:{aisle}"
 
-    # Building the graph, creating the nodes and edges using values specified in config file
     def build_graph(self):
-        slots_per_shelf = self.config["slots_per_shelf"]
-        slot_spacing = self.config["slot_spacing"]
-        aisle_spacing = self.config["aisle_spacing"]
-        entrance_first_slot = self.config["entrance_first_slot"]
-        aisle_pallet_drop_offsets = self.config["aisle_pallet_drop_offsets"]
-        pallet_take_aisle_offsets = self.config["pallet_take_aisle_offsets"]
-        pallet_drop_take_offset = self.config["pallet_drop_take_offset"]
-        aisle_entrances = {}
+        """
+        Builds the graph based on the nodes, edges values specified in a validated config .json file.
+        """
 
-        # Create aisle-shelf connections
-        for aisle_id, shelves in self.config["aisle_shelves_connections"].items():
-            aisle = self.aisle_name(shelves)
+        if (self.valid_config()):
+            slots_per_shelf = self.config["slots_per_shelf"]
+            slot_spacing = self.config["slot_spacing"]
+            aisle_spacing = self.config["aisle_spacing"]
+            entrance_first_slot = self.config["entrance_first_slot"]
+            aisle_pallet_drop_offsets = self.config["aisle_pallet_drop_offsets"]
+            pallet_take_aisle_offsets = self.config["pallet_take_aisle_offsets"]
+            pallet_drop_take_offset = self.config["pallet_drop_take_offset"]
+            aisle_entrances = {}
 
-            # Slot nodes in the aisle
-            for slot in range(1, slots_per_shelf + 1):
-                node = self.slot_node(aisle, slot)
-                self.G.add_node(node, type="aisle_slot", aisle=aisle, slot=slot)
+            # Create aisle-shelf connections
+            for aisle_id, shelves in self.config["aisle_shelves_connections"].items():
+                aisle = self.aisle_name(shelves)
 
-                # Connect consecutive slots
-                if slot > 1:
-                    prev_node = self.slot_node(aisle, slot - 1)
-                    # Make bidirectional movement possible
-                    self.add_bidirectional_edge(prev_node, node, slot_spacing)
+                # Slot nodes in the aisle
+                for slot in range(1, slots_per_shelf + 1):
+                    node = self.slot_node(aisle, slot)
+                    self.G.add_node(node, type="aisle_slot", aisle=aisle, slot=slot)
 
-            # Add entrance/exit node for this aisle
-            entrance = self.entrance_node(aisle)
-            aisle_entrances[aisle_id] = entrance
-            self.G.add_node(entrance, type="aisle_entrance", aisle=aisle)
+                    # Connect consecutive slots
+                    if slot > 1:
+                        prev_node = self.slot_node(aisle, slot - 1)
+                        # Make bidirectional movement possible
+                        self.add_bidirectional_edge(prev_node, node, slot_spacing)
 
-            # Connect entrance to first slot
-            first_slot = self.slot_node(aisle, 1)
-            # Make bidirectional movement possible
-            self.add_bidirectional_edge(entrance, first_slot, entrance_first_slot)
+                # Add entrance/exit node for this aisle
+                entrance = self.entrance_node(aisle)
+                aisle_entrances[aisle_id] = entrance
+                self.G.add_node(entrance, type="aisle_entrance", aisle=aisle)
 
-        # Connect entrances between adjacent aisles
-        for aisle_id, neighbors in self.config["aisle_adjacency"].items():
-            entrance1 = aisle_entrances[aisle_id]
-            for neighbor_id in neighbors:
-                entrance2 = aisle_entrances[str(neighbor_id)]
-                self.add_bidirectional_edge(entrance1, entrance2, aisle_spacing)
+                # Connect entrance to first slot
+                first_slot = self.slot_node(aisle, 1)
+                # Make bidirectional movement possible
+                self.add_bidirectional_edge(entrance, first_slot, entrance_first_slot)
 
-        # Add PALLET:DROP/TAKE special nodes
-        self.G.add_node("PALLET:DROP", type="pallet_drop")
-        self.G.add_node("PALLET:TAKE", type="pallet_take")
+            # Connect entrances between adjacent aisles
+            for aisle_id, neighbors in self.config["aisle_adjacency"].items():
+                entrance1 = aisle_entrances[aisle_id]
+                for neighbor_id in neighbors:
+                    entrance2 = aisle_entrances[str(neighbor_id)]
+                    self.add_bidirectional_edge(entrance1, entrance2, aisle_spacing)
 
-        # Connect PALLET:DROP to PALLET:TAKE
-        self.G.add_edge("PALLET:DROP", "PALLET:TAKE", weight=pallet_drop_take_offset)
+            # Add PALLET:DROP/TAKE special nodes
+            self.G.add_node("PALLET:DROP", type="pallet_drop")
+            self.G.add_node("PALLET:TAKE", type="pallet_take")
 
-        # Connect PALLET:DROP and PALLET:TAKE to aisle entrances
-        self.connect_pallet_nodes(aisle_pallet_drop_offsets, "PALLET:DROP", aisle_entrances, directional=True)
-        self.connect_pallet_nodes(pallet_take_aisle_offsets, "PALLET:TAKE", aisle_entrances, directional=False)
+            # Connect PALLET:DROP to PALLET:TAKE
+            self.G.add_edge("PALLET:DROP", "PALLET:TAKE", weight=pallet_drop_take_offset)
+
+            # Connect PALLET:DROP and PALLET:TAKE to aisle entrances
+            self.connect_pallet_nodes(aisle_pallet_drop_offsets, "PALLET:DROP", aisle_entrances, directional=True)
+            self.connect_pallet_nodes(pallet_take_aisle_offsets, "PALLET:TAKE", aisle_entrances, directional=False)
 
     def add_bidirectional_edge(self, n1, n2, weight):
         """
@@ -141,7 +162,7 @@ class WarehouseGraph:
         """
         Draws the warehouse graph with matplotlib + networkx.
         Different node types got different colors.
-        
+
         ** Simple visualization to validate the graph
         """
         
@@ -170,6 +191,99 @@ class WarehouseGraph:
         plt.axis("off")
         plt.show()
 
+    def valid_config(self):
+        """
+        Validate the .json config file in terms of:
+        - required keys existence
+        - aisle IDs consistency, references
+        - numeric constraints (non-negative numbers)
+        - shelves and aisles are consecutive integers
+        - every aisle having defined pallet drop/take offsets
+
+        Do not raise exceptions, instead print out all of the errors to the output
+        Raise ValueError and returns False if some of the values are identified as invalid
+        Otherwise returns True
+        """
+        
+        invalid_keys_errors = []
+
+        # Check for required keys
+        missing_keys = [k for k in self.REQUIRED_KEYS if k not in self.config]
+        if missing_keys:
+            invalid_keys_errors.append(f"Invalid fields in config file: missing required config keys {missing_keys}")
+
+        if not missing_keys:
+            
+            # Collect aisle IDs and shelf numbers
+            aisle_ids = set(self.config["aisle_shelves_connections"].keys())
+            shelf_ids = {shelf for shelves in self.config["aisle_shelves_connections"].values() for shelf in shelves}
+
+             # Shelves must be consecutive
+            num_shelves = self.config["num_shelves"]
+            if isinstance(num_shelves, int) and num_shelves > 0:
+                expected_shelves = set(range(1, num_shelves + 1))
+                if shelf_ids != expected_shelves:
+                    missing = expected_shelves - shelf_ids
+                    extra = shelf_ids - expected_shelves
+                    if missing:
+                        invalid_keys_errors.append(f"Missing shelf IDs: {sorted(missing)} (expected 1..{num_shelves})")
+                    if extra:
+                        invalid_keys_errors.append(f"Unexpected shelf IDs: {sorted(extra)} (num_shelves={num_shelves})")
+
+            # Aisle IDs must be consecutive
+            expected_aisles = set(map(str, range(1, len(aisle_ids) + 1)))
+            if aisle_ids != expected_aisles:
+                missing = expected_aisles - aisle_ids
+                extra = aisle_ids - expected_aisles
+                if missing:
+                    invalid_keys_errors.append(f"Missing aisle IDs: {sorted(missing)} (expected 1..{len(aisle_ids)})")
+                if extra:
+                    invalid_keys_errors.append(f"Unexpected aisle IDs: {sorted(extra)})")
+                    
+            # Check isle IDs consistency in each key based on values in "aisle_shelves_connections"
+            for key in ["aisle_adjacency", "aisle_pallet_drop_offsets", "pallet_take_aisle_offsets"]:
+                invalid_aisle_ids = [aisle_id for aisle_id in self.config[key].keys() if str(aisle_id) not in aisle_ids]
+                if invalid_aisle_ids:
+                    invalid_keys_errors.append(f"Invalid aisle IDs in {key}: {invalid_aisle_ids}, expected: {aisle_ids}")
+
+            # Check that adjacency references valid aisle IDs, different setting as aisle_adjacency should be represented as lists
+            for aisle_id, neighbors in self.config["aisle_adjacency"].items():
+                for neighbor in neighbors:
+                    if str(neighbor) not in aisle_ids:
+                        invalid_keys_errors.append(f"Invalid aisle adjacency reference from aisle ID: {aisle_id} to {neighbor}, not in aisle_shelves_connections")
+
+            # Numeric keys must be positive
+            numeric_keys = [
+                "num_shelves",
+                "slots_per_shelf",
+                "slot_spacing",
+                "aisle_spacing",
+                "entrance_first_slot",
+                "pallet_drop_take_offset"
+            ]
+            for key in numeric_keys:
+                if not isinstance(self.config[key], (int, float)) or self.config[key] < 0:
+                    invalid_keys_errors.append(f"Invalid key: {key} must be a non-negative number, got {self.config[key]}")
+
+            # In the same way check the offsets
+            for key in ["aisle_pallet_drop_offsets", "pallet_take_aisle_offsets"]:
+                missing_offsets = aisle_ids - set(map(str, self.config[key].keys()))
+                if missing_offsets:
+                    invalid_keys_errors.append(f"Invalid offset: missing offsets in {key} for aisles {sorted(missing_offsets)}")
+
+                for aisle_id, offset in self.config[key].items():
+                    if not isinstance(offset, (int, float)) or offset < 0:
+                        invalid_keys_errors.append(f"Invalid offset: {offset} for aisle ID {aisle_id} in {key}")
+                        
+
+        if invalid_keys_errors:
+            for e in invalid_keys_errors:
+                print(e)
+            return False
+        
+        print("Config file validated successfully.")
+        return True
+    
 # test graph with main
 if __name__ == "__main__":
 
