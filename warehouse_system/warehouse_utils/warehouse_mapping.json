@@ -1,0 +1,130 @@
+{
+  "AISLE:SN1_SN2:PR1": {
+    "x": 0.23875,
+    "y": 0.94,
+    "type": "aisle_slot",
+    "connections": [
+      "AISLE:SN1_SN2:PR2",
+      "ENTRANCE:SN1_SN2"
+    ],
+    "aisle": "SN1_SN2",
+    "slot": 1
+  },
+  "ENTRANCE:SN1_SN2": {
+    "x": 0.24125,
+    "y": 0.31166666666666665,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN1_SN2:PR1",
+      "ENTRANCE:SN3_SN4",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN3_SN4:PR1": {
+    "x": 0.29,
+    "y": 0.935,
+    "type": "aisle_slot",
+    "connections": [
+      "AISLE:SN3_SN4:PR2",
+      "ENTRANCE:SN3_SN4"
+    ],
+    "aisle": "SN3_SN4",
+    "slot": 1
+  },
+  "ENTRANCE:SN3_SN4": {
+    "x": 0.295,
+    "y": 0.31166666666666665,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN3_SN4:PR1",
+      "ENTRANCE:SN1_SN2",
+      "ENTRANCE:SN5_SN6",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN5_SN6:PR1": {
+    "x": 0.34,
+    "y": 0.9366666666666666,
+    "type": "aisle_slot",
+    "connections": [
+      "AISLE:SN5_SN6:PR2",
+      "ENTRANCE:SN5_SN6"
+    ],
+    "aisle": "SN5_SN6",
+    "slot": 1
+  },
+  "ENTRANCE:SN5_SN6": {
+    "x": 0.3425,
+    "y": 0.31,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN5_SN6:PR1",
+      "ENTRANCE:SN3_SN4",
+      "ENTRANCE:SN7_SN8",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN7_SN8:PR1": {
+    "x": 0.39625,
+    "y": 0.9383333333333334,
+    "type": "aisle_slot",
+    "connections": [
+      "AISLE:SN7_SN8:PR2",
+      "ENTRANCE:SN7_SN8"
+    ],
+    "aisle": "SN7_SN8",
+    "slot": 1
+  },
+  "ENTRANCE:SN7_SN8": {
+    "x": 0.395,
+    "y": 0.31,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN7_SN8:PR1",
+      "ENTRANCE:SN5_SN6",
+      "ENTRANCE:SN9",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN9:PR1": {
+    "x": 0.9575,
+    "y": 0.9383333333333334,
+    "type": "aisle_slot",
+    "connections": [
+      "AISLE:SN9:PR2",
+      "ENTRANCE:SN9"
+    ],
+    "aisle": "SN9",
+    "slot": 1
+  },
+  "ENTRANCE:SN9": {
+    "x": 0.9575,
+    "y": 0.31166666666666665,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN9:PR1",
+      "ENTRANCE:SN7_SN8",
+      "PALLET:DROP"
+    ]
+  },
+  "PALLET:DROP": {
+    "x": 0.87625,
+    "y": 0.14166666666666666,
+    "type": "pallet_drop",
+    "connections": [
+      "PALLET:TAKE"
+    ]
+  },
+  "PALLET:TAKE": {
+    "x": 0.14125,
+    "y": 0.14666666666666667,
+    "type": "pallet_take",
+    "connections": [
+      "ENTRANCE:SN1_SN2",
+      "ENTRANCE:SN3_SN4",
+      "ENTRANCE:SN5_SN6",
+      "ENTRANCE:SN7_SN8",
+      "ENTRANCE:SN9"
+    ]
+  }
+}

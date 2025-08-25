@@ -18,17 +18,24 @@
         
         {% if user.is_authenticated %}
             <a href="{% url 'main_dashboard' %}">
-                Warehouse Dashboard
+                <span aria-label="Warehouse Dashboard">Warehouse Dashboard</span>
             </a> |
             <a href="{% url 'packages:package_list' %}">
-                <span role="img" aria-label="Warehouse Stock">Stock</span>
+                <span aria-label="Warehouse Stock">Stock</span>
             </a> |
-            <a href="{% url 'bin:deleted_items' %}" class="text-blue-600 hover:underline">
-                <span role="img" aria-label="Deleted Orders Bin">Deleted Items</span>
+            <a href="{% url 'bin:deleted_items' %}">
+                <span aria-label="Deleted Orders Bin">Deleted Items</span>
             </a> |
-            <a href="{% url 'users:user_profile' %}" class="text-blue-600 hover:underline">
-                <span role="img" aria-label="User Profile">User Profile</span>
+            <a href="{% url 'users:user_profile' %}">
+                <span aria-label="User Profile">User Profile</span>
             </a> 
+
+            <!-- make this option only available for admin/superusers -->
+            {% if user.is_staff %}
+                | <a href="{% url 'graph_mapper:warehouse_mapper' %}">
+                    <span aria-label="Warehouse Mapper">Warehouse Mapper</span>
+                </a>
+            {% endif %}
 
             <form class = "logout" action="{% url 'users:logout' %}" method="POST">
                 {% csrf_token %}
@@ -71,6 +78,6 @@
     
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-    <script src="{% static 'js/logout_warning.js' %}"></script> 
+    <script type="module" src="{% static 'js/logout_warning.js' %}"></script> 
 </body>
 </html>

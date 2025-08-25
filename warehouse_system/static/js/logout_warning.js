@@ -1,10 +1,4 @@
-// we need to get csrftoken information to be able to change session attriute (update to 'last_activity')
-// session attributes are used in server middleware
-function getCookie(name) {
-    const match = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
-    // return cookie or null
-    return match ? match.pop() : null;
-}
+import { getCookie } from "./get_cookie.js";
 
 const idleWarning = document.getElementById('idle-warning');
 let warningShown = false;
@@ -71,6 +65,8 @@ function pingUpdateActivity(event) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                // we need to get csrftoken information to be able to change session attriute (update to 'last_activity')
+                // session attributes are used in server middleware
                 'X-CSRFToken': getCookie('csrftoken')
             },
             credentials: 'same-origin',

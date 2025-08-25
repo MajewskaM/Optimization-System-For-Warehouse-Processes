@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'orders',
     'packages',
     'bin',
+    'graph_mapper'
 ]
 
 MIDDLEWARE = [

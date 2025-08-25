@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.utils import timezone
 from datetime import datetime
 from uuid import UUID
-from .forms import AssignUserForm, OrderPackageForm
+from .forms import AssignUserForm
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
