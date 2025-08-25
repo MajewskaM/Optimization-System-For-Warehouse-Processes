@@ -28,6 +28,7 @@ urlpatterns = [
     path('users/', include('users.urls')),
     path('orders/', include('orders.urls')),
     path('packages/', include('packages.urls')),
+    path('graph_mapper/', include('graph_mapper.urls')),
 
 ]
 

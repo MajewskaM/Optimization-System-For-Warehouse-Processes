@@ -5,7 +5,6 @@ import matplotlib.pyplot as plt
 # Graph Definitions:
 # [SN] - Shelf Number
 # [PR] - Positon in a Row (slot)
-# [FL] - Floor Level
 
 # Node:
 # - an entrance to/exit from aisle between shelves SN[X] and SN[X+1] 
@@ -40,8 +39,8 @@ class WarehouseGraph:
     - Each node in aisle is placed in specific slot/position in a row [PR] in related shelves/shelf. 
     This node has metadata about which packages are accessible:
         List of objects with given structure:
-        * [SN] shelf number,
-        * [FL] floor level of respecitive package
+        * [SN] shelf number (one on the left or right),
+        * List of tuples: [PN] available package number, [FL] floor level of respecitive package (assuming that each position has the same number of floors)
     """
 
     REQUIRED_KEYS = [
@@ -63,7 +62,7 @@ class WarehouseGraph:
         - setting the config for a graph
         - building the graph
         """
-        self.G = nx.DiGraph()
+        self.graph = nx.DiGraph()
         self.config = config
         self.build_graph()
 
@@ -99,7 +98,7 @@ class WarehouseGraph:
                 # Slot nodes in the aisle
                 for slot in range(1, slots_per_shelf + 1):
                     node = self.slot_node(aisle, slot)
-                    self.G.add_node(node, type="aisle_slot", aisle=aisle, slot=slot)
+                    self.graph.add_node(node, type="aisle_slot", aisle=aisle, slot=slot)
 
                     # Connect consecutive slots
                     if slot > 1:
@@ -110,7 +109,7 @@ class WarehouseGraph:
                 # Add entrance/exit node for this aisle
                 entrance = self.entrance_node(aisle)
                 aisle_entrances[aisle_id] = entrance
-                self.G.add_node(entrance, type="aisle_entrance", aisle=aisle)
+                self.graph.add_node(entrance, type="aisle_entrance", aisle=aisle)
 
                 # Connect entrance to first slot
                 first_slot = self.slot_node(aisle, 1)
@@ -125,11 +124,11 @@ class WarehouseGraph:
                     self.add_bidirectional_edge(entrance1, entrance2, aisle_spacing)
 
             # Add PALLET:DROP/TAKE special nodes
-            self.G.add_node("PALLET:DROP", type="pallet_drop")
-            self.G.add_node("PALLET:TAKE", type="pallet_take")
+            self.graph.add_node("PALLET:DROP", type="pallet_drop")
+            self.graph.add_node("PALLET:TAKE", type="pallet_take")
 
             # Connect PALLET:DROP to PALLET:TAKE
-            self.G.add_edge("PALLET:DROP", "PALLET:TAKE", weight=pallet_drop_take_offset)
+            self.graph.add_edge("PALLET:DROP", "PALLET:TAKE", weight=pallet_drop_take_offset)
 
             # Connect PALLET:DROP and PALLET:TAKE to aisle entrances
             self.connect_pallet_nodes(aisle_pallet_drop_offsets, "PALLET:DROP", aisle_entrances, directional=True)
@@ -140,10 +139,10 @@ class WarehouseGraph:
         Add two directed edges between nodes: n1 and n2 if not already present.
         """
 
-        if not self.G.has_edge(n1, n2):
-            self.G.add_edge(n1, n2, weight=weight)
-        if not self.G.has_edge(n2, n1):
-            self.G.add_edge(n2, n1, weight=weight)
+        if not self.graph.has_edge(n1, n2):
+            self.graph.add_edge(n1, n2, weight=weight)
+        if not self.graph.has_edge(n2, n1):
+            self.graph.add_edge(n2, n1, weight=weight)
 
     def connect_pallet_nodes(self, offset_dict, pallet_node, aisle_entrances, directional=True):
         """
@@ -153,12 +152,12 @@ class WarehouseGraph:
         for aisle_id, offset in offset_dict.items():
             entrance = aisle_entrances[aisle_id]
             if directional:
-                self.G.add_edge(entrance, pallet_node, weight=offset)
+                self.graph.add_edge(entrance, pallet_node, weight=offset)
             else:
-                self.G.add_edge(pallet_node, entrance, weight=offset)
+                self.graph.add_edge(pallet_node, entrance, weight=offset)
 
 
-    def draw_graph(self, add_labels=True):
+    def draw_graph(self):
         """
         Draws the warehouse graph with matplotlib + networkx.
         Different node types got different colors.
@@ -166,26 +165,26 @@ class WarehouseGraph:
         ** Simple visualization to validate the graph
         """
         
-        pos = nx.spring_layout(self.G, seed=42)
+        # Create random nodes mappings
+        mapping = nx.spring_layout(self.graph, seed=123)
 
-        # Split nodes by type
-        aisle_slots = [n for n, d in self.G.nodes(data=True) if d.get("type") == "aisle_slot"]
-        entrances = [n for n, d in self.G.nodes(data=True) if d.get("type") == "aisle_entrance"]
-        pallet_drop = [n for n, d in self.G.nodes(data=True) if d.get("type") == "pallet_drop"]
-        pallet_take = [n for n, d in self.G.nodes(data=True) if d.get("type") == "pallet_take"]
+        # Split nodes by their types
+        aisle_slots = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "aisle_slot"]
+        aisle_entrances = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "aisle_entrance"]
+        pallet_drop = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "pallet_drop"]
+        pallet_take = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "pallet_take"]
 
         # Draw edges
-        nx.draw_networkx_edges(self.G, pos, alpha=0.3)
+        nx.draw_networkx_edges(self.graph, mapping)
 
         # Draw nodes by category, different setting for different node types
-        nx.draw_networkx_nodes(self.G, pos, nodelist=aisle_slots, node_color="lightblue", node_size=100, label="Aisle slots")
-        nx.draw_networkx_nodes(self.G, pos, nodelist=entrances, node_color="orange", node_size=200, label="Entrances")
-        nx.draw_networkx_nodes(self.G, pos, nodelist=pallet_drop, node_color="red", node_size=400, label="Pallet Drop")
-        nx.draw_networkx_nodes(self.G, pos, nodelist=pallet_take, node_color="green", node_size=400, label="Pallet Take")
+        nx.draw_networkx_nodes(self.graph, mapping, nodelist=aisle_slots, node_color="blue", node_size=100, label="Aisle Slots")
+        nx.draw_networkx_nodes(self.graph, mapping, nodelist=aisle_entrances, node_color="orange", node_size=200, label="Aisle Entrance")
+        nx.draw_networkx_nodes(self.graph, mapping, nodelist=pallet_drop, node_color="red", node_size=400, label="Pallet Drop")
+        nx.draw_networkx_nodes(self.graph, mapping, nodelist=pallet_take, node_color="green", node_size=400, label="Pallet Take")
 
-        # Add labels to nodes
-        if add_labels:
-            nx.draw_networkx_labels(self.G, pos, font_size=6)
+        # Draw nodes labels
+        nx.draw_networkx_labels(self.graph, mapping, font_size=6)
 
         plt.legend(scatterpoints=1)
         plt.axis("off")
@@ -275,6 +274,7 @@ class WarehouseGraph:
                     if not isinstance(offset, (int, float)) or offset < 0:
                         invalid_keys_errors.append(f"Invalid offset: {offset} for aisle ID {aisle_id} in {key}")
                         
+            # TODO: add available packages per slot to config/generate and validate it
 
         if invalid_keys_errors:
             for e in invalid_keys_errors:
@@ -292,7 +292,9 @@ if __name__ == "__main__":
         config = json.load(f)
 
     wg = WarehouseGraph(config)
-    print("Nodes:", wg.G.number_of_nodes())
-    print("Edges:", wg.G.number_of_edges())
+
+    # check on graph configuration
+    print("number_of_nodes:", wg.graph.number_of_nodes())
+    print("number_of_edges:", wg.graph.number_of_edges())
     
-    wg.draw_graph(add_labels=True)
+    wg.draw_graph()

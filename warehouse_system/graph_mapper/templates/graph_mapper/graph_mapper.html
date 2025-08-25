@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% load tz %}
+{% load static %}
+{% load l10n %}
+
+{% block title %}
+    Warehouse Graph-To-Plan Mapper
+{% endblock %}
+
+{% block content %}
+
+<section>
+        <h1>Mapping Graph-To-Plan</h1>
+        <div id="warehouse" data-save-url-path="{{ save_url_path }}">
+            <img id="warehouse-img" src="/media/warehouse_plan/undescribed_warehouse1.jpg" alt="Warehouse Plan">
+            <svg id="edges"></svg>
+        </div>
+        <!-- parse json separately -->
+        <script id="nodes-data" type="application/json">
+            {{ nodes_json|safe }}
+        </script>
+        <script type="module" src="{% static 'js/graph_annotate.js' %}"></script>
+    </section>
+
+{% endblock %}
