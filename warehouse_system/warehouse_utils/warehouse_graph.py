@@ -2,6 +2,7 @@ import json
 import networkx as nx
 import matplotlib.pyplot as plt
 import math
+from typing import Dict, List, Tuple, Any
 
 # Graph Definitions:
 # [SN] - Shelf Number
@@ -57,29 +58,22 @@ class WarehouseGraph:
         "GENERATE_WAREHOUSE_STANDARD_AISLES",
     ]
 
-    def __init__(self, config):
+    def __init__(self, config: Dict[str, Any]) -> None:
         """
-        Creation of directional graph: 
-        - setting the config for a graph
-        - building the graph
+        Initialize a directional warehouse graph from config.
+        
+        Args:
+            config (dict): Configuration dictionary loaded from JSON
+
         """
         self.graph = nx.DiGraph()
         self.config = config
         self.build_graph()
 
-    # Setting up the names of the nodes
-    def aisle_name(self, shelves):
-        return f"SN{'_SN'.join(map(str, shelves))}"
 
-    def slot_node(self, aisle, pr):
-        return f"AISLE:{aisle}:PR{pr}"
-
-    def entrance_node(self, aisle):
-        return f"ENTRANCE:{aisle}"
-
-    def build_graph(self):
+    def build_graph(self) -> None:
         """
-        Builds the graph based on the nodes, edges values specified in a validated config .json file.
+        Builds the graph based on the nodes and edges values specified in a validated config .json file.
         """
 
         if (self.valid_config()):
@@ -135,7 +129,7 @@ class WarehouseGraph:
             self.connect_pallet_nodes(aisle_pallet_drop_offsets, "PALLET:DROP", aisle_entrances, directional=True)
             self.connect_pallet_nodes(pallet_take_aisle_offsets, "PALLET:TAKE", aisle_entrances, directional=False)
 
-    def add_bidirectional_edge(self, n1, n2, weight):
+    def add_bidirectional_edge(self, n1: str, n2: str, weight: float) -> None:
         """
         Add two directed edges between nodes: n1 and n2 if not already present.
         """
@@ -145,7 +139,9 @@ class WarehouseGraph:
         if not self.graph.has_edge(n2, n1):
             self.graph.add_edge(n2, n1, weight=weight)
 
-    def connect_pallet_nodes(self, offset_dict, pallet_node, aisle_entrances, directional=True):
+    def connect_pallet_nodes(
+        self, offset_dict: Dict[str, float], pallet_node: str, aisle_entrances: Dict[str, str], directional: bool = True
+    ) -> None:
         """
         Connect pallet node to entrances with given offsets.
         """
@@ -192,7 +188,8 @@ class WarehouseGraph:
         plt.show()
 
 
-    def generate_standard_aisles(num_shelves: int):
+    @staticmethod
+    def generate_standard_aisles(num_shelves: int) -> Tuple[Dict[str, List[int]], Dict[str, List[int]]]:
         """
         Generate default AISLE_SHELVES_CONNECTIONS and AISLE_ADJACENCY mappings
         based on the number of shelves (NUM_SHELVES) in the warehouse.
@@ -226,9 +223,8 @@ class WarehouseGraph:
             num_shelves (int): Total number of shelves in the warehouse, this should be taken from NUM_SHELVES key placed in config file.
 
         Returns:
-            tuple[dict, dict]:
-                - aisle_shelves: mapping of aisle_id and list of connected shelves
-                - adjacency: mapping of aisle_id and list of neighbor aisle_ids
+            aisle_shelves (dict): aisle_id to its list of shelves
+            adjacency (dict): aisle_id to a list of neighbor aisles
         """
         
         aisle_shelves = {}
@@ -260,7 +256,7 @@ class WarehouseGraph:
         return aisle_shelves, adjacency
 
 
-    def valid_config(self):
+    def valid_config(self) -> bool:
         """
         Basic validation for the .json config file. 
         It provides checks for:
@@ -273,6 +269,9 @@ class WarehouseGraph:
         Do not raise exceptions, instead print out all of the errors to the output
         Raise ValueError and returns False if some of the values are identified as invalid
         Otherwise returns True
+
+        Returns:
+            bool: True if config is valid, False otherwise.
         """
         
         invalid_keys_errors = []
@@ -375,9 +374,10 @@ class WarehouseGraph:
             # TODO: add available packages per slot to config/generate and validate it
 
         if invalid_keys_errors:
-            for e in invalid_keys_errors:
-                print(e)
-            return False
+            for error in invalid_keys_errors:
+                # print all errors for debugging
+                print(error)
+            raise ValueError("Invalid warehouse config. See errors above.")
         
         print("Config file validated successfully.")
         return True
