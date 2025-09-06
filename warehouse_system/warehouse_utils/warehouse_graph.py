@@ -98,6 +98,70 @@ class WarehouseGraph:
         Builds the graph based on the nodes and edges values specified in a validated config .json file.
         """
 
+        def _validate_created_nodes_edges() -> bool:
+            """
+            Helper function to validate number of nodes and edges of created graph with prior warehouse assumptions:
+            1. Check if total nodes number consists of:
+                - Entrance nodes: NUM_SHELVES/2 (rounded up)
+                - Aisle Slot nodes: Entrance nodes (aisles) * SLOTS_PER_SHELF
+                - Package DROP node: 1
+                - Package TAKE node: 1
+                - Package nodes: NUM_SHELVES * SLOTS_PER_SHELF * PACKAGES_PER_SHELF_SLOT
+
+            2. Check if total edges number consists of:
+                - Edges between entrance nodes: (NUM_SHELVES/2 (rounded up) - 1) * 2 (bidirectional edges)
+                - Edges between aisle slots nodes: (EntrancWe nodes (aisles) * (SLOTS_PER_SHELF - 1)) * 2 (bidirectional edges)
+                - Edges between entrance and first slot in aisle: Entrance nodes (aisles) * 2 (bidirectional edges)
+                - Edges to Package DROP node: Entrance nodes (aisles)
+                - Edges from Package TAKE node: Entrance nodes (aisles)
+                - Edge between Package DROP-TAKE: 1
+                - Edges between Packages and aisle slots: (NUM_SHELVES * SLOTS_PER_SHELF * PACKAGES_PER_SHELF_SLOT) * 2 (bidirectional edges)
+
+            Returns:
+                bool: True if above calculations are valid.
+            Raises:
+                ValueError: If validation fails.
+            """
+
+            num_shelves = self.config["NUM_SHELVES"]
+            slots_per_shelf = self.config["SLOTS_PER_SHELF"]
+            packages_per_shelf_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
+
+            # Number of aisle entrances
+            num_entrances = math.ceil(num_shelves / 2)
+
+            # Number of packages position
+            num_package_pos = num_shelves * slots_per_shelf * packages_per_shelf_slot
+
+            expected_nodes = (
+                num_entrances +                         # entrance nodes
+                (num_entrances * slots_per_shelf) +     # aisle slot nodes
+                2 +                                     # pallet DROP and TAKE
+                num_package_pos                         # package nodes
+            )
+            expected_edges = (
+                (num_entrances - 1) * 2 +                       # entrance to entrance
+                (num_entrances * (slots_per_shelf - 1) * 2) +   # slot to slot
+                (num_entrances * 2) +                           # entrance to first slot
+                num_entrances +                                 # entrance to pallet DROP
+                num_entrances +                                 # pallet TAKE to entrance
+                1 +                                             # DROP to TAKE
+                num_package_pos * 2                             # package pos to slot
+            )
+
+            num_graph_nodes = self.graph.number_of_nodes()
+            num_graph_edges = self.graph.number_of_edges()
+
+            if num_graph_nodes != expected_nodes or num_graph_edges != expected_edges:
+                print(
+                        f"Graph number of nodes/edges validation failed:\n"
+                        f"- Expected nodes = {expected_nodes}, actual = {num_graph_nodes}\n"
+                        f"- Expected edges = {expected_edges}, actual = {num_graph_edges}")
+                raise ValueError("Invalid warehouse graph. See errors above.")
+
+            print("Graph nodes and edges number validated successfully.")
+            return True
+        
         if (self.valid_config()):
             slots_per_shelf = self.config["SLOTS_PER_SHELF"]
             slot_package_spacing = self.config["SLOT_PACKAGE_SPACING"]
@@ -174,6 +238,10 @@ class WarehouseGraph:
             # Connect PALLET:DROP and PALLET:TAKE to aisle entrances
             self.connect_pallet_nodes(aisle_pallet_drop_offsets, "PALLET:DROP", aisle_entrances, directional=True)
             self.connect_pallet_nodes(pallet_take_aisle_offsets, "PALLET:TAKE", aisle_entrances, directional=False)
+
+            # Additionally validate the number of created nodes/edges
+            _validate_created_nodes_edges()
+
 
     def add_bidirectional_edge(self, n1: str, n2: str, weight: float) -> None:
         """
@@ -314,12 +382,12 @@ class WarehouseGraph:
             - shelves and aisles are consecutive integers
             - every aisle having defined pallet drop/take offsets
 
-        Do not raise exceptions, instead print out all of the errors to the output
-        Raise ValueError and returns False if some of the values are identified as invalid
-        Otherwise returns True
-
         Returns:
-            bool: True if config is valid, False otherwise.
+            bool: True if config is valid.
+            
+        Raises:
+            ValueError: If some of the values are identified as invalid.
+
         """
         
         invalid_keys_errors = []
@@ -430,8 +498,9 @@ class WarehouseGraph:
         
         print("Config file validated successfully.")
         return True
+
     
-# test graph with main
+# Test graph main
 if __name__ == "__main__":
 
     # Load config from external JSON file
@@ -440,9 +509,4 @@ if __name__ == "__main__":
 
     wg = WarehouseGraph(config)
 
-    # check on graph configuration
-    # TODO: additional validation to number created of nodes, edges
-    print("number_of_nodes:", wg.graph.number_of_nodes())
-    print("number_of_edges:", wg.graph.number_of_edges())
-    
     wg.draw_graph()
