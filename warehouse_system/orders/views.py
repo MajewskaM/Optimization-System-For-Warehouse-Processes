@@ -262,17 +262,43 @@ def closed_orders(request):
 @login_required(login_url="/users/login/")
 def collect_package(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
-    packages = OrderPackage.objects.filter(order=order).order_by('id').select_related('package')
+    order_packages = OrderPackage.objects.filter(order=order).order_by('id').select_related('package')
+
+    # Only compute TSP path if it hasn't been computed yet
+    # TODO: this should be able to store multiple paths used to collect this order (this includes cases when one order needs to be stored on multiple pallets)
+    if not order.collection_path:
+
+        tsp_order, full_path = warehouse_graph.find_shortest_collection_path(
+            [op.package for op in order_packages]
+        )
+        
+        order.collection_path = tsp_order
+        order.save(update_fields=["collection_path"])
+
+    # TODO: make collection path store OrderPackage to limit need off mapping
+    tsp_order = order.collection_path
+    print(f"TSP: {tsp_order}")
+
+    node_to_order_package = {
+        warehouse_graph._package_node(
+            op.package.location_shelf_number,
+            int(op.package.location_position_number / warehouse_graph.config["PACKAGES_PER_SHELF_SLOT"]) + 1,
+            op.package.location_position_number,
+        ): op
+        for op in order_packages
+    }
+
+    # Map package nodes back to OrderPackage objects in stored order, exclude pallet drop, take nodes
+    sorted_order_packages = [node_to_order_package[package_node] for package_node in tsp_order if package_node in node_to_order_package]
 
     if order.status == 'pending':
         order.start_collecting(request.user)
 
-    # TODO: add logic to sort items based on graph
-    next_item = next((p for p in packages if not p.is_collected), None)
+    next_item = next((p for p in sorted_order_packages if not p.is_collected), None)
     
     if not next_item:
         with transaction.atomic():
-            for item in packages:
+            for item in sorted_order_packages:
                 package = item.package
                 package.quantity -= item.quantity
                 package.reserved_quantity -= item.quantity
@@ -297,8 +323,8 @@ def collect_package(request, order_id):
             messages.success(request, "Collection cancelled. Reservations cleared.")
             return redirect('orders:order_detail', order_id=order_id)
 
-    collected_count = packages.filter(is_collected=True).count()
-    total_count = packages.count()
+    collected_count = sum(1 for p in sorted_order_packages if p.is_collected)
+    total_count = len(sorted_order_packages)
 
     return render(
         request,

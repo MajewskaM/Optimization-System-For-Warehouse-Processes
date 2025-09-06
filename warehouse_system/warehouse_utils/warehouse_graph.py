@@ -5,7 +5,6 @@ import math
 from typing import Dict, List, Tuple, Any
 import os
 from django.conf import settings
-from django.contrib.auth.models import Package
 
 from itertools import permutations, product
 
@@ -274,7 +273,7 @@ class WarehouseGraph:
             # Additionally validate the number of created nodes/edges
             _validate_created_nodes_edges()
 
-    def map_packages_to_nodes(self, packages: List[Package]) -> List[str]:
+    def map_packages_to_graph_nodes(self, packages: List[Any]) -> List[str]:
         """
         Map Django Package objects to their corresponding nodes in the warehouse graph.
 
@@ -282,7 +281,7 @@ class WarehouseGraph:
             packages (List[Package]): List of Package model instances.
 
         Returns:
-            List[str]: List of graph node IDs corresponding to the package package position in the graph.
+            List[str]: List of graph node names corresponding to the package package position in the graph.
 
         Raises:
             ValueError: If a package model location does not correspond to any node in the graph.
@@ -303,7 +302,7 @@ class WarehouseGraph:
 
         return package_nodes
 
-    def find_shortest_collection_path(self, packages: List[str], start_node="PALLET:TAKE", end_node="PALLET:DROP"
+    def find_shortest_collection_path(self, packages: List[Any], start_node="PALLET:TAKE", end_node="PALLET:DROP"
                                       ) -> Tuple[List[str], List[str]]:
         """
         Compute the optimal path (using approximate TSP from NetworkX library) to collect all given packages in the graph.
@@ -363,9 +362,11 @@ class WarehouseGraph:
 
             return distance
 
+        # Map package model object to graph nodes
+        packages_nodes = self.map_packages_to_graph_nodes(packages)
 
         # Nodes to consider in TSP: packages only (start/end fixed)
-        nodes_to_visit = [start_node] + packages + [end_node]
+        nodes_to_visit = [start_node] + packages_nodes + [end_node]
 
         # Compute shortest paths between all pairs (distance matrix)
         distance_matrix = {}
@@ -377,7 +378,7 @@ class WarehouseGraph:
 
         ### SOLUTION #1 (return only one path calculated by heuristics)
         # Use NetworkX’s approximation TSP solver
-        tsp_order = nx.approximation.traveling_salesman_problem(nx.Graph(distance_matrix), cycle=False, weight="weight", nodes=packages)
+        tsp_order = nx.approximation.traveling_salesman_problem(nx.Graph(distance_matrix), cycle=False, weight="weight", nodes=packages_nodes)
 
         # Full TSP path including start and end nodes
         if tsp_order[0] != start_node:

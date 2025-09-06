@@ -55,6 +55,10 @@ class Order(models.Model):
     deleted_at = models.DateTimeField(null=True, blank=True)
     deleted_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='deleted_orders')
     is_deleted = models.BooleanField(default=False)
+
+    # stores tsp_order as list of package node IDs
+    # TODO: this should be able to store multiple paths used to collect this order (this includes cases when one order needs to be stored on multiple pallets)
+    collection_path = models.JSONField(blank=True, null=True)
     
     def __str__(self):
         return f"Order #{self.order_id} for {self.company}"
