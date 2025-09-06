@@ -1,122 +1,404 @@
 {
-  "AISLE:SN1_SN2:PR1": {
-    "x": 0.23875,
-    "y": 0.94,
+  "AISLE:SN1_SN2:SLOT1": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
     "type": "aisle_slot",
     "connections": [
-      "AISLE:SN1_SN2:PR2",
+      "PACKAGE:SN1:PR1:ID1",
+      "PACKAGE:SN1:PR1:ID2",
+      "PACKAGE:SN1:PR1:ID3",
+      "PACKAGE:SN2:PR1:ID1",
+      "PACKAGE:SN2:PR1:ID2",
+      "PACKAGE:SN2:PR1:ID3",
+      "AISLE:SN1_SN2:SLOT2",
       "ENTRANCE:SN1_SN2"
     ],
     "aisle": "SN1_SN2",
     "slot": 1
   },
   "ENTRANCE:SN1_SN2": {
-    "x": 0.24125,
-    "y": 0.31166666666666665,
+    "x": 0.0625,
+    "y": 0.08333333333333333,
     "type": "aisle_entrance",
     "connections": [
-      "AISLE:SN1_SN2:PR1",
+      "AISLE:SN1_SN2:SLOT1",
       "ENTRANCE:SN3_SN4",
       "PALLET:DROP"
     ]
   },
-  "AISLE:SN3_SN4:PR1": {
-    "x": 0.29,
-    "y": 0.935,
+  "AISLE:SN3_SN4:SLOT1": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
     "type": "aisle_slot",
     "connections": [
-      "AISLE:SN3_SN4:PR2",
+      "PACKAGE:SN3:PR1:ID1",
+      "PACKAGE:SN3:PR1:ID2",
+      "PACKAGE:SN3:PR1:ID3",
+      "PACKAGE:SN4:PR1:ID1",
+      "PACKAGE:SN4:PR1:ID2",
+      "PACKAGE:SN4:PR1:ID3",
+      "AISLE:SN3_SN4:SLOT2",
       "ENTRANCE:SN3_SN4"
     ],
     "aisle": "SN3_SN4",
     "slot": 1
   },
   "ENTRANCE:SN3_SN4": {
-    "x": 0.295,
-    "y": 0.31166666666666665,
+    "x": 0.0625,
+    "y": 0.08333333333333333,
     "type": "aisle_entrance",
     "connections": [
-      "AISLE:SN3_SN4:PR1",
+      "AISLE:SN3_SN4:SLOT1",
       "ENTRANCE:SN1_SN2",
       "ENTRANCE:SN5_SN6",
       "PALLET:DROP"
     ]
   },
-  "AISLE:SN5_SN6:PR1": {
-    "x": 0.34,
-    "y": 0.9366666666666666,
+  "AISLE:SN5_SN6:SLOT1": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
     "type": "aisle_slot",
     "connections": [
-      "AISLE:SN5_SN6:PR2",
+      "PACKAGE:SN5:PR1:ID1",
+      "PACKAGE:SN5:PR1:ID2",
+      "PACKAGE:SN5:PR1:ID3",
+      "PACKAGE:SN6:PR1:ID1",
+      "PACKAGE:SN6:PR1:ID2",
+      "PACKAGE:SN6:PR1:ID3",
+      "AISLE:SN5_SN6:SLOT2",
       "ENTRANCE:SN5_SN6"
     ],
     "aisle": "SN5_SN6",
     "slot": 1
   },
   "ENTRANCE:SN5_SN6": {
-    "x": 0.3425,
-    "y": 0.31,
+    "x": 0.0625,
+    "y": 0.08333333333333333,
     "type": "aisle_entrance",
     "connections": [
-      "AISLE:SN5_SN6:PR1",
+      "AISLE:SN5_SN6:SLOT1",
       "ENTRANCE:SN3_SN4",
       "ENTRANCE:SN7_SN8",
       "PALLET:DROP"
     ]
   },
-  "AISLE:SN7_SN8:PR1": {
-    "x": 0.39625,
-    "y": 0.9383333333333334,
+  "AISLE:SN7_SN8:SLOT1": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
     "type": "aisle_slot",
     "connections": [
-      "AISLE:SN7_SN8:PR2",
+      "PACKAGE:SN7:PR1:ID1",
+      "PACKAGE:SN7:PR1:ID2",
+      "PACKAGE:SN7:PR1:ID3",
+      "PACKAGE:SN8:PR1:ID1",
+      "PACKAGE:SN8:PR1:ID2",
+      "PACKAGE:SN8:PR1:ID3",
+      "AISLE:SN7_SN8:SLOT2",
       "ENTRANCE:SN7_SN8"
     ],
     "aisle": "SN7_SN8",
     "slot": 1
   },
   "ENTRANCE:SN7_SN8": {
-    "x": 0.395,
-    "y": 0.31,
+    "x": 0.0625,
+    "y": 0.08333333333333333,
     "type": "aisle_entrance",
     "connections": [
-      "AISLE:SN7_SN8:PR1",
+      "AISLE:SN7_SN8:SLOT1",
       "ENTRANCE:SN5_SN6",
-      "ENTRANCE:SN9",
+      "ENTRANCE:SN9_SN10",
       "PALLET:DROP"
     ]
   },
-  "AISLE:SN9:PR1": {
-    "x": 0.9575,
+  "AISLE:SN9_SN10:SLOT1": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
+    "type": "aisle_slot",
+    "connections": [
+      "PACKAGE:SN9:PR1:ID1",
+      "PACKAGE:SN9:PR1:ID2",
+      "PACKAGE:SN9:PR1:ID3",
+      "PACKAGE:SN10:PR1:ID1",
+      "PACKAGE:SN10:PR1:ID2",
+      "PACKAGE:SN10:PR1:ID3",
+      "AISLE:SN9_SN10:SLOT2",
+      "ENTRANCE:SN9_SN10"
+    ],
+    "aisle": "SN9_SN10",
+    "slot": 1
+  },
+  "ENTRANCE:SN9_SN10": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN9_SN10:SLOT1",
+      "ENTRANCE:SN7_SN8",
+      "ENTRANCE:SN11_SN12",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN11_SN12:SLOT1": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
+    "type": "aisle_slot",
+    "connections": [
+      "PACKAGE:SN11:PR1:ID1",
+      "PACKAGE:SN11:PR1:ID2",
+      "PACKAGE:SN11:PR1:ID3",
+      "PACKAGE:SN12:PR1:ID1",
+      "PACKAGE:SN12:PR1:ID2",
+      "PACKAGE:SN12:PR1:ID3",
+      "AISLE:SN11_SN12:SLOT2",
+      "ENTRANCE:SN11_SN12"
+    ],
+    "aisle": "SN11_SN12",
+    "slot": 1
+  },
+  "ENTRANCE:SN11_SN12": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN11_SN12:SLOT1",
+      "ENTRANCE:SN9_SN10",
+      "ENTRANCE:SN13_SN14",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN13_SN14:SLOT1": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
+    "type": "aisle_slot",
+    "connections": [
+      "PACKAGE:SN13:PR1:ID1",
+      "PACKAGE:SN13:PR1:ID2",
+      "PACKAGE:SN13:PR1:ID3",
+      "PACKAGE:SN14:PR1:ID1",
+      "PACKAGE:SN14:PR1:ID2",
+      "PACKAGE:SN14:PR1:ID3",
+      "AISLE:SN13_SN14:SLOT2",
+      "ENTRANCE:SN13_SN14"
+    ],
+    "aisle": "SN13_SN14",
+    "slot": 1
+  },
+  "ENTRANCE:SN13_SN14": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN13_SN14:SLOT1",
+      "ENTRANCE:SN11_SN12",
+      "ENTRANCE:SN15_SN16",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN15_SN16:SLOT1": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
+    "type": "aisle_slot",
+    "connections": [
+      "PACKAGE:SN15:PR1:ID1",
+      "PACKAGE:SN15:PR1:ID2",
+      "PACKAGE:SN15:PR1:ID3",
+      "PACKAGE:SN16:PR1:ID1",
+      "PACKAGE:SN16:PR1:ID2",
+      "PACKAGE:SN16:PR1:ID3",
+      "AISLE:SN15_SN16:SLOT2",
+      "ENTRANCE:SN15_SN16"
+    ],
+    "aisle": "SN15_SN16",
+    "slot": 1
+  },
+  "ENTRANCE:SN15_SN16": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN15_SN16:SLOT1",
+      "ENTRANCE:SN13_SN14",
+      "ENTRANCE:SN17_SN18",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN17_SN18:SLOT1": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
+    "type": "aisle_slot",
+    "connections": [
+      "PACKAGE:SN17:PR1:ID1",
+      "PACKAGE:SN17:PR1:ID2",
+      "PACKAGE:SN17:PR1:ID3",
+      "PACKAGE:SN18:PR1:ID1",
+      "PACKAGE:SN18:PR1:ID2",
+      "PACKAGE:SN18:PR1:ID3",
+      "AISLE:SN17_SN18:SLOT2",
+      "ENTRANCE:SN17_SN18"
+    ],
+    "aisle": "SN17_SN18",
+    "slot": 1
+  },
+  "ENTRANCE:SN17_SN18": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN17_SN18:SLOT1",
+      "ENTRANCE:SN15_SN16",
+      "ENTRANCE:SN19_SN20",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN19_SN20:SLOT1": {
+    "x": 0.0625,
+    "y": 0.08333333333333333,
+    "type": "aisle_slot",
+    "connections": [
+      "PACKAGE:SN19:PR1:ID1",
+      "PACKAGE:SN19:PR1:ID2",
+      "PACKAGE:SN19:PR1:ID3",
+      "PACKAGE:SN20:PR1:ID1",
+      "PACKAGE:SN20:PR1:ID2",
+      "PACKAGE:SN20:PR1:ID3",
+      "AISLE:SN19_SN20:SLOT2",
+      "ENTRANCE:SN19_SN20"
+    ],
+    "aisle": "SN19_SN20",
+    "slot": 1
+  },
+  "ENTRANCE:SN19_SN20": {
+    "x": 0.68375,
+    "y": 0.305,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN19_SN20:SLOT1",
+      "ENTRANCE:SN17_SN18",
+      "ENTRANCE:SN21_SN22",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN21_SN22:SLOT1": {
+    "x": 0.73375,
     "y": 0.9383333333333334,
     "type": "aisle_slot",
     "connections": [
-      "AISLE:SN9:PR2",
-      "ENTRANCE:SN9"
+      "PACKAGE:SN21:PR1:ID1",
+      "PACKAGE:SN21:PR1:ID2",
+      "PACKAGE:SN21:PR1:ID3",
+      "PACKAGE:SN22:PR1:ID1",
+      "PACKAGE:SN22:PR1:ID2",
+      "PACKAGE:SN22:PR1:ID3",
+      "AISLE:SN21_SN22:SLOT2",
+      "ENTRANCE:SN21_SN22"
     ],
-    "aisle": "SN9",
+    "aisle": "SN21_SN22",
     "slot": 1
   },
-  "ENTRANCE:SN9": {
-    "x": 0.9575,
-    "y": 0.31166666666666665,
+  "ENTRANCE:SN21_SN22": {
+    "x": 0.735,
+    "y": 0.305,
     "type": "aisle_entrance",
     "connections": [
-      "AISLE:SN9:PR1",
-      "ENTRANCE:SN7_SN8",
+      "AISLE:SN21_SN22:SLOT1",
+      "ENTRANCE:SN19_SN20",
+      "ENTRANCE:SN23_SN24",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN23_SN24:SLOT1": {
+    "x": 0.785,
+    "y": 0.9366666666666666,
+    "type": "aisle_slot",
+    "connections": [
+      "PACKAGE:SN23:PR1:ID1",
+      "PACKAGE:SN23:PR1:ID2",
+      "PACKAGE:SN23:PR1:ID3",
+      "PACKAGE:SN24:PR1:ID1",
+      "PACKAGE:SN24:PR1:ID2",
+      "PACKAGE:SN24:PR1:ID3",
+      "AISLE:SN23_SN24:SLOT2",
+      "ENTRANCE:SN23_SN24"
+    ],
+    "aisle": "SN23_SN24",
+    "slot": 1
+  },
+  "ENTRANCE:SN23_SN24": {
+    "x": 0.78625,
+    "y": 0.30666666666666664,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN23_SN24:SLOT1",
+      "ENTRANCE:SN21_SN22",
+      "ENTRANCE:SN25_SN26",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN25_SN26:SLOT1": {
+    "x": 0.83375,
+    "y": 0.9383333333333334,
+    "type": "aisle_slot",
+    "connections": [
+      "PACKAGE:SN25:PR1:ID1",
+      "PACKAGE:SN25:PR1:ID2",
+      "PACKAGE:SN25:PR1:ID3",
+      "PACKAGE:SN26:PR1:ID1",
+      "PACKAGE:SN26:PR1:ID2",
+      "PACKAGE:SN26:PR1:ID3",
+      "AISLE:SN25_SN26:SLOT2",
+      "ENTRANCE:SN25_SN26"
+    ],
+    "aisle": "SN25_SN26",
+    "slot": 1
+  },
+  "ENTRANCE:SN25_SN26": {
+    "x": 0.835,
+    "y": 0.305,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN25_SN26:SLOT1",
+      "ENTRANCE:SN23_SN24",
+      "ENTRANCE:SN27_SN28",
+      "PALLET:DROP"
+    ]
+  },
+  "AISLE:SN27_SN28:SLOT1": {
+    "x": 0.88625,
+    "y": 0.9383333333333334,
+    "type": "aisle_slot",
+    "connections": [
+      "PACKAGE:SN27:PR1:ID1",
+      "PACKAGE:SN27:PR1:ID2",
+      "PACKAGE:SN27:PR1:ID3",
+      "PACKAGE:SN28:PR1:ID1",
+      "PACKAGE:SN28:PR1:ID2",
+      "PACKAGE:SN28:PR1:ID3",
+      "AISLE:SN27_SN28:SLOT2",
+      "ENTRANCE:SN27_SN28"
+    ],
+    "aisle": "SN27_SN28",
+    "slot": 1
+  },
+  "ENTRANCE:SN27_SN28": {
+    "x": 0.88875,
+    "y": 0.30333333333333334,
+    "type": "aisle_entrance",
+    "connections": [
+      "AISLE:SN27_SN28:SLOT1",
+      "ENTRANCE:SN25_SN26",
       "PALLET:DROP"
     ]
   },
   "PALLET:DROP": {
-    "x": 0.87625,
-    "y": 0.14166666666666666,
+    "x": 0.8775,
+    "y": 0.13333333333333333,
     "type": "pallet_drop",
     "connections": [
       "PALLET:TAKE"
     ]
   },
   "PALLET:TAKE": {
-    "x": 0.14125,
+    "x": 0.14375,
     "y": 0.14666666666666667,
     "type": "pallet_take",
     "connections": [
@@ -124,7 +406,16 @@
       "ENTRANCE:SN3_SN4",
       "ENTRANCE:SN5_SN6",
       "ENTRANCE:SN7_SN8",
-      "ENTRANCE:SN9"
+      "ENTRANCE:SN9_SN10",
+      "ENTRANCE:SN11_SN12",
+      "ENTRANCE:SN13_SN14",
+      "ENTRANCE:SN15_SN16",
+      "ENTRANCE:SN17_SN18",
+      "ENTRANCE:SN19_SN20",
+      "ENTRANCE:SN21_SN22",
+      "ENTRANCE:SN23_SN24",
+      "ENTRANCE:SN25_SN26",
+      "ENTRANCE:SN27_SN28"
     ]
   }
 }

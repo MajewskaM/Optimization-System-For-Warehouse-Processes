@@ -3,6 +3,8 @@ import networkx as nx
 import matplotlib.pyplot as plt
 import math
 from typing import Dict, List, Tuple, Any
+import os
+from django.conf import settings
 
 # Graph Definitions:
 # [SN] - Shelf Number
@@ -499,14 +501,21 @@ class WarehouseGraph:
         print("Config file validated successfully.")
         return True
 
-    
+# Set path for config file
+CONFIG_PATH = os.path.join(settings.BASE_DIR, "warehouse_utils", "warehouse_graph_config.json")
+
+# Load config from external JSON file
+with open(CONFIG_PATH, "r") as f:
+    config = json.load(f)
+warehouse_graph = WarehouseGraph(config)
+
 # Test graph main
-if __name__ == "__main__":
+# if __name__ == "__main__":
 
-    # Load config from external JSON file
-    with open("warehouse_graph_config.json", "r") as f:
-        config = json.load(f)
+#     # Load config from external JSON file
+#     with open("warehouse_graph_config.json", "r") as f:
+#         config = json.load(f)
 
-    wg = WarehouseGraph(config)
+#     wg = WarehouseGraph(config)
 
-    wg.draw_graph()
+#     wg.draw_graph()

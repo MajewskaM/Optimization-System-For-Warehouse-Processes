@@ -8,6 +8,7 @@ from django.utils import timezone
 from datetime import datetime
 from uuid import UUID
 from .forms import AssignUserForm
+from warehouse_utils.warehouse_graph import warehouse_graph
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
