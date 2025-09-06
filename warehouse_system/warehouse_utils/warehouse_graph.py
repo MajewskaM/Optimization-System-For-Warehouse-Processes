@@ -104,17 +104,17 @@ class WarehouseGraph:
             1. Check if total nodes number consists of:
                 - Entrance nodes: NUM_SHELVES/2 (rounded up)
                 - Aisle Slot nodes: Entrance nodes (aisles) * SLOTS_PER_SHELF
-                - Package DROP node: 1
-                - Package TAKE node: 1
+                - Pallet DROP node: 1
+                - Pallet TAKE node: 1
                 - Package nodes: NUM_SHELVES * SLOTS_PER_SHELF * PACKAGES_PER_SHELF_SLOT
 
             2. Check if total edges number consists of:
                 - Edges between entrance nodes: (NUM_SHELVES/2 (rounded up) - 1) * 2 (bidirectional edges)
                 - Edges between aisle slots nodes: (EntrancWe nodes (aisles) * (SLOTS_PER_SHELF - 1)) * 2 (bidirectional edges)
                 - Edges between entrance and first slot in aisle: Entrance nodes (aisles) * 2 (bidirectional edges)
-                - Edges to Package DROP node: Entrance nodes (aisles)
-                - Edges from Package TAKE node: Entrance nodes (aisles)
-                - Edge between Package DROP-TAKE: 1
+                - Edges to Pallet DROP node: Entrance nodes (aisles)
+                - Edges from Pallet TAKE node: Entrance nodes (aisles)
+                - Edge between Pallet DROP-TAKE: 1
                 - Edges between Packages and aisle slots: (NUM_SHELVES * SLOTS_PER_SHELF * PACKAGES_PER_SHELF_SLOT) * 2 (bidirectional edges)
 
             Returns:
