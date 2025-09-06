@@ -6,12 +6,14 @@ from typing import Dict, List, Tuple, Any
 
 # Graph Definitions:
 # [SN] - Shelf Number
-# [PR] - Positon in a Row (slot)
+# [SLOT] - Positon in a Row (slot)
 
 # Node:
 # - an entrance to/exit from aisle between shelves SN[X] and SN[X+1] 
 # (only node connecting set of slots for shelves SN1 SN2 with other possible aisles in warehouse
-# - an aisle between shelves SN1 and SN2 at slot position PR
+# - an aisle between shelves SN1 and SN2 at slot position
+# - a package position, representing a node close to specific shelf SN[X] in an aisle, having information about all available packages on different floors
+#   * this position can be represented in format SN:SLOT:FLOOR, for convinience there are no nodes created per each floor (distance to each is the same)
 
 # Special Nodes:
 # - "PALLET:DROP" - place to drop the pallets
@@ -48,7 +50,9 @@ class WarehouseGraph:
     REQUIRED_KEYS = [
         "NUM_SHELVES",
         "SLOTS_PER_SHELF",
+        "PACKAGES_PER_SHELF_SLOT",
         "FLOOR_LEVELS",
+        "SLOT_PACKAGE_SPACING",
         "SLOT_SPACING",
         "AISLE_SPACING",
         "ENTRANCE_FIRST_SLOT_OFFSET",
@@ -70,7 +74,25 @@ class WarehouseGraph:
         self.config = config
         self.build_graph()
 
+    ### Helpers to set up the names of the nodes
+    def aisle_name(self, shelves: List[int]) -> str:
+        """Return aisle name for given shelf pair(s)."""
+        return f"SN{'_SN'.join(map(str, shelves))}"
 
+    def slot_node(self, aisle: str, slot: int) -> str:
+        """Return slot node identifier for given aisle and position (slot)."""
+        return f"AISLE:{aisle}:SLOT{slot}"
+
+    def entrance_node(self, aisle: str) -> str:
+        """Return entrance node identifier for given aisle."""
+        return f"ENTRANCE:{aisle}"
+
+    def package_node(self, shelf: int, slot: int, package_id: int) -> str:
+        """Return package node identifier for given shelf-slot."""
+        return f"PACKAGE:SN{shelf}:PR{slot}:ID{package_id}"
+    
+
+    ### Graph Utils
     def build_graph(self) -> None:
         """
         Builds the graph based on the nodes and edges values specified in a validated config .json file.
@@ -78,38 +100,62 @@ class WarehouseGraph:
 
         if (self.valid_config()):
             slots_per_shelf = self.config["SLOTS_PER_SHELF"]
+            slot_package_spacing = self.config["SLOT_PACKAGE_SPACING"]
             slot_spacing = self.config["SLOT_SPACING"]
             aisle_spacing = self.config["AISLE_SPACING"]
             entrance_first_slot = self.config["ENTRANCE_FIRST_SLOT_OFFSET"]
             aisle_pallet_drop_offsets = self.config["AISLE_PALLET_DROP_OFFSETS"]
             pallet_take_aisle_offsets = self.config["AISLE_PALLET_TAKE_OFFSETS"]
             pallet_drop_take_offset = self.config["PALLET_DROP_TAKE_OFFSET"]
+            packages_per_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
+            floor_levels = self.config["FLOOR_LEVELS"]
+
             aisle_entrances = {}
 
             # Create aisle-shelf connections
             for aisle_id, shelves in self.config["AISLE_SHELVES_CONNECTIONS"].items():
                 aisle = self.aisle_name(shelves)
 
+                package_aisle_position = 1
+
                 # Slot nodes in the aisle
                 for slot in range(1, slots_per_shelf + 1):
-                    node = self.slot_node(aisle, slot)
-                    self.graph.add_node(node, type="aisle_slot", aisle=aisle, slot=slot)
+                    slot_node = self.slot_node(aisle, slot)
+                    self.graph.add_node(slot_node, type="aisle_slot", aisle=aisle, slot=slot)
 
                     # Connect consecutive slots
                     if slot > 1:
                         prev_node = self.slot_node(aisle, slot - 1)
                         # Make bidirectional movement possible
-                        self.add_bidirectional_edge(prev_node, node, slot_spacing)
+                        self.add_bidirectional_edge(prev_node, slot_node, slot_spacing)
+                    
+                    # Add package nodes per shelf-slot (each aisle can have 1 or 2 shelves)
+                    for shelf in shelves:
+                        for package_pos in range(package_aisle_position, packages_per_slot + package_aisle_position):
+                            package_node = self.package_node(shelf, slot, package_pos)
+                            self.graph.add_node(
+                                package_node,
+                                type="package_position",
+                                aisle=aisle,
+                                shelf=shelf,
+                                slot=slot,
+                                package_pos=package_pos,
+                                floors=floor_levels,
+                            )
+
+                            self.add_bidirectional_edge(slot_node, package_node, slot_package_spacing)
+                    
+                    package_aisle_position = package_aisle_position + packages_per_slot
 
                 # Add entrance/exit node for this aisle
-                entrance = self.entrance_node(aisle)
-                aisle_entrances[aisle_id] = entrance
-                self.graph.add_node(entrance, type="aisle_entrance", aisle=aisle)
+                entrance_node = self.entrance_node(aisle)
+                aisle_entrances[aisle_id] = entrance_node
+                self.graph.add_node(entrance_node, type="aisle_entrance", aisle=aisle)
 
                 # Connect entrance to first slot
-                first_slot = self.slot_node(aisle, 1)
+                first_slot_node = self.slot_node(aisle, 1)
                 # Make bidirectional movement possible
-                self.add_bidirectional_edge(entrance, first_slot, entrance_first_slot)
+                self.add_bidirectional_edge(entrance_node, first_slot_node, entrance_first_slot)
 
             # Connect entrances between adjacent aisles
             for aisle_id, neighbors in self.config["AISLE_ADJACENCY"].items():
@@ -166,24 +212,26 @@ class WarehouseGraph:
         mapping = nx.spring_layout(self.graph, seed=123)
 
         # Split nodes by their types
+        package_positions = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "package_position"]
         aisle_slots = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "aisle_slot"]
         aisle_entrances = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "aisle_entrance"]
         pallet_drop = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "pallet_drop"]
         pallet_take = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "pallet_take"]
 
         # Draw edges
-        nx.draw_networkx_edges(self.graph, mapping)
+        nx.draw_networkx_edges(self.graph, mapping, alpha=0.5)
 
         # Draw nodes by category, different setting for different node types
+        nx.draw_networkx_nodes(self.graph, mapping, nodelist=package_positions, node_color="purple", node_size=40, label="Package Positions")
         nx.draw_networkx_nodes(self.graph, mapping, nodelist=aisle_slots, node_color="blue", node_size=100, label="Aisle Slots")
         nx.draw_networkx_nodes(self.graph, mapping, nodelist=aisle_entrances, node_color="orange", node_size=200, label="Aisle Entrance")
         nx.draw_networkx_nodes(self.graph, mapping, nodelist=pallet_drop, node_color="red", node_size=400, label="Pallet Drop")
         nx.draw_networkx_nodes(self.graph, mapping, nodelist=pallet_take, node_color="green", node_size=400, label="Pallet Take")
 
         # Draw nodes labels
-        nx.draw_networkx_labels(self.graph, mapping, font_size=6)
+        nx.draw_networkx_labels(self.graph, mapping, font_size=5)
 
-        plt.legend(scatterpoints=1)
+        plt.legend(scatterpoints=1, loc="upper right")
         plt.axis("off")
         plt.show()
 
@@ -327,7 +375,8 @@ class WarehouseGraph:
                                     invalid_keys_errors.append(f"Invalid AISLE_ADJACENCY reference from aisle ID: {aisle_id} to {neighbor}, not in AISLE_SHELVES_CONNECTIONS")
 
             else:
-                aisle_shelves, adjacency = generate_standard_aisles(num_shelves)
+                aisle_shelves, adjacency = self.generate_standard_aisles(num_shelves)
+                # assign generated values to config keys (later used in build_graph function)
                 self.config["AISLE_SHELVES_CONNECTIONS"] = aisle_shelves
                 self.config["AISLE_ADJACENCY"] = adjacency
                 aisle_ids = set(aisle_shelves.keys())
@@ -343,9 +392,11 @@ class WarehouseGraph:
             numeric_keys_int = [
                 "NUM_SHELVES",
                 "SLOTS_PER_SHELF",
+                "PACKAGES_PER_SHELF_SLOT",
             ]
 
             numeric_keys_float = [
+                "SLOT_PACKAGE_SPACING",
                 "SLOT_SPACING",
                 "AISLE_SPACING",
                 "ENTRANCE_FIRST_SLOT_OFFSET",
@@ -371,8 +422,6 @@ class WarehouseGraph:
                     if not isinstance(offset, (int, float)) or offset < 0:
                         invalid_keys_errors.append(f"Invalid offset: {offset} for aisle ID {aisle_id} in {key}")
                         
-            # TODO: add available packages per slot to config/generate and validate it
-
         if invalid_keys_errors:
             for error in invalid_keys_errors:
                 # print all errors for debugging
@@ -392,6 +441,7 @@ if __name__ == "__main__":
     wg = WarehouseGraph(config)
 
     # check on graph configuration
+    # TODO: additional validation to number created of nodes, edges
     print("number_of_nodes:", wg.graph.number_of_nodes())
     print("number_of_edges:", wg.graph.number_of_edges())
     
