@@ -117,7 +117,7 @@ class Order(models.Model):
             self.is_deleted = True
             self.deleted_at = timezone.now()
             self.deleted_by = request_user
-            self.save(user=request_user)
+            self.cancel_collection(request_user)
 
     def restore(self, request_user):
         self.is_deleted = False

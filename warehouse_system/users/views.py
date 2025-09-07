@@ -68,7 +68,6 @@ def update_activity(request):
 def user_profile(request):
     tab = request.GET.get('tab', 'collecting')
 
-    # user_type = 
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
 
     if profile.profile_picture:
@@ -81,12 +80,14 @@ def user_profile(request):
 
     current_orders = Order.objects.filter(
         collected_by=request.user,
-        status__in=['processing', 'collected']
+        status__in=['pending', 'processing', 'collected'],
+        is_deleted=False
     )
 
     completed_orders = Order.objects.filter(
         collected_by=request.user,
-        status='completed'
+        status='completed',
+        is_deleted=False
     ).order_by('-closed_at')
 
     if request.method == 'POST':
