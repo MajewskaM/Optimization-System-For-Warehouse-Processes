@@ -1,54 +1,50 @@
+import os
 import json
+import math
+## Graph & Algorithm libraries
 import networkx as nx
 import matplotlib.pyplot as plt
-import math
-from typing import Dict, List, Tuple, Any
-import os
-from django.conf import settings
-
 from itertools import permutations, product
 
-# Graph Definitions:
-# [SN] - Shelf Number
-# [SLOT] - Positon in a Row (slot)
+# Functions variables transparency
+from typing import Dict, List, Tuple, Any
 
-# Node:
-# - an entrance to/exit from aisle between shelves SN[X] and SN[X+1] 
-# (only node connecting set of slots for shelves SN1 SN2 with other possible aisles in warehouse
-# - an aisle between shelves SN1 and SN2 at slot position
-# - a package position, representing a node close to specific shelf SN[X] in an aisle, having information about all available packages on different floors
-#   * this position can be represented in format SN:SLOT:FLOOR, for convinience there are no nodes created per each floor (distance to each is the same)
+# Django imports
+from django.conf import settings
+from orders.models import OrderPackage
 
-# Special Nodes:
-# - "PALLET:DROP" - place to drop the pallets
-# - "PALLET:TAKE" - place with empty pallets
 
 class WarehouseGraph:
     """
-    Builds an undirected (bidirectional) weighted graph of possible employee walking paths in a warehouse.
+    Represents the warehouse layout as a bidirectional weighted graph of possible employee walking paths.
 
-    Only places with nodes are in aisles (corridors between shelf pairs) and places to drop/take pallets.
-    - Each aisle node is between two shelves, at slot (position in a row) X.
-    - Movement edges:
-        When employee is in an aisle:
-            * Along an aisle (slot: s => s+1 // slot: s+1 => s) [bidirectional move]
-        At the aisle exit/entrance:
-            * To closest aisles entrances (aisle: a => a+1 // aisle: a+1 => a) [bidirectional move]
-                // we assume that warehouse structure is build in this way that the shortest path 
-                // to any other aisle is only achieved by travelling through one of the closest aisles
-            * To place with pallet drop (PALLET:DROP) [directional move]
-        At the PALLET:DROP node:
-            * To PALLET:TAKE only if employee still did not manage to complete the order [directional move]
-            * Here employee ends the collection process [IN PROPER SETTING]
-        At the PALLET:TAKE node:
-            * To one of the aisles entrances [directional move]
-            * Here employee is expected to start collection process [IN PROPER SETTING]
+    Graph definitions:
+        - SN: Shelf Number
+        - AISLE: corridor between two shelves SN[X] and SN[X+1], or connecting to a single shelf SN[X]
+        - SLOT: a specific position in a row in an aisle
 
-    - Each node in aisle is placed in specific slot/position in a row [PR] in related shelves/shelf. 
-    This node has metadata about which packages are accessible:
-        List of objects with given structure:
-        * [SN] shelf number (one on the left or right),
-        * List of tuples: [PN] available package number, [FL] floor level of respecitive package (assuming that each position has the same number of floors)
+    Node types:
+        - aisle_entrance:
+            * entrance/exit node of an aisle between shelves SN[X] and SN[X+1]
+            * only node connecting this aisle to the rest of the warehouse (other aisled entrances and pallet locations)
+        - aisle_slot:
+            * represents one of X positions in an aisle between shelves SN[X] and SN[X+1]
+        - package_position:
+            * represents available package on a shelf in a given aisle, in a given slot
+            * can be definied in format: "AISLE:SN:SLOT:FLOOR", in this setting floors are not separate nodes; distance from aisle_slot to any floor is equal
+        Special Nodes:
+        - PALLET:DROP: 
+            * place where employees drop collected pallets, collection process ends here
+        - PALLET:TAKE: 
+            * place where employees take empty pallets; collection process starts here
+
+    High-level movement rules:
+        - Inside an aisle: move between adjacent slots, or from slot to accessible packages
+        - Aisle exits: move to nearest aisle entrances or PALLET:DROP nodes
+        - PALLET nodes: directional movement to/from entrances
+
+    * In current setting; warehouse is structured in a way that shortest paths to other aisles go through nearest entrances
+
     """
 
     REQUIRED_KEYS = [
@@ -102,7 +98,18 @@ class WarehouseGraph:
     ### Graph Utils
     def build_graph(self) -> None:
         """
-        Builds the graph based on the nodes and edges values specified in a validated config .json file.
+        Builds nodes and edges in warehouse graph based on values specified in a validated config .json file.
+
+        Connection rules:
+            - [Bidirectional] edges between consecutive aisle_slots (slot s <=> s+1)
+            - [Bidirectional] edges between aisle_slots and accessible package_position nodes
+            - [Bidirectional] edges between adjacent aisle_entrances
+            - [Directional] edges from aisle_entrances to PALLET:DROP
+            - [Directional] edges from PALLET:DROP to PALLET:TAKE, only if collection not complete
+            - [Directional] edges from PALLET:TAKE to one of the aisle_entrances
+
+        Edge weights represent walking distance.
+
         """
 
         def _add_bidirectional_edge(n1: str, n2: str, weight: float) -> None:
@@ -273,36 +280,37 @@ class WarehouseGraph:
             # Additionally validate the number of created nodes/edges
             _validate_created_nodes_edges()
 
-    def map_packages_to_graph_nodes(self, packages: List[Any]) -> List[str]:
+    def map_graph_nodes_to_orderpackage(self, order_packages: List[OrderPackage]) -> Dict[str, OrderPackage]:
         """
-        Map Django Package objects to their corresponding nodes in the warehouse graph.
+        Map warehouse graph nodes to Django OrderPackage.
 
         Args:
-            packages (List[Package]): List of Package model instances.
+            order_packages (List[OrderPackage]): List of OrderPackage objects
 
         Returns:
-            List[str]: List of graph node names corresponding to the package package position in the graph.
+            dict: Mapping {graph node (package package position in the graph): order package object}
 
         Raises:
             ValueError: If a package model location does not correspond to any node in the graph.
         """
 
-        package_nodes = []
         packages_per_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
 
-        for package in packages:
+        nodes_to_orderpackage = {}
+        for op in order_packages:
             package_node = self._package_node(
-                package.location_shelf_number,
-                int(package.location_position_number / packages_per_slot) + 1,  # calculate related slot position in an aisle
-                package.location_position_number
+                op.package.location_shelf_number,
+                # calculate related slot position in an aisle
+                int(op.package.location_position_number / packages_per_slot) + 1,
+                op.package.location_position_number
             )
             if package_node not in self.graph:
                 raise ValueError(f"Package node {package_node} not found in warehouse graph.")
-            package_nodes.append(package_node)
+            nodes_to_orderpackage[package_node] = op
+        return nodes_to_orderpackage
 
-        return package_nodes
 
-    def find_shortest_collection_path(self, packages: List[Any], start_node="PALLET:TAKE", end_node="PALLET:DROP"
+    def find_shortest_collection_path(self, packages_nodes: List[str], start_node="PALLET:TAKE", end_node="PALLET:DROP"
                                       ) -> Tuple[List[str], List[str]]:
         """
         Compute the optimal path (using approximate TSP from NetworkX library) to collect all given packages in the graph.
@@ -361,10 +369,7 @@ class WarehouseGraph:
             self._distance_matrix_cache[node_b][node_a] = distance
 
             return distance
-
-        # Map package model object to graph nodes
-        packages_nodes = self.map_packages_to_graph_nodes(packages)
-
+        
         # Nodes to consider in TSP: packages only (start/end fixed)
         nodes_to_visit = [start_node] + packages_nodes + [end_node]
 
@@ -398,37 +403,7 @@ class WarehouseGraph:
         
         return tsp_order, full_path
 
-        ### SOLUTION #2 (return all shortest paths having the same distance) - not efficient for a lot a packages
-        # Try all permutations of packages order
-        # best_length = float("inf")
-        # best_orders = []
-
-        # for permutation in itertools.permutations(packages):
-        #     order = [start_node] + list(permutation) + [end_node]
-
-        #     # Compute path length for this permutation
-        #     length = sum(distance_matrix[order[i]][order[i+1]] for i in range(len(order)-1))
-
-        #     if length < best_length:
-        #         best_length = length
-        #         best_orders = [order]
-        #     elif length == best_length:
-        #         best_orders.append(order)
-
-        # # Convert best orders into actual full graph paths
-        # all_full_paths = []
-        # for order in best_orders:
-        #     full_path = []
-        #     for i in range(len(order) - 1):
-        #         shortest_path = nx.shortest_path(self.graph, order[i], order[i+1], weight="weight")
-        #         if i > 0:
-        #             # Exclude first node in path to avoid duplication
-        #             shortest_path = shortest_path[1:]
-        #         full_path.extend(shortest_path)
-        #     all_full_paths.append(full_path)
-
-        # return all_full_paths
-
+    
     # TODO: implement to support packing algorithm 
     def generate_aisles_permutations(self, tsp_order: List[str]) -> Tuple[List[List[str]], int]:
         """
@@ -476,7 +451,7 @@ class WarehouseGraph:
 
         all_paths = []
 
-        # Generate combinations across aisles using product (lazy)
+        # Generate combinations across aisles using product (lazy execution)
         for combined in product(*aisle_perms):
             candidate = [start_node] + [node for tuple in combined for node in tuple] + [end_node]
             if _path_length(candidate) == best_distance:
