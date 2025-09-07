@@ -333,6 +333,9 @@ def collect_package(request, order_id):
                 order.cancel_collection(request.user)
             messages.success(request, "Collection cancelled. Reservations cleared.")
             return redirect('orders:order_detail', order_id=order_id)
+        elif 'back_to_order' in request.POST:
+            messages.info(request, "Returned to order details.")
+            return redirect('orders:order_detail', order_id=order_id)
 
     collected_count = sum(1 for op in order_packages if op.is_collected)
     total_count = len(order_packages)
