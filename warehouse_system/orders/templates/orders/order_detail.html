@@ -62,7 +62,7 @@
             {% for item in packages %}
                 <li>
                     {{ forloop.counter }}.
-                    <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}">
+                    <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">
                         {{ item.package.name }}
                     </a>
 
@@ -97,7 +97,7 @@
                                     <li>
                                         -
                                         <strong> {{ o.quantity }} reserved </strong> for order:
-                                        <a href="{% url 'orders:order_detail' order_id=o.order_id %}">
+                                        <a href="{% url 'orders:order_detail' order_id=o.order_id %}?next={{ request.get_full_path }}">
                                                 ({{ o.company }}) due {{ o.due_date }}
                                         </a>
                                         

@@ -41,7 +41,7 @@
                         {{ o.quantity }}
                     {% endif %}
                     in 
-                    <a href="{% url 'orders:order_detail' order_id=o.order_id %}">
+                    <a href="{% url 'orders:order_detail' order_id=o.order_id %}?next={{ request.get_full_path }}">
                         Order ({{ o.company }}_{{ o.due_date }})
                     </a>
                     </p>

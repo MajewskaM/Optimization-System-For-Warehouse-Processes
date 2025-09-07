@@ -26,7 +26,7 @@
                 <ul>
                     {% for item in shortage_packages %}
                     <li>
-                        <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}">{{ item.package.name }}</a> |
+                        <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">{{ item.package.name }}</a> |
                         {{ item.status_message }} (Qty: {{ item.package.quantity }}) |
                         Location: {{ item.package.location }}
                         {% if item.status_key == 'insufficient' %}
@@ -50,7 +50,7 @@
                 <ul>
                     {% for item in all_packages %}
                         <li>
-                            <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}">{{ item.package.name }}</a> |
+                            <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">{{ item.package.name }}</a> |
                             {{ item.status_message }} (Qty: {{ item.package.quantity }}) |
                             Location: {{ item.package.location }}
                             {% if item.status_key == 'insufficient' %}
