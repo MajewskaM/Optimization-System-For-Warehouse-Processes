@@ -13,7 +13,7 @@ from warehouse_utils.warehouse_graph import warehouse_graph
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
-    packages = OrderPackage.objects.filter(order=order).select_related('package')
+    packages = OrderPackage.objects.filter(order=order).select_related('package').order_by('-quantity')
     assign_form = AssignUserForm()
 
     packages_with_stock = []
@@ -37,7 +37,6 @@ def order_detail(request, order_id):
             for order in reserved_in_orders
         ]
         packages_with_stock.append(item)
-    
     if request.method == "POST":
         if 'cancel_order' in request.POST:
             with transaction.atomic():
