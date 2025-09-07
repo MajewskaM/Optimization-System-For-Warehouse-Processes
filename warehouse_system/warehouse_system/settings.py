@@ -132,7 +132,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = "Europe/Warsaw"
 
 USE_I18N = True
 
@@ -162,6 +162,7 @@ INTERNAL_IPS = [
 LOGIN_URL = '/users/login/'
 
 # automatically logging out user after some idle time
+# provided values are in minutes
 LOGOUT_DELAY = 5
 LOGOUT_WARNING = 1
 

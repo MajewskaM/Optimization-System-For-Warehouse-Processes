@@ -1,4 +1,5 @@
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import render, redirect, get_object_or_404, reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from .models import Order, OrderPackage, Package
 from django.contrib.auth.decorators import login_required
 from . import forms
@@ -9,12 +10,17 @@ from datetime import datetime
 from uuid import UUID
 from .forms import AssignUserForm
 from warehouse_utils.warehouse_graph import warehouse_graph
+from django.core.exceptions import ValidationError
+
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
-    packages = OrderPackage.objects.filter(order=order).select_related('package')
+    packages = OrderPackage.objects.filter(order=order).select_related('package').order_by('-quantity')
     assign_form = AssignUserForm()
+    # Determine the next URL to redirect to after an action:
+    # use'next' query parameter; use the HTTP referer (previous page); or fallback to the default warehouse page.
+    next_url = request.GET.get('next') or request.META.get('HTTP_REFERER') or reverse('main_dashboard')
 
     packages_with_stock = []
     for item in packages:
@@ -37,7 +43,6 @@ def order_detail(request, order_id):
             for order in reserved_in_orders
         ]
         packages_with_stock.append(item)
-    
     if request.method == "POST":
         if 'cancel_order' in request.POST:
             with transaction.atomic():
@@ -62,7 +67,6 @@ def order_detail(request, order_id):
                 order.closed_by = request.user
                 order.closed_at = timezone.now()
                 order.save(user=request.user)
-
             
             return redirect('orders:order_detail', order_id=order.order_id)
         
@@ -141,6 +145,9 @@ def order_detail(request, order_id):
             with transaction.atomic():
                 order.delete(request.user)
             messages.success(request, "Order moved to bin.")
+            print(next_url)
+            if url_has_allowed_host_and_scheme(next_url, allowed_hosts=None):
+                return redirect(next_url)
             return redirect('main_dashboard')
         
         if 'restore_order' in request.POST:
@@ -153,6 +160,8 @@ def order_detail(request, order_id):
             with transaction.atomic():
                 order.delete(hard_delete=True)
             messages.success(request, f"Order {order_id} has been permanently deleted.")
+            if url_has_allowed_host_and_scheme(next_url, allowed_hosts=None):
+                return redirect(next_url)
             return redirect("bin:deleted_items")
         
         if 'assign_user' in request.POST:
@@ -160,10 +169,29 @@ def order_detail(request, order_id):
             if assign_form.is_valid():
                 user = assign_form.cleaned_data['user']
                 try:
-                    order.assign_to_user(user=user, request_user=request.user)
+                    with transaction.atomic():
+                        order.assign_to_user(user=user, request_user=request.user)
+                        messages.success(request, f"User: {request.user} has been assigned to this order.")
                     return redirect('orders:order_detail', order_id=order.order_id)
                 except ValidationError as e:
                     messages.error(request, str(e))
+
+        if 'assign_me' in request.POST:
+            try:
+                with transaction.atomic():
+                    order.assign_to_user(user=request.user, request_user=request.user)
+                    messages.success(request, "You have been assigned to this order.")
+                    return redirect('orders:order_detail', order_id=order.order_id)
+            except ValidationError as e:
+                    messages.error(request, str(e))
+
+        if 'unassign' in request.POST:
+            with transaction.atomic():
+                order.assigned_to = None
+                order.save(user=request.user)
+            messages.success(request, f"User: {request.user} has been unassigned from this order.")
+            return redirect('orders:order_detail', order_id=order.order_id)
+
     else:
         form = forms.OrderStatusForm(instance=order)
 
@@ -332,6 +360,9 @@ def collect_package(request, order_id):
             with transaction.atomic():
                 order.cancel_collection(request.user)
             messages.success(request, "Collection cancelled. Reservations cleared.")
+            return redirect('orders:order_detail', order_id=order_id)
+        elif 'back_to_order' in request.POST:
+            messages.info(request, "Returned to order details.")
             return redirect('orders:order_detail', order_id=order_id)
 
     collected_count = sum(1 for op in order_packages if op.is_collected)

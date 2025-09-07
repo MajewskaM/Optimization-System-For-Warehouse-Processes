@@ -55,8 +55,8 @@
         {% if current_orders %}
             <ul>
             {% for order in current_orders %}
-                <li>● 
-                    <a href="{% url 'orders:order_detail' order_id=order.order_id %}">
+                <li>
+                    <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}">
                         Order #{{ order.order_id }} - {{ order.company }} (Status: {{ order.get_status_display }})
                     </a>
                 </li>
@@ -73,7 +73,7 @@
             <ul>
             {% for order in completed_orders %}
                 <li>● 
-                    <a href="{% url 'orders:order_detail' order_id=order.order_id %}">
+                    <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}">
                         Order #{{ order.order_id }} - {{ order.company }} (Completed on {{ order.closed_at|date:"Y-m-d" }})
                     </a>
                 </li>
@@ -90,7 +90,7 @@
         <ul>
         {% for order in current_orders %}
             <li>● 
-                <a href="{% url 'orders:order_detail' order_id=order.order_id %}">
+                <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}">
                     Order #{{ order.order_id }} - {{ order.company }} (Status: {{ order.get_status_display }})
                 </a>
             </li>
