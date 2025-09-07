@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 import os
+import json
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -164,8 +165,14 @@ LOGIN_URL = '/users/login/'
 LOGOUT_DELAY = 5
 LOGOUT_WARNING = 1
 
-# WAREHOUSE SETTINGS
-WAREHOUSE_MAX_SHELVES = 28 # NR REGAŁU
-WAREHOUSE_MAX_POSITIONS = 14 # POZYCJA NA DANYM PIĘTRZE/W RZĘDZIE
-WAREHOUSE_MAX_LEVELS = 50 # PIĘTRO / POZIOM
-WAREHOUSE_LEVEL_HIGH = 10 # WYSOKOŚĆ PÓŁKI W REGALE
+### WAREHOUSE SETTINGS
+WAREHOUSE_CONFIG_FILE = BASE_DIR / "warehouse_utils" / "warehouse_graph_config.json"
+
+with open(WAREHOUSE_CONFIG_FILE, "r") as f:
+    warehouse_config = json.load(f)
+
+WAREHOUSE_MAX_SHELVES = warehouse_config.get("NUM_SHELVES", 0)
+WAREHOUSE_MAX_POSITIONS = warehouse_config.get("SLOTS_PER_SHELF", 0)
+WAREHOUSE_FLOOR_LEVELS = warehouse_config.get("FLOOR_LEVELS", [])
+WAREHOUSE_MAX_LEVELS = max(WAREHOUSE_FLOOR_LEVELS) if WAREHOUSE_FLOOR_LEVELS else 0
+WAREHOUSE_LEVEL_HEIGHT = WAREHOUSE_FLOOR_LEVELS[0] if WAREHOUSE_FLOOR_LEVELS else 0

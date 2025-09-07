@@ -55,6 +55,13 @@ class Order(models.Model):
     deleted_at = models.DateTimeField(null=True, blank=True)
     deleted_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='deleted_orders')
     is_deleted = models.BooleanField(default=False)
+
+    # stores tsp_order as list of package IDs
+    # TODO: this could be able to store multiple paths used to collect this specific order (cases when one order needs to be stored on multiple pallets)
+    collection_path = models.JSONField(default=list, blank=True)
+    # keep index of currently collecting package in current collection order 
+    current_collecting_index = models.PositiveIntegerField(default=0) 
+
     
     def __str__(self):
         return f"Order #{self.order_id} for {self.company}"
@@ -98,6 +105,8 @@ class Order(models.Model):
                 item.is_collected = False
                 item.save(user=request_user)
             self.status = 'pending'
+            self.current_collecting_index = 0
+            self.collection_path = []
             self.save(user=request_user)
 
     def delete(self, request_user=None,  hard_delete=False, using=None, keep_parents=False):
@@ -126,6 +135,9 @@ class Order(models.Model):
         self.collected_by = request_user
         self.collected_at = timezone.now()
         self.status = 'processing'
+        # ensure to reset all collection related fields
+        self.current_collecting_index = 0
+        self.collection_path = []
         self.save(user=request_user)
 
     def assign_to_user(self, user, request_user=None):
@@ -154,6 +166,7 @@ class Order(models.Model):
     
         
 class OrderPackage(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     order = models.ForeignKey(Order, on_delete=models.CASCADE)
     package = models.ForeignKey(Package, on_delete=models.CASCADE)
     quantity = models.PositiveIntegerField(default=1)

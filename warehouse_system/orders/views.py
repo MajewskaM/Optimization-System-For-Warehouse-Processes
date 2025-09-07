@@ -8,6 +8,7 @@ from django.utils import timezone
 from datetime import datetime
 from uuid import UUID
 from .forms import AssignUserForm
+from warehouse_utils.warehouse_graph import warehouse_graph
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
@@ -261,17 +262,51 @@ def closed_orders(request):
 @login_required(login_url="/users/login/")
 def collect_package(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
-    packages = OrderPackage.objects.filter(order=order).order_by('id').select_related('package')
+    order_packages = list(OrderPackage.objects.filter(order=order).select_related('package'))
 
     if order.status == 'pending':
         order.start_collecting(request.user)
+        
+    # Only compute TSP path if it hasn't been computed yet
+    # TODO: this should be able to store multiple paths used to collect this order (this includes cases when one order needs to be stored on multiple pallets)
+    if not order.collection_path:
+        try:
+            # Get the list of packages for this order
+            node_order_package_dict = warehouse_graph.map_graph_nodes_to_orderpackage(order_packages)
 
-    # TODO: add logic to sort items based on graph
-    next_item = next((p for p in packages if not p.is_collected), None)
+            tsp_order, full_path = warehouse_graph.find_shortest_collection_path(list(node_order_package_dict.keys()))
+
+            # Map graph nodes from tsp_order to OrderPackage ids
+            order.collection_path = [str(node_order_package_dict[node].id) for node in tsp_order if node in node_order_package_dict]
+
+            # Reset current_collecting_index if the path has changed
+            order.current_collecting_index = 0
+
+            # Update fields in db
+            order.save(update_fields=["collection_path", "current_collecting_index"])
+
+        except Exception as e:
+            # Fallback any errors
+            messages.error(request, f"An unexpected error occurred: {e}, cancelling collection process...")
+            with transaction.atomic():
+                order.cancel_collection(request.user)
+            return redirect('orders:order_detail', order_id=order.order_id)
+
+    # Get next item (OrderPackage object) to collect based on saved current_collecting_index
+    try:
+        next_op_id = order.collection_path[order.current_collecting_index]
+        next_item = OrderPackage.objects.select_related("package").get(id=next_op_id)
+    except (IndexError, OrderPackage.DoesNotExist):
+        next_item = None
     
+    # All items from a list has been collected
     if not next_item:
+        # Get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
+        all_order_packages = OrderPackage.objects.filter(id__in=order.collection_path).select_related("package")
+
         with transaction.atomic():
-            for item in packages:
+            # Mark each item as finally collected and remove taken quantity from stock, remove reservations
+            for item in all_order_packages:
                 package = item.package
                 package.quantity -= item.quantity
                 package.reserved_quantity -= item.quantity
@@ -288,6 +323,9 @@ def collect_package(request, order_id):
             with transaction.atomic():
                 next_item.is_collected = True
                 next_item.save(user=request.user)
+                # current_collecting_index needs to indicate next package in a list
+                order.current_collecting_index += 1
+                order.save(user=request.user)
             messages.success(request, "Package collected.")
             return redirect('orders:collect_package', order_id=order_id)
         elif 'cancel_collection' in request.POST:
@@ -296,8 +334,8 @@ def collect_package(request, order_id):
             messages.success(request, "Collection cancelled. Reservations cleared.")
             return redirect('orders:order_detail', order_id=order_id)
 
-    collected_count = packages.filter(is_collected=True).count()
-    total_count = packages.count()
+    collected_count = sum(1 for op in order_packages if op.is_collected)
+    total_count = len(order_packages)
 
     return render(
         request,
