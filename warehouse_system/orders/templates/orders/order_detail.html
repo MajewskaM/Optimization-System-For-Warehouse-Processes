@@ -22,11 +22,30 @@
         
         <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
         {% if order.status == 'pending' %}
-            <form method="post" style="display: flex; align-items: center; gap: 8px;">
+            <form method="post">
                 {% csrf_token %}
                 {{ assign_form.as_p }}
                 <button type="submit" name="assign_user">Assign to User</button>
             </form>
+
+            {% if not order.assigned_to %}
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" name="assign_me" value="{{ request.user.id }}">
+                        Assign Me
+                    </button>
+                </form>
+            {% endif %}
+
+            {% if order.assigned_to %}
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" name="unassign" value="{{ order.assigned_to.id }}">
+                        Unassign
+                    </button>
+                </form>
+            {% endif %}
+            
         {% endif %}
 
         {% if not order.assigned_to %}

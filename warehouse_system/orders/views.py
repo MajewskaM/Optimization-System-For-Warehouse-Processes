@@ -169,10 +169,29 @@ def order_detail(request, order_id):
             if assign_form.is_valid():
                 user = assign_form.cleaned_data['user']
                 try:
-                    order.assign_to_user(user=user, request_user=request.user)
+                    with transaction.atomic():
+                        order.assign_to_user(user=user, request_user=request.user)
+                        messages.success(request, f"User: {request.user} has been assigned to this order.")
                     return redirect('orders:order_detail', order_id=order.order_id)
                 except ValidationError as e:
                     messages.error(request, str(e))
+
+        if 'assign_me' in request.POST:
+            try:
+                with transaction.atomic():
+                    order.assign_to_user(user=request.user, request_user=request.user)
+                    messages.success(request, "You have been assigned to this order.")
+                    return redirect('orders:order_detail', order_id=order.order_id)
+            except ValidationError as e:
+                    messages.error(request, str(e))
+
+        if 'unassign' in request.POST:
+            with transaction.atomic():
+                order.assigned_to = None
+                order.save(user=request.user)
+            messages.success(request, f"User: {request.user} has been unassigned from this order.")
+            return redirect('orders:order_detail', order_id=order.order_id)
+
     else:
         form = forms.OrderStatusForm(instance=order)
 
