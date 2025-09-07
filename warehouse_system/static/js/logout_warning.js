@@ -9,6 +9,11 @@ let lastActivity = Math.floor(Date.now() / 1000);
 let logoutDelay = 5 * 60;
 let logoutWarning = 60;
 
+// last time POST was sent
+let lastPing = 0;
+// minimum seconds between POSTs (when no warning is shown)
+const normalPingDelay = 30;
+
 // if banner exists use given data attributes
 if (idleWarning) {
     logoutDelay = Number(idleWarning.dataset.logoutDelay) || logoutDelay;
@@ -50,40 +55,47 @@ function updateLogoutTime() {
     }
 }
 
+
 // funciton called on user activity
 function pingUpdateActivity(event) {
-    try {
-        // get current time as a new last_activity time
-        lastActivity = now();
-        if (idleWarning && warningShown) {
-            // hide the warning
-            idleWarning.style.display = 'none';
-            warningShown = false;
-        }
+    lastActivity = now();
 
-        fetch('/users/update-activity/', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                // we need to get csrftoken information to be able to change session attriute (update to 'last_activity')
-                // session attributes are used in server middleware
-                'X-CSRFToken': getCookie('csrftoken')
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify({}),
-            keepalive: true
-        })
-        // update new last_activity
-        .then(data => {
-            if (data && data.last_activity) {
-                lastActivity = Math.floor(Number(data.last_activity));
-            }
-        })
-    } 
-    // TODO: catch any error during update activity function or while pinging
-    catch (err) {
-        console.error('pingUpdateActivity error', err);
+    if (idleWarning && warningShown) {
+        idleWarning.style.display = 'none';
+        warningShown = false;
     }
+
+    // Always send PINGs if warning is visible
+    const immediate = warningShown;
+    const tooSoon = (now() - lastPing) < normalPingDelay;
+
+    // Skip pinging when there is no warning and pings were sent in last 30 seconds (normalPingDelay)
+    if (!immediate && tooSoon) {
+        return;
+    }
+    
+    lastPing = now();
+
+    fetch('/users/update-activity/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            // we need to get csrftoken information to be able to change session attriute (update to 'last_activity')
+            // session attributes are used in server middleware
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({}),
+        keepalive: true
+    })
+    .then(response => response.json())
+    // update new last_activity
+    .then(data => {
+        if (data && data.last_activity) {
+            lastActivity = Math.floor(Number(data.last_activity));
+        }
+    })
+    .catch(err => console.error('pingUpdateActivity error', err));
 }
 
 // add listeners, for scroll do not call preventDefault(), do not wait for JS to run
@@ -99,4 +111,3 @@ document.addEventListener('visibilitychange', () => {
 
 // check for the changes, each second recalculate remaining time
 setInterval(updateLogoutTime, 1000);
-updateLogoutTime();
