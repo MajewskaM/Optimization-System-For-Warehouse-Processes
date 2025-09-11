@@ -241,3 +241,5 @@ def get_warehouse_config(config_path) -> Dict:
     
     # No exceptions raised, return valid config
     return config
+
+WAREHOUSE_CONFIG = get_warehouse_config(CONFIG_PATH)

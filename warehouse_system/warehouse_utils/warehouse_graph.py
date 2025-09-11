@@ -11,7 +11,7 @@ from typing import Dict, List, Tuple, Any
 from orders.models import OrderPackage
 
 # Config utils
-from warehouse_config import get_warehouse_config, CONFIG_PATH
+from warehouse_config import WAREHOUSE_CONFIG
 
 class WarehouseGraph:
     """
@@ -490,7 +490,7 @@ class WarehouseGraph:
         plt.axis("off")
         plt.show()
 
-warehouse_config = get_warehouse_config(CONFIG_PATH)
+warehouse_config = WAREHOUSE_CONFIG
 warehouse_graph = WarehouseGraph(warehouse_config)
 
 ### TESTING GRAPH
