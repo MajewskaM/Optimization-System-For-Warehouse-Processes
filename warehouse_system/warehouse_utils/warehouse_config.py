@@ -2,19 +2,15 @@
 import os
 import json
 
-# Django settings import
-from django.conf import settings
-
 # Functions variables transparency
 from typing import Dict, Tuple, List
-
-# Set path for config file, globally used
-CONFIG_PATH = os.path.join(settings.BASE_DIR, "warehouse_utils", "warehouse_graph_config.json")
 
 REQUIRED_KEYS = [
     "NUM_SHELVES",
     "SLOTS_PER_SHELF",
+    "SHELF_DEPTH",
     "PACKAGES_PER_SHELF_SLOT",
+    "SLOT_WIDTH",
     "FLOOR_LEVELS",
     "SLOT_PACKAGE_SPACING",
     "SLOT_SPACING",
@@ -181,6 +177,8 @@ def validate_config(config):
             "NUM_SHELVES",
             "SLOTS_PER_SHELF",
             "PACKAGES_PER_SHELF_SLOT",
+            "SHELF_DEPTH",
+            "SLOT_WIDTH",
         ]
 
         numeric_keys_float = [
@@ -237,9 +235,7 @@ def get_warehouse_config(config_path) -> Dict:
         config = json.load(f)
     
     # This will raise exception for any mismatches with expected config format
-    validate_config()
+    validate_config(config)
     
     # No exceptions raised, return valid config
     return config
-
-WAREHOUSE_CONFIG = get_warehouse_config(CONFIG_PATH)

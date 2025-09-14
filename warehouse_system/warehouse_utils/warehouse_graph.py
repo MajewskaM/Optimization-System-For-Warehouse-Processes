@@ -11,7 +11,7 @@ from typing import Dict, List, Tuple, Any
 from orders.models import OrderPackage
 
 # Config utils
-from warehouse_config import WAREHOUSE_CONFIG
+from django.conf import settings
 
 class WarehouseGraph:
     """
@@ -184,85 +184,84 @@ class WarehouseGraph:
             print("Graph nodes and edges number validated successfully.")
             return True
         
-        if (self.valid_config()):
-            slots_per_shelf = self.config["SLOTS_PER_SHELF"]
-            slot_package_spacing = self.config["SLOT_PACKAGE_SPACING"]
-            slot_spacing = self.config["SLOT_SPACING"]
-            aisle_spacing = self.config["AISLE_SPACING"]
-            entrance_first_slot = self.config["ENTRANCE_FIRST_SLOT_OFFSET"]
-            aisle_pallet_drop_offsets = self.config["AISLE_PALLET_DROP_OFFSETS"]
-            pallet_take_aisle_offsets = self.config["AISLE_PALLET_TAKE_OFFSETS"]
-            pallet_drop_take_offset = self.config["PALLET_DROP_TAKE_OFFSET"]
-            packages_per_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
-            floor_levels = self.config["FLOOR_LEVELS"]
+        slots_per_shelf = self.config["SLOTS_PER_SHELF"]
+        slot_package_spacing = self.config["SLOT_PACKAGE_SPACING"]
+        slot_spacing = self.config["SLOT_SPACING"]
+        aisle_spacing = self.config["AISLE_SPACING"]
+        entrance_first_slot = self.config["ENTRANCE_FIRST_SLOT_OFFSET"]
+        aisle_pallet_drop_offsets = self.config["AISLE_PALLET_DROP_OFFSETS"]
+        pallet_take_aisle_offsets = self.config["AISLE_PALLET_TAKE_OFFSETS"]
+        pallet_drop_take_offset = self.config["PALLET_DROP_TAKE_OFFSET"]
+        packages_per_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
+        floor_levels = self.config["FLOOR_LEVELS"]
 
-            aisle_entrances = {}
+        aisle_entrances = {}
 
-            # Create aisle-shelf connections
-            for aisle_id, shelves in self.config["AISLE_SHELVES_CONNECTIONS"].items():
-                aisle = self._aisle_name(shelves)
+        # Create aisle-shelf connections
+        for aisle_id, shelves in self.config["AISLE_SHELVES_CONNECTIONS"].items():
+            aisle = self._aisle_name(shelves)
 
-                package_aisle_position = 1
+            package_aisle_position = 1
 
-                # Slot nodes in the aisle
-                for slot in range(1, slots_per_shelf + 1):
-                    slot_node = self._slot_node(aisle, slot)
-                    self.graph.add_node(slot_node, type="aisle_slot", aisle=aisle, slot=slot)
+            # Slot nodes in the aisle
+            for slot in range(1, slots_per_shelf + 1):
+                slot_node = self._slot_node(aisle, slot)
+                self.graph.add_node(slot_node, type="aisle_slot", aisle=aisle, slot=slot)
 
-                    # Connect consecutive slots
-                    if slot > 1:
-                        prev_node = self._slot_node(aisle, slot - 1)
-                        # Make bidirectional movement possible
-                        _add_bidirectional_edge(prev_node, slot_node, slot_spacing)
-                    
-                    # Add package nodes per shelf-slot (each aisle can have 1 or 2 shelves)
-                    for shelf in shelves:
-                        for package_pos in range(package_aisle_position, packages_per_slot + package_aisle_position):
-                            package_node = self._package_node(shelf, slot, package_pos)
-                            self.graph.add_node(
-                                package_node,
-                                type="package_position",
-                                aisle=aisle,
-                                shelf=shelf,
-                                slot=slot,
-                                package_pos=package_pos,
-                                floors=floor_levels,
-                            )
+                # Connect consecutive slots
+                if slot > 1:
+                    prev_node = self._slot_node(aisle, slot - 1)
+                    # Make bidirectional movement possible
+                    _add_bidirectional_edge(prev_node, slot_node, slot_spacing)
+                
+                # Add package nodes per shelf-slot (each aisle can have 1 or 2 shelves)
+                for shelf in shelves:
+                    for package_pos in range(package_aisle_position, packages_per_slot + package_aisle_position):
+                        package_node = self._package_node(shelf, slot, package_pos)
+                        self.graph.add_node(
+                            package_node,
+                            type="package_position",
+                            aisle=aisle,
+                            shelf=shelf,
+                            slot=slot,
+                            package_pos=package_pos,
+                            floors=floor_levels,
+                        )
 
-                            _add_bidirectional_edge(slot_node, package_node, slot_package_spacing)
-                    
-                    package_aisle_position = package_aisle_position + packages_per_slot
+                        _add_bidirectional_edge(slot_node, package_node, slot_package_spacing)
+                
+                package_aisle_position = package_aisle_position + packages_per_slot
 
-                # Add entrance/exit node for this aisle
-                entrance_node = self._entrance_node(aisle)
-                aisle_entrances[aisle_id] = entrance_node
-                self.graph.add_node(entrance_node, type="aisle_entrance", aisle=aisle)
+            # Add entrance/exit node for this aisle
+            entrance_node = self._entrance_node(aisle)
+            aisle_entrances[aisle_id] = entrance_node
+            self.graph.add_node(entrance_node, type="aisle_entrance", aisle=aisle)
 
-                # Connect entrance to first slot
-                first_slot_node = self._slot_node(aisle, 1)
-                # Make bidirectional movement possible
-                _add_bidirectional_edge(entrance_node, first_slot_node, entrance_first_slot)
+            # Connect entrance to first slot
+            first_slot_node = self._slot_node(aisle, 1)
+            # Make bidirectional movement possible
+            _add_bidirectional_edge(entrance_node, first_slot_node, entrance_first_slot)
 
-            # Connect entrances between adjacent aisles
-            for aisle_id, neighbors in self.config["AISLE_ADJACENCY"].items():
-                entrance1 = aisle_entrances[aisle_id]
-                for neighbor_id in neighbors:
-                    entrance2 = aisle_entrances[str(neighbor_id)]
-                    _add_bidirectional_edge(entrance1, entrance2, aisle_spacing)
+        # Connect entrances between adjacent aisles
+        for aisle_id, neighbors in self.config["AISLE_ADJACENCY"].items():
+            entrance1 = aisle_entrances[aisle_id]
+            for neighbor_id in neighbors:
+                entrance2 = aisle_entrances[str(neighbor_id)]
+                _add_bidirectional_edge(entrance1, entrance2, aisle_spacing)
 
-            # Add PALLET:DROP/TAKE special nodes
-            self.graph.add_node("PALLET:DROP", type="pallet_drop")
-            self.graph.add_node("PALLET:TAKE", type="pallet_take")
+        # Add PALLET:DROP/TAKE special nodes
+        self.graph.add_node("PALLET:DROP", type="pallet_drop")
+        self.graph.add_node("PALLET:TAKE", type="pallet_take")
 
-            # Connect PALLET:DROP to PALLET:TAKE
-            self.graph.add_edge("PALLET:DROP", "PALLET:TAKE", weight=pallet_drop_take_offset)
+        # Connect PALLET:DROP to PALLET:TAKE
+        self.graph.add_edge("PALLET:DROP", "PALLET:TAKE", weight=pallet_drop_take_offset)
 
-            # Connect PALLET:DROP and PALLET:TAKE to aisle entrances
-            _connect_pallet_nodes(aisle_pallet_drop_offsets, "PALLET:DROP", aisle_entrances, directional=True)
-            _connect_pallet_nodes(pallet_take_aisle_offsets, "PALLET:TAKE", aisle_entrances, directional=False)
+        # Connect PALLET:DROP and PALLET:TAKE to aisle entrances
+        _connect_pallet_nodes(aisle_pallet_drop_offsets, "PALLET:DROP", aisle_entrances, directional=True)
+        _connect_pallet_nodes(pallet_take_aisle_offsets, "PALLET:TAKE", aisle_entrances, directional=False)
 
-            # Additionally validate the number of created nodes/edges
-            _validate_created_nodes_edges()
+        # Additionally validate the number of created nodes/edges
+        _validate_created_nodes_edges()
 
     def map_graph_nodes_to_orderpackage(self, order_packages: List[OrderPackage]) -> Dict[str, OrderPackage]:
         """
@@ -489,8 +488,8 @@ class WarehouseGraph:
         plt.legend(scatterpoints=1, loc="upper right")
         plt.axis("off")
         plt.show()
-
-warehouse_config = WAREHOUSE_CONFIG
+        
+warehouse_config = settings.WAREHOUSE_CONFIG
 warehouse_graph = WarehouseGraph(warehouse_config)
 
 ### TESTING GRAPH

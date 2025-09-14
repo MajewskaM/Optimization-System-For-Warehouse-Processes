@@ -1,0 +1,113 @@
+#!/usr/bin/env python
+import os
+import csv
+import uuid
+import random
+import json
+from datetime import datetime, timedelta
+from faker import Faker
+
+from warehouse_config import get_warehouse_config
+
+fake = Faker()
+
+ORDER_STATUS_CHOICES = [
+    "pending",
+    "processing",
+    "collected",
+    "completed",
+    "cancelled",
+]
+
+def generate_packages_csv(output_folder: str, package_count: int = 50) -> str:
+    """
+    Create a CSV file with random package data inside 'warehouse_data/'.
+    """
+    output_file = os.path.join(output_folder, "packages.csv")
+    warehouse_config = get_warehouse_config("warehouse_graph_config.json")
+    
+    max_shelves = warehouse_config["NUM_SHELVES"]
+    max_positions = warehouse_config["SLOTS_PER_SHELF"]
+    floor_levels = warehouse_config["FLOOR_LEVELS"]
+    max_levels = max(floor_levels)
+    level_height = floor_levels[0]
+
+    # create and shuffle all positions
+    all_positions = [
+        (shelf, pos, level)
+        for shelf in range(1, max_shelves + 1)
+        for pos in range(1, max_positions + 1)
+        for level in range(level_height, max_levels + 1, level_height)
+    ]
+    random.shuffle(all_positions)
+
+    def next_position():
+        if not all_positions:
+            raise RuntimeError("No more warehouse positions available!")
+        return all_positions.pop()
+
+    with open(output_file, "w", newline="", encoding="utf-8") as file:
+        file.write("package_id,name,quantity,stock_limit,location_shelf_number,location_position_number,location_level,weight,length,width,height\n")
+        
+        for i in range(package_count):
+            # adding i - index to make sure that names are unique
+            package_id = str(uuid.uuid4())
+            name = f"Package-{i+1}-{fake.word().capitalize()}"
+            quantity = random.randint(0, 200)
+            stock_limit = random.randint(5, 50)
+            weight = round(random.uniform(0.5, 25.0), 2)
+            length = random.randint(5, 120)
+            width = random.randint(5, 100)
+            height = random.randint(5, 80)
+
+            shelf, pos, level = next_position()
+
+            line = f'{package_id},{name},{quantity},{stock_limit},{shelf},{pos},{level},{weight},{length},{width},{height}\n'
+            file.write(line)
+
+    print(f"Packages CSV created at: {output_file}")
+    return output_file
+
+def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int = 20, max_packages_per_order: int = 5) -> str:
+    """
+    Create a CSV file with random order data inside 'warehouse_data/'.
+    Each row is one order-package combination.
+    """
+
+    with open(packages_csv, newline="", encoding="utf-8") as package_file:
+        package_ids = [row["package_id"] for row in csv.DictReader(package_file)]
+
+    output_file = os.path.join(output_folder, "orders.csv")
+    order_package_pairs = set()
+
+    with open(output_file, "w", newline="", encoding="utf-8") as file:
+        file.write("order_id,company,due_date,package_id,quantity\n")
+
+        for i in range(order_count):
+            order_id = str(uuid.uuid4())
+            company = f"{fake.word().capitalize()}-{i+1}"
+            due_date = (datetime.now().date() + timedelta(days=random.randint(-10, 20))).isoformat()
+
+            chosen = random.sample(package_ids, k=random.randint(1, min(max_packages_per_order, len(package_ids))))
+            for pid in chosen:
+                pair = (order_id, pid)
+                # skip already added order package combination
+                if pair in order_package_pairs:
+                    continue
+                order_package_pairs.add(pair)
+                quantity = random.randint(1, 20)
+                line = f"{order_id},{company},{due_date},{pid},{quantity}\n"
+                file.write(line)
+
+    print(f"Orders CSV created at: {output_file}")
+    return output_file
+
+if __name__ == "__main__":
+    output_folder = "warehouse_data"
+    os.makedirs(output_folder, exist_ok=True)
+    
+    packages_csv = generate_packages_csv(output_folder)
+    orders_csv = generate_orders_csv(output_folder, packages_csv)
+    print("Finished generating CSV files.")
+
+
