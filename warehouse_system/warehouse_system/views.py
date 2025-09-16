@@ -7,6 +7,7 @@ from django.contrib.auth.decorators import login_required
 from datetime import datetime
 import csv, io, uuid
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from .forms import CsvUploadForm
 import json
 
@@ -193,48 +194,56 @@ def upload_csv_data(request):
             data = io.StringIO(file.read().decode("utf-8"))
             reader = csv.DictReader(data)
             
-            try:
-                with transaction.atomic():
+            
+            with transaction.atomic():
+                try:
                     if model_type == "package":
                         for row in reader:
-                            package = Package(
-                                package_id=uuid.UUID(row["package_id"]),
-                                name=row["name"],
-                                quantity=row["quantity"],
-                                stock_limit=row["stock_limit"],
-                                location_shelf_number=row["location_shelf_number"],
-                                location_position_number=row["location_position_number"],
-                                location_level=row["location_level"],
-                                weight=row["weight"],
-                                length=row["length"],
-                                width=row["width"],
-                                height=row["height"],
-                                author=request.user
-                            )
-                            package.save(user=request.user)
+                            try:
+                                package = Package(
+                                    package_id=uuid.UUID(row["package_id"]),
+                                    name=row["name"],
+                                    quantity=row["quantity"],
+                                    stock_limit=row["stock_limit"],
+                                    location_shelf_number=row["location_shelf_number"],
+                                    location_position_number=row["location_position_number"],
+                                    location_level=row["location_level"],
+                                    weight=row["weight"],
+                                    length=row["length"],
+                                    width=row["width"],
+                                    height=row["height"],
+                                    author=request.user
+                                )
+                                package.save(user=request.user)
+                            except Exception as e:
+                                messages.error(request, f"Error uploading package #{row["package_id"]}): {e}")
+                                raise
 
                     elif model_type == "order":
                         for row in reader:
-                            order, _ = Order.objects.get_or_create(
-                                order_id=uuid.UUID(row["order_id"]),
-                                company=row["company"],
-                                due_date=datetime.fromisoformat(row["due_date"]).date(),
-                                author = request.user
-                            )
-                            
-                            package = Package.objects.get(package_id=uuid.UUID(row["package_id"]))
-                            OrderPackage.objects.create(
-                                order=order,
-                                package=package,
-                                quantity=int(row["quantity"]),
-                            )
-                            order.save(user=request.user)
-
-            except Exception as e:
-                messages.error(request, f"Error uploading file: {e}")
-            else:
-                messages.success(request, f"{model_type} CSV data imported")
-                return redirect("upload_csv_data")
+                            try:
+                                order, _ = Order.objects.get_or_create(
+                                    order_id=uuid.UUID(row["order_id"]),
+                                    company=row["company"],
+                                    due_date=datetime.fromisoformat(row["due_date"]).date(),
+                                    author = request.user
+                                )
+                                
+                                package = Package.objects.get(package_id=uuid.UUID(row["package_id"]))
+                                OrderPackage.objects.create(
+                                    order=order,
+                                    package=package,
+                                    quantity=int(row["quantity"]),
+                                )
+                                order.save(user=request.user)
+                            except Exception as e:
+                                messages.error(request, f"Error uploading order #{row["order_id"]}: {e}")
+                                raise
+                except Exception as e:
+                    messages.error(request, f"Error uploading file: {e}")
+                else:
+                    messages.success(request, f"{model_type} CSV data imported")
+                    return redirect("upload_csv_data")
 
     else:
         form = CsvUploadForm()
