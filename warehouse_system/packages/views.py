@@ -117,8 +117,8 @@ def package_new(request):
     if request.method == "POST":
         form = forms.CreatePackage(request.POST, request.FILES)
         if form.is_valid():
-            # save with user
             with transaction.atomic():
+                # Save with current user
                 new_package = form.save(commit=False)
                 new_package.author = request.user
                 new_package.save(user=request.user)
