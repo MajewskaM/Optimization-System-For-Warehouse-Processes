@@ -43,7 +43,7 @@ def generate_packages_csv(output_folder: str, package_count: int = 50) -> str:
 
     def next_position():
         if not all_positions:
-            raise RuntimeError("No more warehouse positions available!")
+            raise RuntimeError("There are too many packages to fit them all into the current warehouse")
         return all_positions.pop()
 
     with open(output_file, "w", newline="", encoding="utf-8") as file:
