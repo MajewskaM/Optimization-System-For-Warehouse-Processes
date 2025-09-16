@@ -270,7 +270,6 @@ def order_edit(request, order_id):
                 return redirect('orders:order_detail', order_id=order.order_id)
     else:
         form = forms.CreateOrder(instance=order)
-        # formset = formset_class(instance=order)
         formset_class = forms.get_order_package_formset(instance=order)
         formset = formset_class(instance=order)
 
