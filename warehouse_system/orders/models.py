@@ -113,7 +113,7 @@ class Order(models.Model):
 
         if hard_delete:
             super().delete()
-        else:
+        else:   
             self.is_deleted = True
             self.deleted_at = timezone.now()
             self.deleted_by = request_user
@@ -126,6 +126,7 @@ class Order(models.Model):
         self.save(user=request_user)
     
     def start_collecting(self, request_user):
+        print('start collet')
         if self.status != 'pending':
             raise ValidationError("Only pending orders can be collected.")
 
