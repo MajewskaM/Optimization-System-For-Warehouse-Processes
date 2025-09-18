@@ -8,6 +8,14 @@ from django.conf import settings
 import re
 
 class Package(models.Model):
+
+    class Meta:
+        unique_together = (
+            "location_shelf_number",
+            "location_position_number",
+            "location_level",
+        )
+
     package_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True, null=True)
@@ -78,13 +86,13 @@ class Package(models.Model):
             raise ValidationError({'location_shelf_number': f"Shelf number must be between 1 and {settings.WAREHOUSE_MAX_SHELVES}"})
         if not (1 <= self.location_position_number <= settings.WAREHOUSE_MAX_POSITIONS):
             raise ValidationError({'location_position_number': f"Position on shelf must be between 1 and {settings.WAREHOUSE_MAX_POSITIONS}"})
-        if not (settings.WAREHOUSE_LEVEL_HIGH <= self.location_level <= settings.WAREHOUSE_MAX_LEVELS) or self.location_level % settings.WAREHOUSE_LEVEL_HIGH != 0:
-            raise ValidationError({'location_level': f"Level high must be multiplication of single level high in shelf {settings.WAREHOUSE_LEVEL_HIGH} and less than {settings.WAREHOUSE_MAX_LEVELS}"})
+        if not (settings.WAREHOUSE_LEVEL_HEIGHT <= self.location_level <= settings.WAREHOUSE_MAX_LEVELS) or self.location_level % settings.WAREHOUSE_LEVEL_HEIGHT != 0:
+            raise ValidationError({'location_level': f"Level high must be multiplication of single level high in shelf {settings.WAREHOUSE_LEVEL_HEIGHT} and less than {settings.WAREHOUSE_MAX_LEVELS}"})
 
         # Ensure unique name
         if Package.objects.exclude(pk=self.pk).filter(name__iexact=self.name).exists():
             raise ValidationError({'name': "Package with this name already exist. Provide unique name."})
-    
+        
     # Ensure we call clean function each time we save package
     def save(self, *args, **kwargs):
         self.full_clean()

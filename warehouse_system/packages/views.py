@@ -1,4 +1,5 @@
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import render, redirect, get_object_or_404, reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib.auth.decorators import login_required
 from django.db.models import Case, When, Value, CharField, F, Q
 from .models import Package
@@ -62,13 +63,18 @@ def package_list(request):
 @login_required(login_url="/users/login/")
 def package_detail(request, package_id):
     package = get_object_or_404(Package, package_id=package_id)
-
+    # Determine the next URL to redirect to after an action:
+    # use'next' query parameter; use the HTTP referer (previous page); or fallback to the default package list page
+    next_url = request.GET.get('next') or request.META.get('HTTP_REFERER') or reverse('packages:package_list')
+    
     if request.method == "POST":
         
         if 'delete_package' in request.POST:
             with transaction.atomic():
                 package.delete(request.user)
             messages.success(request, "Package moved to bin.")
+            if url_has_allowed_host_and_scheme(next_url, allowed_hosts=None):
+                return redirect(next_url)
             return redirect("packages:package_list")
         
         if 'restore_package' in request.POST:
@@ -80,6 +86,8 @@ def package_detail(request, package_id):
             with transaction.atomic():
                 package.delete(hard_delete=True)
             messages.success(request, f"Package {package_id} has been permanently deleted.")
+            if url_has_allowed_host_and_scheme(next_url, allowed_hosts=None):
+                return redirect(next_url)
             return redirect("bin:deleted_items")
         
         if 'edit_package' in request.POST:
@@ -109,8 +117,8 @@ def package_new(request):
     if request.method == "POST":
         form = forms.CreatePackage(request.POST, request.FILES)
         if form.is_valid():
-            # save with user
             with transaction.atomic():
+                # Save with current user
                 new_package = form.save(commit=False)
                 new_package.author = request.user
                 new_package.save(user=request.user)

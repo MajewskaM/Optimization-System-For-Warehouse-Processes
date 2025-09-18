@@ -1,27 +1,28 @@
 #from django.http import HttpResponse
-from orders.models import Order, OrderPackage
+from orders.models import Order, OrderPackage, User, Package
 from django.utils import timezone
-from django.shortcuts import render
+from django.shortcuts import render, redirect
+from django.db import transaction
 from django.contrib.auth.decorators import login_required
-from django.db.models import F, Value, IntegerField, Sum, Case, When, Q, ExpressionWrapper
-from django.db.models.functions import Coalesce
-from datetime import timedelta, datetime
-from django.contrib.auth.models import User
+from datetime import datetime
+import csv, io, uuid
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from .forms import CsvUploadForm
+import json
 
 
 @login_required(login_url="/users/login/")
 def main_dashboard(request):
     open_orders_with_progress = []
-    # assigned_orders = Order.objects.filter(assigned_to=request.user, status='pending')
     order_status = request.GET.get('order_status', 'open')
     company = request.GET.get('company', '').strip()
     author = request.GET.get('author', '').strip()
     collected_by = request.GET.get('collected_by', '').strip()
     assigned_to = request.GET.get('assigned_to', '').strip()
     closed_by = request.GET.get('closed_by', '').strip()
-    deleted_by = request.GET.get('deleted_by', '').strip() 
-    days = request.GET.get('days', '').strip()
-    order_id = request.GET.get('order_id','').strip() #change into name of order later
+    deleted_by = request.GET.get('deleted_by', '').strip()
+    order_id = request.GET.get('order_id','').strip()
     status = request.GET.get('status','').strip()
     sort_by = request.GET.get('sort_by', '').strip()
 
@@ -182,3 +183,69 @@ def main_dashboard(request):
         'users': users,
     }
     return render(request, 'main_dashboard.html', context)
+
+@login_required(login_url="/users/login/")
+def upload_csv_data(request):
+    if request.method == "POST":
+        form = CsvUploadForm(request.POST, request.FILES)
+        if form.is_valid():
+            file = request.FILES["file"]
+            model_type = form.cleaned_data["model_type"]
+            data = io.StringIO(file.read().decode("utf-8"))
+            reader = csv.DictReader(data)
+            
+            
+            with transaction.atomic():
+                try:
+                    if model_type == "package":
+                        for row in reader:
+                            try:
+                                package = Package(
+                                    package_id=uuid.UUID(row["package_id"]),
+                                    name=row["name"],
+                                    quantity=row["quantity"],
+                                    stock_limit=row["stock_limit"],
+                                    location_shelf_number=row["location_shelf_number"],
+                                    location_position_number=row["location_position_number"],
+                                    location_level=row["location_level"],
+                                    weight=row["weight"],
+                                    length=row["length"],
+                                    width=row["width"],
+                                    height=row["height"],
+                                    author=request.user
+                                )
+                                package.save(user=request.user)
+                            except Exception as e:
+                                messages.error(request, f"Error uploading package #{row["package_id"]}): {e}")
+                                raise
+
+                    elif model_type == "order":
+                        for row in reader:
+                            try:
+                                order, _ = Order.objects.get_or_create(
+                                    order_id=uuid.UUID(row["order_id"]),
+                                    company=row["company"],
+                                    due_date=datetime.fromisoformat(row["due_date"]).date(),
+                                    author = request.user
+                                )
+                                
+                                package = Package.objects.get(package_id=uuid.UUID(row["package_id"]))
+                                OrderPackage.objects.create(
+                                    order=order,
+                                    package=package,
+                                    quantity=int(row["quantity"]),
+                                )
+                                order.save(user=request.user)
+                            except Exception as e:
+                                messages.error(request, f"Error uploading order #{row["order_id"]}: {e}")
+                                raise
+                except Exception as e:
+                    messages.error(request, f"Error uploading file: {e}")
+                else:
+                    messages.success(request, f"{model_type} CSV data imported")
+                    return redirect("upload_csv_data")
+
+    else:
+        form = CsvUploadForm()
+    return render(request, "upload_csv_data.html", {"form": form})
+

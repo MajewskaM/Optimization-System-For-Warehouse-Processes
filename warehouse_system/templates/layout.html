@@ -37,6 +37,13 @@
                 </a>
             {% endif %}
 
+            <!-- make this option only available for managers/admins -->
+            {% if user.is_staff %}
+                | <a href="{% url 'upload_csv_data' %}">
+                    <span aria-label="Upload Data">Upload Data</span>
+                </a>
+            {% endif %}
+
             <form class = "logout" action="{% url 'users:logout' %}" method="POST">
                 {% csrf_token %}
                 <button class="logout-button" aria-label="User Logout">Logout</button>

@@ -30,7 +30,7 @@
             {% for order in assigned_orders %}
                 <article>
                     -------------------------------------------------------
-                    <a href="{% url 'orders:order_detail' order_id=order.order_id %}">
+                    <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}">
                         <h2>{{ order.company }}_{{ order.due_date }}</h2>
                     </a>
                     {% if order.is_overdue %}
@@ -64,7 +64,7 @@
                 {% with order=item.order %}
                     <article> 
                         -------------------------------------------------------
-                        <a href="{% url "orders:order_detail" order_id=order.order_id %}">
+                        <a href="{% url "orders:order_detail" order_id=order.order_id %}?next={{ request.get_full_path }}">
                             <h2>{{ order.company }}_{{ order.due_date }}</h2>
                             {% if order.is_overdue %}
                                 <p class="warning-font">
@@ -107,7 +107,7 @@
             {% for order in closed_orders %}
                 <article>
                     -------------------------------------------------------
-                    <a href="{% url "orders:order_detail" order_id=order.order_id %}">
+                    <a href="{% url "orders:order_detail" order_id=order.order_id %}?next={{ request.get_full_path }}">
                         <h2>{{ order.company }}_{{ order.due_date }}</h2>
                     </a>
                     {% if order.status == 'completed' %}

@@ -1,300 +1,523 @@
-import json
+import math
+## Graph & Algorithm libraries
 import networkx as nx
 import matplotlib.pyplot as plt
+from itertools import permutations, product
 
-# Graph Definitions:
-# [SN] - Shelf Number
-# [PR] - Positon in a Row (slot)
+# Functions variables transparency
+from typing import Dict, List, Tuple, Any
 
-# Node:
-# - an entrance to/exit from aisle between shelves SN[X] and SN[X+1] 
-# (only node connecting set of slots for shelves SN1 SN2 with other possible aisles in warehouse
-# - an aisle between shelves SN1 and SN2 at slot position PR
+# Django imports
+from orders.models import OrderPackage
 
-# Special Nodes:
-# - "PALLET:DROP" - place to drop the pallets
-# - "PALLET:TAKE" - place with empty pallets
+# Config utils
+from django.conf import settings
 
 class WarehouseGraph:
     """
-    Builds an undirected (bidirectional) weighted graph of possible employee walking paths in a warehouse.
+    Represents the warehouse layout as a bidirectional weighted graph of possible employee walking paths.
 
-    Only places with nodes are in aisles (corridors between shelf pairs) and places to drop/take pallets.
-    - Each aisle node is between two shelves, at slot (position in a row) X.
-    - Movement edges:
-        When employee is in an aisle:
-            * Along an aisle (slot: s => s+1 // slot: s+1 => s) [bidirectional move]
-        At the aisle exit/entrance:
-            * To closest aisles entrances (aisle: a => a+1 // aisle: a+1 => a) [bidirectional move]
-                // we assume that warehouse structure is build in this way that the shortest path 
-                // to any other aisle is only achieved by travelling through one of the closest aisles
-            * To place with pallet drop (PALLET:DROP) [directional move]
-        At the PALLET:DROP node:
-            * To PALLET:TAKE only if employee still did not manage to complete the order [directional move]
-            * Here employee ends the collection process [IN PROPER SETTING]
-        At the PALLET:TAKE node:
-            * To one of the aisles entrances [directional move]
-            * Here employee is expected to start collection process [IN PROPER SETTING]
+    Graph definitions:
+        - SN: Shelf Number
+        - AISLE: corridor between two shelves SN[X] and SN[X+1], or connecting to a single shelf SN[X]
+        - SLOT: a specific position in a row in an aisle
 
-    - Each node in aisle is placed in specific slot/position in a row [PR] in related shelves/shelf. 
-    This node has metadata about which packages are accessible:
-        List of objects with given structure:
-        * [SN] shelf number (one on the left or right),
-        * List of tuples: [PN] available package number, [FL] floor level of respecitive package (assuming that each position has the same number of floors)
+    Node types:
+        - aisle_entrance:
+            * entrance/exit node of an aisle between shelves SN[X] and SN[X+1]
+            * only node connecting this aisle to the rest of the warehouse (other aisled entrances and pallet locations)
+        - aisle_slot:
+            * represents one of X positions in an aisle between shelves SN[X] and SN[X+1]
+        - package_position:
+            * represents available package on a shelf in a given aisle, in a given slot
+            * can be definied in format: "AISLE:SN:SLOT:FLOOR", in this setting floors are not separate nodes; distance from aisle_slot to any floor is equal
+        Special Nodes:
+        - PALLET:DROP: 
+            * place where employees drop collected pallets, collection process ends here
+        - PALLET:TAKE: 
+            * place where employees take empty pallets; collection process starts here
+
+    High-level movement rules:
+        - Inside an aisle: move between adjacent slots, or from slot to accessible packages
+        - Aisle exits: move to nearest aisle entrances or PALLET:DROP nodes
+        - PALLET nodes: directional movement to/from entrances
+
+    * In current setting; warehouse is structured in a way that shortest paths to other aisles go through nearest entrances
+
     """
 
-    REQUIRED_KEYS = [
-        "num_shelves",
-        "slots_per_shelf",
-        "slot_spacing",
-        "aisle_spacing",
-        "entrance_first_slot",
-        "aisle_shelves_connections",
-        "aisle_adjacency",
-        "aisle_pallet_drop_offsets",
-        "pallet_take_aisle_offsets",
-        "pallet_drop_take_offset"
-    ]
-
-    def __init__(self, config):
+    def __init__(self, config: Dict[str, Any]) -> None:
         """
-        Creation of directional graph: 
-        - setting the config for a graph
-        - building the graph
+        Initialize a directional warehouse graph from config.
+        Additionaly create a dict to cache distances between nodes during shortest path computations.
+        
+        Args:
+            config (dict): Configuration dictionary loaded from JSON
+
         """
         self.graph = nx.DiGraph()
         self.config = config
         self.build_graph()
 
-    # Setting up the names of the nodes
-    def aisle_name(self, shelves):
+        self._distance_matrix_cache: Dict[str, Dict[str, float]] = {}
+
+    ### Helpers to set up the names of the nodes
+    def _aisle_name(self, shelves: List[int]) -> str:
+        """Return aisle name for given shelf pair(s)."""
         return f"SN{'_SN'.join(map(str, shelves))}"
 
-    def slot_node(self, aisle, pr):
-        return f"AISLE:{aisle}:PR{pr}"
+    def _slot_node(self, aisle: str, slot: int) -> str:
+        """Return slot node identifier for given aisle and position (slot)."""
+        return f"AISLE:{aisle}:SLOT{slot}"
 
-    def entrance_node(self, aisle):
+    def _entrance_node(self, aisle: str) -> str:
+        """Return entrance node identifier for given aisle."""
         return f"ENTRANCE:{aisle}"
 
-    def build_graph(self):
+    def _package_node(self, shelf: int, slot: int, package_id: int) -> str:
+        """Return package node identifier for given shelf-slot."""
+        return f"PACKAGE:SN{shelf}:SLOT{slot}:ID{package_id}"
+    
+
+    ### Graph Utils
+    def build_graph(self) -> None:
         """
-        Builds the graph based on the nodes, edges values specified in a validated config .json file.
-        """
+        Builds nodes and edges in warehouse graph based on values specified in a validated config .json file.
 
-        if (self.valid_config()):
-            slots_per_shelf = self.config["slots_per_shelf"]
-            slot_spacing = self.config["slot_spacing"]
-            aisle_spacing = self.config["aisle_spacing"]
-            entrance_first_slot = self.config["entrance_first_slot"]
-            aisle_pallet_drop_offsets = self.config["aisle_pallet_drop_offsets"]
-            pallet_take_aisle_offsets = self.config["pallet_take_aisle_offsets"]
-            pallet_drop_take_offset = self.config["pallet_drop_take_offset"]
-            aisle_entrances = {}
+        Connection rules:
+            - [Bidirectional] edges between consecutive aisle_slots (slot s <=> s+1)
+            - [Bidirectional] edges between aisle_slots and accessible package_position nodes
+            - [Bidirectional] edges between adjacent aisle_entrances
+            - [Directional] edges from aisle_entrances to PALLET:DROP
+            - [Directional] edges from PALLET:DROP to PALLET:TAKE, only if collection not complete
+            - [Directional] edges from PALLET:TAKE to one of the aisle_entrances
 
-            # Create aisle-shelf connections
-            for aisle_id, shelves in self.config["aisle_shelves_connections"].items():
-                aisle = self.aisle_name(shelves)
+        Edge weights represent walking distance.
 
-                # Slot nodes in the aisle
-                for slot in range(1, slots_per_shelf + 1):
-                    node = self.slot_node(aisle, slot)
-                    self.graph.add_node(node, type="aisle_slot", aisle=aisle, slot=slot)
-
-                    # Connect consecutive slots
-                    if slot > 1:
-                        prev_node = self.slot_node(aisle, slot - 1)
-                        # Make bidirectional movement possible
-                        self.add_bidirectional_edge(prev_node, node, slot_spacing)
-
-                # Add entrance/exit node for this aisle
-                entrance = self.entrance_node(aisle)
-                aisle_entrances[aisle_id] = entrance
-                self.graph.add_node(entrance, type="aisle_entrance", aisle=aisle)
-
-                # Connect entrance to first slot
-                first_slot = self.slot_node(aisle, 1)
-                # Make bidirectional movement possible
-                self.add_bidirectional_edge(entrance, first_slot, entrance_first_slot)
-
-            # Connect entrances between adjacent aisles
-            for aisle_id, neighbors in self.config["aisle_adjacency"].items():
-                entrance1 = aisle_entrances[aisle_id]
-                for neighbor_id in neighbors:
-                    entrance2 = aisle_entrances[str(neighbor_id)]
-                    self.add_bidirectional_edge(entrance1, entrance2, aisle_spacing)
-
-            # Add PALLET:DROP/TAKE special nodes
-            self.graph.add_node("PALLET:DROP", type="pallet_drop")
-            self.graph.add_node("PALLET:TAKE", type="pallet_take")
-
-            # Connect PALLET:DROP to PALLET:TAKE
-            self.graph.add_edge("PALLET:DROP", "PALLET:TAKE", weight=pallet_drop_take_offset)
-
-            # Connect PALLET:DROP and PALLET:TAKE to aisle entrances
-            self.connect_pallet_nodes(aisle_pallet_drop_offsets, "PALLET:DROP", aisle_entrances, directional=True)
-            self.connect_pallet_nodes(pallet_take_aisle_offsets, "PALLET:TAKE", aisle_entrances, directional=False)
-
-    def add_bidirectional_edge(self, n1, n2, weight):
-        """
-        Add two directed edges between nodes: n1 and n2 if not already present.
         """
 
-        if not self.graph.has_edge(n1, n2):
-            self.graph.add_edge(n1, n2, weight=weight)
-        if not self.graph.has_edge(n2, n1):
-            self.graph.add_edge(n2, n1, weight=weight)
+        def _add_bidirectional_edge(n1: str, n2: str, weight: float) -> None:
+            """
+            Helper function in graph creation: Add two directed edges between nodes: n1 and n2 if not already present.
+            """
 
-    def connect_pallet_nodes(self, offset_dict, pallet_node, aisle_entrances, directional=True):
-        """
-        Connect pallet node to entrances with given offsets.
-        """
+            if not self.graph.has_edge(n1, n2):
+                self.graph.add_edge(n1, n2, weight=weight)
+            if not self.graph.has_edge(n2, n1):
+                self.graph.add_edge(n2, n1, weight=weight)
+
+        def _connect_pallet_nodes(
+            offset_dict: Dict[str, float], pallet_node: str, aisle_entrances: Dict[str, str], directional: bool = True
+        ) -> None:
+            """
+            Helper function in graph creation: Connect pallet node to entrances with given offsets.
+            """
+            
+            for aisle_id, offset in offset_dict.items():
+                entrance = aisle_entrances[aisle_id]
+                if directional:
+                    self.graph.add_edge(entrance, pallet_node, weight=offset)
+                else:
+                    self.graph.add_edge(pallet_node, entrance, weight=offset)
+                    
+        def _validate_created_nodes_edges() -> bool:
+            """
+            Helper function to validate number of nodes and edges of created graph with prior warehouse assumptions:
+            1. Check if total nodes number consists of:
+                - Entrance nodes: NUM_SHELVES/2 (rounded up)
+                - Aisle Slot nodes: Entrance nodes (aisles) * SLOTS_PER_SHELF
+                - Pallet DROP node: 1
+                - Pallet TAKE node: 1
+                - Package nodes: NUM_SHELVES * SLOTS_PER_SHELF * PACKAGES_PER_SHELF_SLOT
+
+            2. Check if total edges number consists of:
+                - Edges between entrance nodes: (NUM_SHELVES/2 (rounded up) - 1) * 2 (bidirectional edges)
+                - Edges between aisle slots nodes: (EntrancWe nodes (aisles) * (SLOTS_PER_SHELF - 1)) * 2 (bidirectional edges)
+                - Edges between entrance and first slot in aisle: Entrance nodes (aisles) * 2 (bidirectional edges)
+                - Edges to Pallet DROP node: Entrance nodes (aisles)
+                - Edges from Pallet TAKE node: Entrance nodes (aisles)
+                - Edge between Pallet DROP-TAKE: 1
+                - Edges between Packages and aisle slots: (NUM_SHELVES * SLOTS_PER_SHELF * PACKAGES_PER_SHELF_SLOT) * 2 (bidirectional edges)
+
+            Returns:
+                bool: True if above calculations are valid.
+            Raises:
+                ValueError: If validation fails.
+            """
+
+            num_shelves = self.config["NUM_SHELVES"]
+            slots_per_shelf = self.config["SLOTS_PER_SHELF"]
+            packages_per_shelf_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
+
+            # Number of aisle entrances
+            num_entrances = math.ceil(num_shelves / 2)
+
+            # Number of packages position
+            num_package_pos = num_shelves * slots_per_shelf * packages_per_shelf_slot
+
+            expected_nodes = (
+                num_entrances +                         # entrance nodes
+                (num_entrances * slots_per_shelf) +     # aisle slot nodes
+                2 +                                     # pallet DROP and TAKE
+                num_package_pos                         # package nodes
+            )
+            expected_edges = (
+                (num_entrances - 1) * 2 +                       # entrance to entrance
+                (num_entrances * (slots_per_shelf - 1) * 2) +   # slot to slot
+                (num_entrances * 2) +                           # entrance to first slot
+                num_entrances +                                 # entrance to pallet DROP
+                num_entrances +                                 # pallet TAKE to entrance
+                1 +                                             # DROP to TAKE
+                num_package_pos * 2                             # package pos to slot
+            )
+
+            num_graph_nodes = self.graph.number_of_nodes()
+            num_graph_edges = self.graph.number_of_edges()
+
+            if num_graph_nodes != expected_nodes or num_graph_edges != expected_edges:
+                print(
+                        f"Graph number of nodes/edges validation failed:\n"
+                        f"- Expected nodes = {expected_nodes}, actual = {num_graph_nodes}\n"
+                        f"- Expected edges = {expected_edges}, actual = {num_graph_edges}")
+                raise ValueError("Invalid warehouse graph. See errors above.")
+
+            print("Graph nodes and edges number validated successfully.")
+            return True
         
-        for aisle_id, offset in offset_dict.items():
-            entrance = aisle_entrances[aisle_id]
-            if directional:
-                self.graph.add_edge(entrance, pallet_node, weight=offset)
+        slots_per_shelf = self.config["SLOTS_PER_SHELF"]
+        slot_package_spacing = self.config["SLOT_PACKAGE_SPACING"]
+        slot_spacing = self.config["SLOT_SPACING"]
+        aisle_spacing = self.config["AISLE_SPACING"]
+        entrance_first_slot = self.config["ENTRANCE_FIRST_SLOT_OFFSET"]
+        aisle_pallet_drop_offsets = self.config["AISLE_PALLET_DROP_OFFSETS"]
+        pallet_take_aisle_offsets = self.config["AISLE_PALLET_TAKE_OFFSETS"]
+        pallet_drop_take_offset = self.config["PALLET_DROP_TAKE_OFFSET"]
+        packages_per_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
+        floor_levels = self.config["FLOOR_LEVELS"]
+
+        aisle_entrances = {}
+
+        # Create aisle-shelf connections
+        for aisle_id, shelves in self.config["AISLE_SHELVES_CONNECTIONS"].items():
+            aisle = self._aisle_name(shelves)
+
+            package_aisle_position = 1
+
+            # Slot nodes in the aisle
+            for slot in range(1, slots_per_shelf + 1):
+                slot_node = self._slot_node(aisle, slot)
+                self.graph.add_node(slot_node, type="aisle_slot", aisle=aisle, slot=slot)
+
+                # Connect consecutive slots
+                if slot > 1:
+                    prev_node = self._slot_node(aisle, slot - 1)
+                    # Make bidirectional movement possible
+                    _add_bidirectional_edge(prev_node, slot_node, slot_spacing)
+                
+                # Add package nodes per shelf-slot (each aisle can have 1 or 2 shelves)
+                for shelf in shelves:
+                    for package_pos in range(package_aisle_position, packages_per_slot + package_aisle_position):
+                        package_node = self._package_node(shelf, slot, package_pos)
+                        self.graph.add_node(
+                            package_node,
+                            type="package_position",
+                            aisle=aisle,
+                            shelf=shelf,
+                            slot=slot,
+                            package_pos=package_pos,
+                            floors=floor_levels,
+                        )
+
+                        _add_bidirectional_edge(slot_node, package_node, slot_package_spacing)
+                
+                package_aisle_position = package_aisle_position + packages_per_slot
+
+            # Add entrance/exit node for this aisle
+            entrance_node = self._entrance_node(aisle)
+            aisle_entrances[aisle_id] = entrance_node
+            self.graph.add_node(entrance_node, type="aisle_entrance", aisle=aisle)
+
+            # Connect entrance to first slot
+            first_slot_node = self._slot_node(aisle, 1)
+            # Make bidirectional movement possible
+            _add_bidirectional_edge(entrance_node, first_slot_node, entrance_first_slot)
+
+        # Connect entrances between adjacent aisles
+        for aisle_id, neighbors in self.config["AISLE_ADJACENCY"].items():
+            entrance1 = aisle_entrances[aisle_id]
+            for neighbor_id in neighbors:
+                entrance2 = aisle_entrances[str(neighbor_id)]
+                _add_bidirectional_edge(entrance1, entrance2, aisle_spacing)
+
+        # Add PALLET:DROP/TAKE special nodes
+        self.graph.add_node("PALLET:DROP", type="pallet_drop")
+        self.graph.add_node("PALLET:TAKE", type="pallet_take")
+
+        # Connect PALLET:DROP to PALLET:TAKE
+        self.graph.add_edge("PALLET:DROP", "PALLET:TAKE", weight=pallet_drop_take_offset)
+
+        # Connect PALLET:DROP and PALLET:TAKE to aisle entrances
+        _connect_pallet_nodes(aisle_pallet_drop_offsets, "PALLET:DROP", aisle_entrances, directional=True)
+        _connect_pallet_nodes(pallet_take_aisle_offsets, "PALLET:TAKE", aisle_entrances, directional=False)
+
+        # Additionally validate the number of created nodes/edges
+        _validate_created_nodes_edges()
+
+    def map_graph_nodes_to_orderpackage(self, order_packages: List[OrderPackage]) -> Dict[str, OrderPackage]:
+        """
+        Map warehouse graph nodes to Django OrderPackage.
+
+        Args:
+            order_packages (List[OrderPackage]): List of OrderPackage objects
+
+        Returns:
+            dict: Mapping {graph node (package package position in the graph): order package object}
+
+        Raises:
+            ValueError: If a package model location does not correspond to any node in the graph
+        """
+
+        packages_per_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
+
+        nodes_to_orderpackage = {}
+        for op in order_packages:
+            package_node = self._package_node(
+                op.package.location_shelf_number,
+                # calculate related slot position in an aisle
+                int(op.package.location_position_number / packages_per_slot) + 1,
+                op.package.location_position_number
+            )
+            if package_node not in self.graph:
+                raise ValueError(f"Package node {package_node} not found in warehouse graph.")
+            nodes_to_orderpackage[package_node] = op
+        return nodes_to_orderpackage
+
+
+    def find_shortest_collection_path(self, packages_nodes: List[str], start_node="PALLET:TAKE", end_node="PALLET:DROP"
+                                      ) -> Tuple[List[str], List[str]]:
+        """
+        Compute the optimal path (using approximate TSP from NetworkX library) to collect all given packages in the graph.
+        Assumptions for this calculations:
+        - path should start at PALLET:TAKE and ends at PALLET:DROP nodes.
+        - path is calculated assuming we are able to collect all packages at once (put them on a one pallete).
+
+        Main steps involve:
+        1. Compute a distance matrix of shortest paths between all nodes.
+        2. Solve the Traveling Salesman Problem (TSP) to minimize total travel.
+            Use nx.approximation.traveling_salesman_problem (fast heuristic).
+        This will require to explore local permutations of nodes in that path to check if multiple paths yield the same length.
+
+        Args:
+            packages (list[Package]): List of Package model instances.
+
+        Returns:
+            Tuple[List[str], List[str]]: 
+                - List of node IDs that approximate the shortest route visiting all packages,
+                - Ordered list of nodes/packages representing the shortest route (including all nodes between listed packages).
+
+        Raises:
+            ValueError: If some of the packages are not "reachable", meaning the node is a leaf.
+
+        [References]
+        - https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.shortest_paths.generic.shortest_path_length.html#networkx.algorithms.shortest_paths.generic.shortest_path_length
+        - https://networkx.org/documentation/stable/reference/algorithms/approximation.html#module-networkx.algorithms.approximation.traveling_salesman
+        - https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.approximation.traveling_salesman.traveling_salesman_problem.html#networkx.algorithms.approximation.traveling_salesman.traveling_salesman_problem
+        - http://en.wikipedia.org/wiki/Travelling_salesman_problem
+
+        """
+
+        def _get_distance(node_a: str, node_b: str) -> float:
+            """
+            Get the shortest path length between two nodes, caching results into the distance matrix to avoid recomputation.
+            """
+            if node_a not in self._distance_matrix_cache:
+                self._distance_matrix_cache[node_a] = {}
+
+            if node_b in self._distance_matrix_cache[node_a]:
+                return self._distance_matrix_cache[node_a][node_b]
+
+            if node_a == node_b:
+                distance = 0
             else:
-                self.graph.add_edge(pallet_node, entrance, weight=offset)
+                try:
+                    distance = nx.shortest_path_length(self.graph, node_a, node_b, weight="weight")
+                # Raise an exception if a node is unreachable (a leaf)
+                except nx.NetworkXNoPath:
+                    raise ValueError(f"No path exists between nodes {node_a} and {node_b}. Warehouse graph is incomplete.")
+
+            # Save both directions
+            self._distance_matrix_cache[node_a][node_b] = distance
+            if node_b not in self._distance_matrix_cache:
+                self._distance_matrix_cache[node_b] = {}
+            self._distance_matrix_cache[node_b][node_a] = distance
+
+            return distance
+        
+        # Nodes to consider in TSP: packages only (start/end fixed)
+        nodes_to_visit = [start_node] + packages_nodes + [end_node]
+
+        # Compute shortest paths between all pairs (distance matrix)
+        distance_matrix = {}
+        for x in nodes_to_visit:
+            distance_matrix[x] = {}
+            for y in nodes_to_visit:
+                distance_matrix[x][y] = _get_distance(x, y)
 
 
-    def draw_graph(self):
+        ### SOLUTION #1 (return only one path calculated by heuristics)
+        # Use NetworkX’s approximation TSP solver
+        tsp_order = nx.approximation.traveling_salesman_problem(nx.Graph(distance_matrix), cycle=False, weight="weight", nodes=packages_nodes)
+
+        # Full TSP path including start and end nodes
+        if tsp_order[0] != start_node:
+            tsp_order.insert(0, start_node)
+        if tsp_order[-1] != end_node:
+            tsp_order.append(end_node)
+
+        # Build complete node path by connecting consecutive nodes via shortest paths
+        full_path = []
+
+        for i in range(len(tsp_order) - 1):
+            shortest_path = nx.shortest_path(self.graph, tsp_order[i], tsp_order[i + 1], weight="weight")
+            if i > 0:
+                # Exclude first node in path to avoid duplication
+                shortest_path = shortest_path[1:]
+            full_path.extend(shortest_path)
+        
+        return tsp_order, full_path
+
+    
+    # TODO: implement to support packing algorithm 
+    def generate_aisles_permutations(self, tsp_order: List[str]) -> Tuple[List[List[str]], int]:
+        """
+        Explore all possible permutations of package nodes in the same aisles in given path to check if multiple paths yield the same length.
+
+        Args:
+            tsp_order (List[str]): base path returned by TSP huristics
+
+        Reutrns:
+            List[List[str]]: list of all paths that yield the same lenth.
+            int: common path length of all returned paths.
+
+        """
+        def _path_length(order):
+            """Compute total weight of a full path."""
+            total = 0
+            for i in range(len(order) - 1):
+                total += nx.shortest_path_length(self.graph, order[i], order[i + 1], weight="weight")
+            return total
+
+        # Group packages by aisle while preserving order of aisles
+        aisle_groups = []
+        aisle_to_nodes = {}
+
+        # Skip start end nodes
+        for node in tsp_order[1:-1]:
+            aisle = self.graph.nodes[node]["aisle"]
+            if aisle not in aisle_to_nodes:
+                aisle_to_nodes[aisle] = []
+                aisle_groups.append(aisle)
+            aisle_to_nodes[aisle].append(node)
+
+        # Prepare permutations for aisles (only >1 node)
+        aisle_perms = []
+        for aisle in aisle_groups:
+            nodes = aisle_to_nodes[aisle]
+            if len(nodes) > 1:
+                aisle_perms.append(list(permutations(nodes)))
+            else:
+                aisle_perms.append([tuple(nodes)])
+
+        start_node = tsp_order[0]
+        end_node = tsp_order[-1]
+        best_distance = _path_length(tsp_order)
+
+        all_paths = []
+
+        # Generate combinations across aisles using product (lazy execution)
+        for combined in product(*aisle_perms):
+            candidate = [start_node] + [node for tuple in combined for node in tuple] + [end_node]
+            if _path_length(candidate) == best_distance:
+                all_paths.append(candidate)
+
+        return all_paths, best_distance
+        
+
+    def draw_graph(self, path: List[str] = None, packages: List[str] = None) -> None:
         """
         Draws the warehouse graph with matplotlib + networkx.
         Different node types got different colors.
+        If path argument is given - draw the warehouse graph with this path highlighted.
+        If packages argument is given - highlight selected packages.
 
         ** Simple visualization to validate the graph
+
+        Optional Args:
+            path (List[str]): List of node IDs representing the path
+
         """
         
         # Create random nodes mappings
         mapping = nx.spring_layout(self.graph, seed=123)
 
         # Split nodes by their types
-        aisle_slots = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "aisle_slot"]
-        aisle_entrances = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "aisle_entrance"]
-        pallet_drop = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "pallet_drop"]
-        pallet_take = [node for node, data in self.graph.nodes(data=True) if data.get("type") == "pallet_take"]
+        node_types = {"package_position": "purple",
+                    "aisle_slot": "blue",
+                    "aisle_entrance": "orange",
+                    "pallet_drop": "red",
+                    "pallet_take": "green"}
+
+        for node_type, color in node_types.items():
+            nodelist = [node for node, data in self.graph.nodes(data=True) if data.get("type") == node_type]
+            nx.draw_networkx_nodes(self.graph, mapping, nodelist=nodelist, node_color=color, node_size=80, label=node_type)
 
         # Draw edges
-        nx.draw_networkx_edges(self.graph, mapping)
+        nx.draw_networkx_edges(self.graph, mapping, alpha=0.5)
 
-        # Draw nodes by category, different setting for different node types
-        nx.draw_networkx_nodes(self.graph, mapping, nodelist=aisle_slots, node_color="blue", node_size=100, label="Aisle Slots")
-        nx.draw_networkx_nodes(self.graph, mapping, nodelist=aisle_entrances, node_color="orange", node_size=200, label="Aisle Entrance")
-        nx.draw_networkx_nodes(self.graph, mapping, nodelist=pallet_drop, node_color="red", node_size=400, label="Pallet Drop")
-        nx.draw_networkx_nodes(self.graph, mapping, nodelist=pallet_take, node_color="green", node_size=400, label="Pallet Take")
+        # Draw path if given edges on top
+        if path and len(path) > 1:
+            path_edges = list(zip(path[:-1], path[1:]))
+            nx.draw_networkx_edges(self.graph, mapping, edgelist=path_edges, edge_color="red", width=2, label="Shortest Path")
+
+        if packages:
+            nx.draw_networkx_nodes(self.graph, mapping,nodelist=packages,node_color="yellow",edgecolors="black",node_size=150,label="target_package")
 
         # Draw nodes labels
-        nx.draw_networkx_labels(self.graph, mapping, font_size=6)
+        nx.draw_networkx_labels(self.graph, mapping, font_size=5)
 
-        plt.legend(scatterpoints=1)
+        plt.legend(scatterpoints=1, loc="upper right")
         plt.axis("off")
         plt.show()
-
-    def valid_config(self):
-        """
-        Validate the .json config file in terms of:
-        - required keys existence
-        - aisle IDs consistency, references
-        - numeric constraints (non-negative numbers)
-        - shelves and aisles are consecutive integers
-        - every aisle having defined pallet drop/take offsets
-
-        Do not raise exceptions, instead print out all of the errors to the output
-        Raise ValueError and returns False if some of the values are identified as invalid
-        Otherwise returns True
-        """
         
-        invalid_keys_errors = []
+warehouse_config = settings.WAREHOUSE_CONFIG
+warehouse_graph = WarehouseGraph(warehouse_config)
 
-        # Check for required keys
-        missing_keys = [k for k in self.REQUIRED_KEYS if k not in self.config]
-        if missing_keys:
-            invalid_keys_errors.append(f"Invalid fields in config file: missing required config keys {missing_keys}")
+### TESTING GRAPH
+# if __name__ == "__main__":
 
-        if not missing_keys:
-            
-            # Collect aisle IDs and shelf numbers
-            aisle_ids = set(self.config["aisle_shelves_connections"].keys())
-            shelf_ids = {shelf for shelves in self.config["aisle_shelves_connections"].values() for shelf in shelves}
+#     # Load config from external JSON file
+#     with open("warehouse_graph_config.json", "r") as f:
+#         config = json.load(f)
 
-             # Shelves must be consecutive
-            num_shelves = self.config["num_shelves"]
-            if isinstance(num_shelves, int) and num_shelves > 0:
-                expected_shelves = set(range(1, num_shelves + 1))
-                if shelf_ids != expected_shelves:
-                    missing = expected_shelves - shelf_ids
-                    extra = shelf_ids - expected_shelves
-                    if missing:
-                        invalid_keys_errors.append(f"Missing shelf IDs: {sorted(missing)} (expected 1..{num_shelves})")
-                    if extra:
-                        invalid_keys_errors.append(f"Unexpected shelf IDs: {sorted(extra)} (num_shelves={num_shelves})")
+#     wg = WarehouseGraph(config)
 
-            # Aisle IDs must be consecutive
-            expected_aisles = set(map(str, range(1, len(aisle_ids) + 1)))
-            if aisle_ids != expected_aisles:
-                missing = expected_aisles - aisle_ids
-                extra = aisle_ids - expected_aisles
-                if missing:
-                    invalid_keys_errors.append(f"Missing aisle IDs: {sorted(missing)} (expected 1..{len(aisle_ids)})")
-                if extra:
-                    invalid_keys_errors.append(f"Unexpected aisle IDs: {sorted(extra)})")
-                    
-            # Check isle IDs consistency in each key based on values in "aisle_shelves_connections"
-            for key in ["aisle_adjacency", "aisle_pallet_drop_offsets", "pallet_take_aisle_offsets"]:
-                invalid_aisle_ids = [aisle_id for aisle_id in self.config[key].keys() if str(aisle_id) not in aisle_ids]
-                if invalid_aisle_ids:
-                    invalid_keys_errors.append(f"Invalid aisle IDs in {key}: {invalid_aisle_ids}, expected: {aisle_ids}")
+#     example_packages = [
+#         "PACKAGE:SN1:SLOT1:ID1",
+#         "PACKAGE:SN2:SLOT3:ID8",
+#         "PACKAGE:SN3:SLOT2:ID4",
+#         "PACKAGE:SN4:SLOT2:ID4",
+#     ]
 
-            # Check that adjacency references valid aisle IDs, different setting as aisle_adjacency should be represented as lists
-            for aisle_id, neighbors in self.config["aisle_adjacency"].items():
-                for neighbor in neighbors:
-                    if str(neighbor) not in aisle_ids:
-                        invalid_keys_errors.append(f"Invalid aisle adjacency reference from aisle ID: {aisle_id} to {neighbor}, not in aisle_shelves_connections")
+#     try:
+#         tsp_order, shortest_path = wg.find_shortest_collection_path(example_packages)
+#         print("Shortest path:")
+#         print(shortest_path)
+#         print("Generated aisles permutations: ")
+#         same_distance_paths, distance = wg.generate_aisles_permutations(tsp_order)
+#         print(same_distance_paths)
+#         print("Common distance: ", distance)
 
-            # Numeric keys must be positive
-            numeric_keys = [
-                "num_shelves",
-                "slots_per_shelf",
-                "slot_spacing",
-                "aisle_spacing",
-                "entrance_first_slot",
-                "pallet_drop_take_offset"
-            ]
-            for key in numeric_keys:
-                if not isinstance(self.config[key], (int, float)) or self.config[key] < 0:
-                    invalid_keys_errors.append(f"Invalid key: {key} must be a non-negative number, got {self.config[key]}")
+#         wg.draw_graph(shortest_path, example_packages)
 
-            # In the same way check the offsets
-            for key in ["aisle_pallet_drop_offsets", "pallet_take_aisle_offsets"]:
-                missing_offsets = aisle_ids - set(map(str, self.config[key].keys()))
-                if missing_offsets:
-                    invalid_keys_errors.append(f"Invalid offset: missing offsets in {key} for aisles {sorted(missing_offsets)}")
-
-                for aisle_id, offset in self.config[key].items():
-                    if not isinstance(offset, (int, float)) or offset < 0:
-                        invalid_keys_errors.append(f"Invalid offset: {offset} for aisle ID {aisle_id} in {key}")
-                        
-            # TODO: add available packages per slot to config/generate and validate it
-
-        if invalid_keys_errors:
-            for e in invalid_keys_errors:
-                print(e)
-            return False
-        
-        print("Config file validated successfully.")
-        return True
-    
-# test graph with main
-if __name__ == "__main__":
-
-    # Load config from external JSON file
-    with open("warehouse_graph_config.json", "r") as f:
-        config = json.load(f)
-
-    wg = WarehouseGraph(config)
-
-    # check on graph configuration
-    print("number_of_nodes:", wg.graph.number_of_nodes())
-    print("number_of_edges:", wg.graph.number_of_edges())
-    
-    wg.draw_graph()
+#     except ValueError as e:
+#         print(f"Error computing shortest path: {e}")

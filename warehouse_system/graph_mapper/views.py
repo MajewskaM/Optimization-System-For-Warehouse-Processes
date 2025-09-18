@@ -2,28 +2,20 @@ import os
 import json
 from django.conf import settings
 from django.shortcuts import render
-from django.urls import reverse
 from django.http import JsonResponse
-from warehouse_utils.warehouse_graph import WarehouseGraph
+from warehouse_utils.warehouse_graph import warehouse_graph
 from django.contrib.admin.views.decorators import staff_member_required
 
 # Set initial position of a node in reference to img (warehouse schema)
 INITIAL_POS_IMG = 50
 
-# Set paths for config file and mapping file
-CONFIG_PATH = os.path.join(settings.BASE_DIR, "warehouse_utils", "warehouse_graph_config.json")
+# Set path for mapping file
 MAPPING_PATH = os.path.join(settings.BASE_DIR, "warehouse_utils", "warehouse_mapping.json")
 
 # Only authorized (admins) can enter this view,
 # Used to create nodes on a mapping view
 @staff_member_required
 def warehouse_mapper(request):
-    # Loading config file
-    with open(CONFIG_PATH, "r") as file:
-        config = json.load(file)
-
-    # Creating graph object
-    wg = WarehouseGraph(config)
 
     # Load saved mapping if exists
     try:
@@ -38,7 +30,7 @@ def warehouse_mapper(request):
     img_height = 600
 
     nodes = {}
-    for node_id, data in wg.graph.nodes(data=True):
+    for node_id, data in warehouse_graph.graph.nodes(data=True):
         node_type = data.get("type")
         
         # Skip nodes not being the PR1 (first slot) nodes, entrances, pallet nodes
@@ -58,7 +50,7 @@ def warehouse_mapper(request):
             "type": node_type,
             "x": x,
             "y": y,
-            "connections": list(wg.graph.successors(node_id)),
+            "connections": list(warehouse_graph.graph.successors(node_id)),
             "aisle": aisle,
             "slot": slot
         }

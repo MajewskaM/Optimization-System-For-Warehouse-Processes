@@ -18,8 +18,8 @@ if (warehouse) {
 Object.keys(nodes).forEach(nodeId => {
     const nodeData = nodes[nodeId];
 
-	// Skip rendering for slots > 1
-    if (nodeData.type === "aisle_slot" && nodeData.slot > 1) {
+	// Skip rendering for slots > 1, and all package_position nodes
+    if ((nodeData.type === "aisle_slot" && nodeData.slot > 1) || nodeData.type === "package_position") {
         return;
     }
 
