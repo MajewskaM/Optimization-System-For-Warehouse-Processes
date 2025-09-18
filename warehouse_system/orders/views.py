@@ -103,7 +103,6 @@ def order_detail(request, order_id):
                             
                         order.collected_by = request.user
                         order.collected_at = timezone.now()
-                        order.status = 'processing'
                         order.save(user=request.user)
                         messages.success(request, "Started collecting. Packages reserved.")
                     elif order.status == 'processing':
@@ -290,7 +289,7 @@ def closed_orders(request):
 def collect_package(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
     order_packages = list(OrderPackage.objects.filter(order=order).select_related('package'))
-
+    
     if order.status == 'pending':
         order.start_collecting(request.user)
         
