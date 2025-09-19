@@ -1,6 +1,16 @@
 from django.apps import AppConfig
-
+from django.conf import settings
+from warehouse_utils.warehouse_config import get_warehouse_config
 
 class GraphMapperConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'graph_mapper'
+
+    def ready(self):
+        settings.WAREHOUSE_CONFIG = get_warehouse_config(settings.CONFIG_PATH)
+
+        settings.WAREHOUSE_MAX_SHELVES = settings.WAREHOUSE_CONFIG["NUM_SHELVES"]
+        settings.WAREHOUSE_MAX_POSITIONS = settings.WAREHOUSE_CONFIG["SLOTS_PER_SHELF"]
+        settings.WAREHOUSE_FLOOR_LEVELS = settings.WAREHOUSE_CONFIG["FLOOR_LEVELS"]
+        settings.WAREHOUSE_MAX_LEVELS = max(settings.WAREHOUSE_FLOOR_LEVELS) if settings.WAREHOUSE_FLOOR_LEVELS else 0
+        settings.WAREHOUSE_LEVEL_HEIGHT = settings.WAREHOUSE_FLOOR_LEVELS[0] if settings.WAREHOUSE_FLOOR_LEVELS else 0

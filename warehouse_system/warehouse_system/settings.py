@@ -13,7 +13,6 @@ import os
 import json
 from pathlib import Path
 from dotenv import load_dotenv
-from warehouse_utils.warehouse_config import get_warehouse_config
 
 # loading local develop enviroment variables
 load_dotenv('.env.local')
@@ -168,13 +167,5 @@ LOGOUT_DELAY = 5
 LOGOUT_WARNING = 1
 
 ### WAREHOUSE SETTINGS
-
 # Set path for config file, globally used
 CONFIG_PATH = os.path.join(BASE_DIR, "warehouse_utils", "warehouse_graph_config.json")
-WAREHOUSE_CONFIG = get_warehouse_config(CONFIG_PATH)
-
-WAREHOUSE_MAX_SHELVES = WAREHOUSE_CONFIG["NUM_SHELVES"]
-WAREHOUSE_MAX_POSITIONS = WAREHOUSE_CONFIG["SLOTS_PER_SHELF"]
-WAREHOUSE_FLOOR_LEVELS = WAREHOUSE_CONFIG["FLOOR_LEVELS"]
-WAREHOUSE_MAX_LEVELS = max(WAREHOUSE_FLOOR_LEVELS) if WAREHOUSE_FLOOR_LEVELS else 0
-WAREHOUSE_LEVEL_HEIGHT = WAREHOUSE_FLOOR_LEVELS[0] if WAREHOUSE_FLOOR_LEVELS else 0
