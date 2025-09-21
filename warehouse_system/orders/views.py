@@ -11,7 +11,8 @@ from uuid import UUID
 from .forms import AssignUserForm
 from warehouse_utils.warehouse_graph import warehouse_graph
 from django.core.exceptions import ValidationError
-
+import json
+from django.conf import settings
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
@@ -292,24 +293,27 @@ def collect_package(request, order_id):
     
     if order.status == 'pending':
         order.start_collecting(request.user)
+    
+    # Get the list of packages for this order
+    node_order_package_dict = warehouse_graph.map_graph_nodes_to_orderpackage(order_packages)
         
     # Only compute TSP path if it hasn't been computed yet
     # TODO: this should be able to store multiple paths used to collect this order (this includes cases when one order needs to be stored on multiple pallets)
     if not order.collection_path:
         try:
-            # Get the list of packages for this order
-            node_order_package_dict = warehouse_graph.map_graph_nodes_to_orderpackage(order_packages)
 
             tsp_order, full_path = warehouse_graph.find_shortest_collection_path(list(node_order_package_dict.keys()))
 
             # Map graph nodes from tsp_order to OrderPackage ids
             order.collection_path = [str(node_order_package_dict[node].id) for node in tsp_order if node in node_order_package_dict]
 
+            order.graph_path = full_path 
+
             # Reset current_collecting_index if the path has changed
             order.current_collecting_index = 0
 
             # Update fields in db
-            order.save(update_fields=["collection_path", "current_collecting_index"])
+            order.save(update_fields=["collection_path", "graph_path", "current_collecting_index"])
 
         except Exception as e:
             # Fallback any errors
@@ -343,6 +347,32 @@ def collect_package(request, order_id):
             order.save(user=request.user)
         messages.info(request, "Order fully collected.")
         return redirect('orders:order_detail', order_id=order.order_id)
+    
+    # ---- build the segment from the last collected node to the next package ----
+    current_graph_segment = []
+    if order.graph_path and order.collection_path:
+        try:
+            pkg_idx = order.current_collecting_index
+            # next package’s graph node
+            next_graph_node = next(
+                node for node, op in node_order_package_dict.items()
+                if str(op.id) == order.collection_path[pkg_idx]
+            )
+
+            if pkg_idx == 0:
+                start_node = order.graph_path[0]
+            else:
+                prev_graph_node = next(
+                    node for node, op in node_order_package_dict.items()
+                    if str(op.id) == order.collection_path[pkg_idx - 1]
+                )
+                start_node = prev_graph_node
+
+            s_i = order.graph_path.index(start_node)
+            e_i = order.graph_path.index(next_graph_node)
+            current_graph_segment = order.graph_path[s_i : e_i + 1]
+        except (IndexError, StopIteration, ValueError):
+            current_graph_segment = []
 
     if request.method == "POST":
         if 'package_collected' in request.POST:
@@ -366,6 +396,13 @@ def collect_package(request, order_id):
     collected_count = sum(1 for op in order_packages if op.is_collected)
     total_count = len(order_packages)
 
+    try:
+        with open(settings.MAPPING_PATH, "r") as f:
+            saved_mapping = json.load(f)
+    except FileNotFoundError:
+        saved_mapping = "{}"
+        messages.error(request, "There was an issue loading collection path. Contact system administrator.")
+
     return render(
         request,
         'orders/collect_package.html',
@@ -374,6 +411,10 @@ def collect_package(request, order_id):
             'package': next_item,
             'collected_count': collected_count,
             'total_count': total_count,
+            'mapping_json': json.dumps(saved_mapping.get("nodes", {})),
+            'graph_path_json': json.dumps(order.graph_path or []),
+            'saved_scale': saved_mapping.get("scale", 1.0),
+            'segment_path_json': json.dumps(current_graph_segment),
         }
     )
 

@@ -97,7 +97,9 @@ function createNode(nodeId, nodeData) {
 // function used to draw edges of displayed nodes
 // based on connections save in mapping
 function drawEdges() {
-
+    // clearing existing lines
+    edgesSvg.innerHTML = "";
+    
     Object.keys(mapping).forEach(id => {
         mapping[id].connections.forEach(c => {
             if (!(c in mapping)) return;

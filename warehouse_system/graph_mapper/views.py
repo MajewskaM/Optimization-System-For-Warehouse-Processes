@@ -2,6 +2,7 @@ import os
 import json
 from django.conf import settings
 from django.shortcuts import render, redirect
+from django.urls import reverse
 from django.http import JsonResponse
 from warehouse_utils.warehouse_graph import warehouse_graph
 from django.contrib.admin.views.decorators import staff_member_required
@@ -22,7 +23,6 @@ def warehouse_mapper(request):
         saved_mapping = {}
 
     saved_nodes = saved_mapping.get("nodes", {})
-    saved_scale = saved_mapping.get("scale", 1.0)
 
     nodes = {}
 
@@ -52,11 +52,10 @@ def warehouse_mapper(request):
             "aisle": aisle,
             "slot": slot
         }
-    
     # Paste nodes information in json, path to save url and  to .html context
     mapper_context = {
         "nodes_json": json.dumps(nodes),
-        "save_url_path": "save_mapping/"
+        "save_url_path": reverse("graph_mapper:save_mapping")
     }
     return render(request, "graph_mapper/graph_mapper.html", mapper_context)
 
