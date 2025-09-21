@@ -10,11 +10,16 @@ const scaleValue = document.getElementById("scale-value");
 let mapping = {};
 let nodesData = JSON.parse(document.getElementById("nodes-data").textContent);
 
-let nodes = nodesData.nodes
-let currentScale = nodesData.scale || parseFloat(localStorage.getItem("warehouse-scale")) || 1;
+let nodes = nodesData
+let currentScale = parseFloat(localStorage.getItem("warehouse-scale")) || 1;
 
 let saveUrlPath = String(warehouse.dataset.saveUrlPath);
 let additionalSlotsPlaced = localStorage.getItem("additionalSlotsPlaced") === "true";
+if (localStorage.getItem("additionalSlotsPlaced") === "true") {
+    autoPlaceBtn.disabled = true;
+} else {
+    autoPlaceBtn.disabled = false;
+}
 
 // funciton used to apply current scale to the warehouse plan image
 function applyScale(scale) {
@@ -145,6 +150,7 @@ function drawEdges() {
 function placeRemainingSlots() {
     additionalSlotsPlaced = true;
     localStorage.setItem("additionalSlotsPlaced", "true");
+    autoPlaceBtn.disabled = true;
 
     const aisles = {};
 
@@ -278,4 +284,5 @@ autoPlaceBtn.addEventListener("click", placeRemainingSlots);
 // reset the 'additional slots placed' flag when user resets mapping
 document.getElementById("reset-form").addEventListener("submit", () => {
     localStorage.removeItem("additionalSlotsPlaced");
+    autoPlaceBtn.disabled = false;
 });
