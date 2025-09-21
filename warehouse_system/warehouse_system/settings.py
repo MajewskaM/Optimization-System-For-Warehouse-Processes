@@ -169,3 +169,6 @@ LOGOUT_WARNING = 1
 ### WAREHOUSE SETTINGS
 # Set path for config file, globally used
 CONFIG_PATH = os.path.join(BASE_DIR, "warehouse_utils", "warehouse_graph_config.json")
+
+# Set path for mapping file
+MAPPING_PATH = os.path.join(BASE_DIR, "warehouse_utils", "warehouse_mapping.json")

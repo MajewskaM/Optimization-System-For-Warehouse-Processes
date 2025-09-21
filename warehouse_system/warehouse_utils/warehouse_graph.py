@@ -284,8 +284,8 @@ class WarehouseGraph:
             package_node = self._package_node(
                 op.package.location_shelf_number,
                 # calculate related slot position in an aisle
-                int(op.package.location_position_number / packages_per_slot) + 1,
-                op.package.location_position_number
+                int((op.package.location_position_package_number - 1) / packages_per_slot) + 1,
+                op.package.location_position_package_number
             )
             if package_node not in self.graph:
                 raise ValueError(f"Package node {package_node} not found in warehouse graph.")
