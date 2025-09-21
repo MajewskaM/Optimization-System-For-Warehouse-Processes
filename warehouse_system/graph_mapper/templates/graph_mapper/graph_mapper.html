@@ -11,10 +11,31 @@
 
 <section>
         <h1>Mapping Graph-To-Plan</h1>
+
+        <div id="scale-controls">
+            <label for="scale-range">Schema Preferred Scale:</label>
+            <input type="range" id="scale-range" min="0.5" max="2" step="0.1" value="1">
+            <span id="scale-value">1x</span>
+        </div>
+
+        <form id="reset-form" method="post" action="{% url 'graph_mapper:reset_mapping' %}">
+            {% csrf_token %}
+            <button type="submit" onclick="return confirm('Are you sure you want to reset graph configuration?')">
+                Reset Mapping
+            </button>
+        </form>
+
+        <form>
+            <button type="button" id="auto-place-btn">
+                Auto-Place SLOT nodes (SLOT2...SLOTn)
+            </button>
+        </form>
+
         <div id="warehouse" data-save-url-path="{{ save_url_path }}">
-            <img id="warehouse-img" src="/media/warehouse_plan/undescribed_warehouse1.jpg" alt="Warehouse Plan">
+            <img id="warehouse-img" src="/media/warehouse_plan/warehouse_map_v2.png" alt="Warehouse Plan">
             <svg id="edges"></svg>
         </div>
+
         <!-- parse json separately -->
         <script id="nodes-data" type="application/json">
             {{ nodes_json|safe }}

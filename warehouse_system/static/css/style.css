@@ -37,16 +37,15 @@ h2 .order-cancelled {
 
 /* graph mapper */
 #warehouse {
-    width: 800px;
-    height: 600px;
     position: relative;
     display: inline-block;
+    transform-origin: top left;
 }
 
 #warehouse img {
-    width: 800px;
-    height: 600px;
     z-index: 1;
+    max-width: none;
+    display: block;
 }
 
 #edges { 

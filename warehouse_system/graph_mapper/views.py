@@ -1,7 +1,7 @@
 import os
 import json
 from django.conf import settings
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from warehouse_utils.warehouse_graph import warehouse_graph
 from django.contrib.admin.views.decorators import staff_member_required
@@ -9,38 +9,36 @@ from django.contrib.admin.views.decorators import staff_member_required
 # Set initial position of a node in reference to img (warehouse schema)
 INITIAL_POS_IMG = 50
 
-# Set path for mapping file
-MAPPING_PATH = os.path.join(settings.BASE_DIR, "warehouse_utils", "warehouse_mapping.json")
-
 # Only authorized (admins) can enter this view,
 # Used to create nodes on a mapping view
 @staff_member_required
 def warehouse_mapper(request):
-
+    
     # Load saved mapping if exists
     try:
-        with open(MAPPING_PATH, "r") as file:
+        with open(settings.MAPPING_PATH, "r") as file:
             saved_mapping = json.load(file)
     except FileNotFoundError:
         saved_mapping = {}
 
-    # Map nodes for frontend
-    # TODO: img size to be scaled, width height values could be taken from config
-    img_width = 800
-    img_height = 600
+    saved_nodes = saved_mapping.get("nodes", {})
+    saved_scale = saved_mapping.get("scale", 1.0)
 
     nodes = {}
+
     for node_id, data in warehouse_graph.graph.nodes(data=True):
         node_type = data.get("type")
-        
-        # Skip nodes not being the PR1 (first slot) nodes, entrances, pallet nodes
-        # if node_type == "aisle_slot" and data.get("slot") > 1:
-        #     continue
+        saved_node = saved_nodes.get(node_id, {})
 
-        # Load saved relative positions, TODO: to be scaled with img width, height
-        saved = saved_mapping.get(node_id, {})
-        x = int(saved.get("x", 0) * img_width) if saved else INITIAL_POS_IMG
-        y = int(saved.get("y", 0) * img_height) if saved else INITIAL_POS_IMG
+        # Load saved relative coordinates, scaled to current image size
+        x_rel = saved_node.get("x")
+        y_rel = saved_node.get("y")
+
+        # If relative positions are not set yet for the node
+        # fallback to base, initial position
+        if x_rel is None or y_rel is None:
+            x_rel = INITIAL_POS_IMG
+            y_rel = INITIAL_POS_IMG
 
         slot = data.get("slot", 1)
         aisle = data.get("aisle", None)
@@ -48,17 +46,17 @@ def warehouse_mapper(request):
         # Prepare information about each node (initial or from saved file)
         nodes[node_id] = {
             "type": node_type,
-            "x": x,
-            "y": y,
+            "x": x_rel,
+            "y": y_rel,
             "connections": list(warehouse_graph.graph.successors(node_id)),
             "aisle": aisle,
             "slot": slot
         }
-
-    # Paste nodes information in json and path to save url to .html context
+    
+    # Paste nodes information in json, path to save url and  to .html context
     mapper_context = {
         "nodes_json": json.dumps(nodes),
-        "save_url_path" : "save_mapping/"
+        "save_url_path": "save_mapping/"
     }
     return render(request, "graph_mapper/graph_mapper.html", mapper_context)
 
@@ -70,10 +68,29 @@ def save_mapping(request):
         # Get "mappings" values from request body
         data = json.loads(request.body)
         mapping = data.get("mapping", {})
-        # TODO: add information about img size setting
-        
-        # Save mapping to file, indent=2 to make it easy to read
-        with open(MAPPING_PATH, "w") as file:
-            json.dump(mapping, file, indent=2)
+        scale = data.get("scale", 1.0)
+
+        # Save mapping, and preferred img scale to file, indent=2 to make it easy to read
+        save_data = {
+            "nodes": mapping,
+            "scale": scale
+        }
+
+        with open(settings.MAPPING_PATH, "w") as file:
+            json.dump(save_data, file, indent=2)
+
         return JsonResponse({"status": "ok"})
+    return JsonResponse({"status": "error", "message": "Invalid request"}, status=400)
+
+# Only authorized (admins) can enter this view
+# Used to reset saved mapping of a graph (by removing mapping file)
+@staff_member_required
+def reset_mapping(request):
+    if request.method == "POST":
+        try:
+            if os.path.exists(settings.MAPPING_PATH):
+                os.remove(settings.MAPPING_PATH)
+        except OSError:
+            pass
+        return redirect("graph_mapper:warehouse_mapper")
     return JsonResponse({"status": "error", "message": "Invalid request"}, status=400)
