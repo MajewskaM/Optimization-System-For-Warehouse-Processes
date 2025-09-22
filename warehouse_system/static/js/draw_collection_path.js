@@ -57,13 +57,13 @@ function drawSegment() {
     // add start node and its annotation
     if (startNode) {
         addNode(startNode, "green", 6);
-        addAnnotation(startNode, "START");
+        // addAnnotation(startNode, "START");
     }
 
     // add end node and its annotation
     if (endNode) {
         addNode(endNode, "red", 6);
-        addAnnotation(endNode, "END\n" + (segmentData[segmentData.length - 1]));
+        addAnnotation(endNode, (segmentData[segmentData.length - 1]));
     }
 }
 
@@ -79,7 +79,7 @@ function addAnnotation(node, text) {
     const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
 
     // calculate width and height of rect based on text length
-    const width = Math.max(...lines.map(line => line.length * (fontSize * 0.6))) + padding * 2 + 2;
+    const width = Math.max(...lines.map(line => line.length * (fontSize * 0.58))) + padding * 2 + 2;
     const height = lines.length * fontSize + padding * 2;
 
     // calculate node center
