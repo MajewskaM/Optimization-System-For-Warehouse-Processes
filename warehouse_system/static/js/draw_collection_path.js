@@ -1,3 +1,5 @@
+import { addLine, addNode } from "./warehouse_draw_utils.js";
+
 const warehouse = document.getElementById("warehouse");
 const edgesSvg = document.getElementById("edges");
 const infoSvg = document.getElementById("node-info");
@@ -12,33 +14,11 @@ const savedScale = parseFloat(document.getElementById("scale-data").textContent)
 
 let startNode, endNode;
 
-// helper function to add a line between two nodes
-function addLine(n1, n2, color = "black", width = "2.5"){
-    const line = document.createElementNS("http://www.w3.org/2000/svg","line");
-    line.setAttribute("x1", n1.x * warehouseImg.clientWidth);
-    line.setAttribute("y1", n1.y * warehouseImg.clientHeight);
-    line.setAttribute("x2", n2.x * warehouseImg.clientWidth);
-    line.setAttribute("y2", n2.y * warehouseImg.clientHeight);
-    line.setAttribute("stroke", color);
-    line.setAttribute("stroke-width", width);
-    edgesSvg.appendChild(line);
-}
-
-// mark target node
-function addNode(node, color, radius = 6) {
-    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    circle.setAttribute("cx", node.x * warehouseImg.clientWidth);
-    circle.setAttribute("cy", node.y * warehouseImg.clientHeight);
-    circle.setAttribute("r", radius);
-    circle.setAttribute("fill", color);
-    nodesSvg.appendChild(circle);
-}
-
 // draw all warehouse paths in grey
 function drawBase() {
     Object.entries(mappingData).forEach(([id, n]) => {
         (n.connections || []).forEach(c => {
-            if (mappingData[c]) addLine(n, mappingData[c], "rgba(0,0,0,0.3)", 2);
+            if (mappingData[c]) addLine(edgesSvg, n, mappingData[c], warehouseImg, "rgba(0,0,0,0.3)", 2);
         });
     });
 }
@@ -49,20 +29,20 @@ function drawSegment() {
         const n1 = mappingData[segmentData[i]];
         const n2 = mappingData[segmentData[i + 1]];
         if (n1 && n2) {
-            addLine(n1, n2, "orange", 4);
+            addLine(edgesSvg, n1, n2, warehouseImg, "orange", 4);
             if (!startNode) startNode = n1
             endNode = n2
         }
     }
     // add start node and its annotation
     if (startNode) {
-        addNode(startNode, "green", 6);
+        addNode(nodesSvg, startNode, "green", 6, warehouseImg);
         // addAnnotation(startNode, "START");
     }
 
     // add end node and its annotation
     if (endNode) {
-        addNode(endNode, "red", 6);
+        addNode(nodesSvg, endNode, "red", 6, warehouseImg);
         addAnnotation(endNode, (segmentData[segmentData.length - 1]));
     }
 }

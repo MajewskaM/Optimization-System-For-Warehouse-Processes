@@ -1,4 +1,5 @@
 import { getCookie } from "./get_cookie.js";
+import { addLine } from "./warehouse_draw_utils.js";
 
 const warehouse = document.getElementById("warehouse");
 const edgesSvg = document.getElementById("edges");
@@ -103,7 +104,7 @@ function drawEdges() {
     Object.keys(mapping).forEach(id => {
         mapping[id].connections.forEach(c => {
             if (!(c in mapping)) return;
-            addLine(mapping[id], mapping[c]);
+            addLine(edgesSvg, mapping[id], mapping[c], warehouseImg);
         });
     });
 
@@ -128,23 +129,12 @@ function drawEdges() {
         // find entrance node for this aisle and draw line to connect it with first slot
         const entrance = Object.values(mapping).find(x => x.type === "aisle_entrance" && x.aisle === a);
         
-        if (entrance) addLine(entrance, slots[0]);
+        if (entrance) addLine(edgesSvg, entrance, slots[0], warehouseImg);
         for (let i=0; i<slots.length-1; i++) {
-            addLine(slots[i], slots[i+1]);
+            addLine(edgesSvg, slots[i], slots[i+1], warehouseImg);
         }
     });
 
-    // helper function to add a line between two nodes
-    function addLine(n1, n2){
-        const line = document.createElementNS("http://www.w3.org/2000/svg","line");
-        line.setAttribute("x1", n1.x * warehouseImg.clientWidth);
-        line.setAttribute("y1", n1.y * warehouseImg.clientHeight);
-        line.setAttribute("x2", n2.x * warehouseImg.clientWidth);
-        line.setAttribute("y2", n2.y * warehouseImg.clientHeight);
-        line.setAttribute("stroke","black");
-        line.setAttribute("stroke-width","2.5");
-        edgesSvg.appendChild(line);
-    }
 }
 
 // add intermediate aisle slots automatically 
