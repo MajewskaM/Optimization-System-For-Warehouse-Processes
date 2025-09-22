@@ -2,25 +2,30 @@ import { getCookie } from "./get_cookie.js";
 import { addLine } from "./warehouse_draw_utils.js";
 
 const warehouse = document.getElementById("warehouse");
-const edgesSvg = document.getElementById("edges");
 const warehouseImg = document.getElementById("warehouse-img");
 const autoPlaceBtn = document.getElementById("auto-place-btn");
+
+let saveUrlPath = String(warehouse.dataset.saveUrlPath);
+
+// svg related to graph
+const edgesSvg = document.getElementById("edges");
+
+// data related to graph nodes
+const nodes = JSON.parse(document.getElementById("nodes-data").textContent);
+
+// data related to set scale
+const currentScale = parseFloat(localStorage.getItem("warehouse-scale")) || 1;
 const scaleRange = document.getElementById("scale-range");
 const scaleValue = document.getElementById("scale-value");
 
-let mapping = {};
-let nodesData = JSON.parse(document.getElementById("nodes-data").textContent);
-
-let nodes = nodesData
-let currentScale = parseFloat(localStorage.getItem("warehouse-scale")) || 1;
-
-let saveUrlPath = String(warehouse.dataset.saveUrlPath);
 let additionalSlotsPlaced = localStorage.getItem("additionalSlotsPlaced") === "true";
 if (localStorage.getItem("additionalSlotsPlaced") === "true") {
     autoPlaceBtn.disabled = true;
 } else {
     autoPlaceBtn.disabled = false;
 }
+
+let mapping = {};
 
 // funciton used to apply current scale to the warehouse plan image
 function applyScale(scale) {

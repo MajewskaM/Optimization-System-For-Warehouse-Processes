@@ -1,11 +1,13 @@
 import { addLine, addNode } from "./warehouse_draw_utils.js";
 
 const warehouse = document.getElementById("warehouse");
-const edgesSvg = document.getElementById("edges");
-const infoSvg = document.getElementById("node-info");
-const nodesSvg = document.getElementById("nodes");
 const warehouseImg = document.getElementById("warehouse-img");
 const toggleBtn = document.getElementById("toggle-annotations");
+
+// svgs related to graph
+const edgesSvg = document.getElementById("edges");
+const nodesSvg = document.getElementById("nodes");
+const infoSvg = document.getElementById("node-info");
 
 // get graph related data
 const mappingData = JSON.parse(document.getElementById("mapping-data").textContent);
