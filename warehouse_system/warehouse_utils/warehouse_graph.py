@@ -366,6 +366,12 @@ class WarehouseGraph:
         # Use NetworkX’s approximation TSP solver
         tsp_order = nx.approximation.traveling_salesman_problem(nx.Graph(distance_matrix), cycle=False, weight="weight", nodes=packages_nodes)
         
+        # Full TSP path including start and end nodes
+        if tsp_order[0] != start_node:
+            tsp_order.insert(0, start_node)
+        if tsp_order[-1] != end_node:
+            tsp_order.append(end_node)
+            
         return tsp_order
 
     def get_full_graph_path(self, tsp_order: List[str]) -> List[str]:
