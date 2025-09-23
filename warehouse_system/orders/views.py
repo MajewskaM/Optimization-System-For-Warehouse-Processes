@@ -288,6 +288,13 @@ def closed_orders(request):
 
 @login_required(login_url="/users/login/")
 def collect_package(request, order_id):
+    # helper funtion to fallback safely any errors that might appear during collection process 
+    def _fallback_collection_error(error):
+        messages.error(request, f"An unexpected error occurred: {error}, cancelling collection process...")
+        with transaction.atomic():
+            order.cancel_collection(request.user)
+        return redirect('orders:order_detail', order_id=order.order_id)
+
     order = get_object_or_404(Order, order_id=order_id)
     order_packages = list(OrderPackage.objects.filter(order=order).select_related('package'))
     
@@ -316,11 +323,7 @@ def collect_package(request, order_id):
             order.save(update_fields=["collection_path", "graph_path", "current_collecting_index"])
 
         except Exception as e:
-            # Fallback any errors
-            messages.error(request, f"An unexpected error occurred: {e}, cancelling collection process...")
-            with transaction.atomic():
-                order.cancel_collection(request.user)
-            return redirect('orders:order_detail', order_id=order.order_id)
+            _fallback_collection_error(e)
 
     # Get next item (OrderPackage object) to collect based on saved current_collecting_index
     try:
@@ -348,31 +351,34 @@ def collect_package(request, order_id):
         messages.info(request, "Order fully collected.")
         return redirect('orders:order_detail', order_id=order.order_id)
     
-    # ---- build the segment from the last collected node to the next package ----
+    # extract graph path segment from full path stored in collection_path (last collected node to the next package, displayed for user)
     current_graph_segment = []
     if order.graph_path and order.collection_path:
         try:
-            pkg_idx = order.current_collecting_index
-            # next package’s graph node
+            current_id = order.current_collecting_index
+            # from order_package id get relative package’s graph node
             next_graph_node = next(
-                node for node, op in node_order_package_dict.items()
-                if str(op.id) == order.collection_path[pkg_idx]
+                node for node, order_package in node_order_package_dict.items()
+                if str(order_package.id) == order.collection_path[current_id]
             )
 
-            if pkg_idx == 0:
+            # display pallet take or previous node as start_node in highlighted segment
+            if current_id == 0:
                 start_node = order.graph_path[0]
             else:
                 prev_graph_node = next(
-                    node for node, op in node_order_package_dict.items()
-                    if str(op.id) == order.collection_path[pkg_idx - 1]
+                    node for node, order_package in node_order_package_dict.items()
+                    if str(order_package.id) == order.collection_path[current_id - 1]
                 )
                 start_node = prev_graph_node
 
-            s_i = order.graph_path.index(start_node)
-            e_i = order.graph_path.index(next_graph_node)
-            current_graph_segment = order.graph_path[s_i : e_i + 1]
-        except (IndexError, StopIteration, ValueError):
+            # extract path segement from graph_path
+            start_node_id = order.graph_path.index(start_node)
+            end_node_id = order.graph_path.index(next_graph_node)
+            current_graph_segment = order.graph_path[start_node_id : end_node_id + 1]
+        except (IndexError, StopIteration, ValueError) as e:
             current_graph_segment = []
+            _fallback_collection_error(e)
 
     if request.method == "POST":
         if 'package_collected' in request.POST:
@@ -384,11 +390,13 @@ def collect_package(request, order_id):
                 order.save(user=request.user)
             messages.success(request, "Package collected.")
             return redirect('orders:collect_package', order_id=order_id)
+        
         elif 'cancel_collection' in request.POST:
             with transaction.atomic():
                 order.cancel_collection(request.user)
             messages.success(request, "Collection cancelled. Reservations cleared.")
             return redirect('orders:order_detail', order_id=order_id)
+        
         elif 'back_to_order' in request.POST:
             messages.info(request, "Returned to order details.")
             return redirect('orders:order_detail', order_id=order_id)
@@ -399,9 +407,10 @@ def collect_package(request, order_id):
     try:
         with open(settings.MAPPING_PATH, "r") as f:
             saved_mapping = json.load(f)
-    except FileNotFoundError:
+    except FileNotFoundError as e:
         saved_mapping = "{}"
         messages.error(request, "There was an issue loading collection path. Contact system administrator.")
+        _fallback_collection_error(e)
 
     return render(
         request,
