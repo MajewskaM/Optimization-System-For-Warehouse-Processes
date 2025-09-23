@@ -294,7 +294,7 @@ class WarehouseGraph:
 
 
     def find_shortest_collection_path(self, packages_nodes: List[str], start_node="PALLET:TAKE", end_node="PALLET:DROP"
-                                      ) -> Tuple[List[str], List[str]]:
+                                      ) -> List[str]:
         """
         Compute the optimal path (using approximate TSP from NetworkX library) to collect all given packages in the graph.
         Assumptions for this calculations:
@@ -311,9 +311,7 @@ class WarehouseGraph:
             packages (list[Package]): List of Package model instances.
 
         Returns:
-            Tuple[List[str], List[str]]: 
-                - List of node IDs that approximate the shortest route visiting all packages,
-                - Ordered list of nodes/packages representing the shortest route (including all nodes between listed packages).
+            tsp_order (List[str]): List of node IDs that approximate the shortest route visiting all packages.
 
         Raises:
             ValueError: If some of the packages are not "reachable", meaning the node is a leaf.
@@ -364,17 +362,25 @@ class WarehouseGraph:
                 distance_matrix[x][y] = _get_distance(x, y)
 
 
-        ### SOLUTION #1 (return only one path calculated by heuristics)
+        ### Returning only one path calculated by heuristics
         # Use NetworkX’s approximation TSP solver
         tsp_order = nx.approximation.traveling_salesman_problem(nx.Graph(distance_matrix), cycle=False, weight="weight", nodes=packages_nodes)
+        
+        return tsp_order
 
-        # Full TSP path including start and end nodes
-        if tsp_order[0] != start_node:
-            tsp_order.insert(0, start_node)
-        if tsp_order[-1] != end_node:
-            tsp_order.append(end_node)
+    def get_full_graph_path(self, tsp_order: List[str]) -> List[str]:
+        """
+        Build complete node path by connecting consecutive nodes via shortest paths.
 
-        # Build complete node path by connecting consecutive nodes via shortest paths
+        Args:
+            tsp_order (List[str]): base path returned by TSP huristics
+
+        Reutrns:
+            full_path (List[str]): Ordered list of nodes representing the shortest route.
+            Include all nodes between listed packages (tsp_order).
+
+        """
+
         full_path = []
 
         for i in range(len(tsp_order) - 1):
@@ -384,8 +390,7 @@ class WarehouseGraph:
                 shortest_path = shortest_path[1:]
             full_path.extend(shortest_path)
         
-        return tsp_order, full_path
-
+        return full_path
     
     # TODO: implement to support packing algorithm 
     def generate_aisles_permutations(self, tsp_order: List[str]) -> Tuple[List[List[str]], int]:

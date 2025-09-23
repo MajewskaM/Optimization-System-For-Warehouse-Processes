@@ -309,12 +309,12 @@ def collect_package(request, order_id):
     if not order.collection_path:
         try:
 
-            tsp_order, full_path = warehouse_graph.find_shortest_collection_path(list(node_order_package_dict.keys()))
+            tsp_order = warehouse_graph.find_shortest_collection_path(list(node_order_package_dict.keys()))
 
             # Map graph nodes from tsp_order to OrderPackage ids
             order.collection_path = [str(node_order_package_dict[node].id) for node in tsp_order if node in node_order_package_dict]
 
-            order.graph_path = full_path 
+            order.graph_path = warehouse_graph.get_full_graph_path(tsp_order) 
 
             # Reset current_collecting_index if the path has changed
             order.current_collecting_index = 0
