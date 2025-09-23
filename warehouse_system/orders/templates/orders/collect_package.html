@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% load static %}
 
 {% block title %}
     {{ order.order_id }}
@@ -9,6 +10,7 @@
         
         <h2>Collecting Package: {{ package.package.name }}</h2>
         <p>Quantity: {{ package.quantity }}</p>
+        <p>Collected: {{ package.collected_quantity }}/{{ package.quantity }}</p>
         <p>Location: {{ package.package.location }}</p>
 
         <p>Progress: {{ collected_count }}/{{ total_count }} collected</p>
@@ -20,7 +22,24 @@
             <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collection?')">Cancel Collection</button>
         </form>
 
+        <div id="pallet-view" 
+            data-boxes='{{ boxes_json|safe }}'
+            data-pallet-dims='{{ PALLET_DIMS|safe }}'>
+        </div>
+
     </section>
+
+    <script type="importmap">
+        {
+          "imports": {
+            "three": "https://unpkg.com/three@0.152.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls.js": "https://unpkg.com/three@0.152.0/examples/jsm/controls/OrbitControls.js"
+          }
+        }
+    </script>
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.min.js"></script>
+    
+    <script type="module" src="{% static 'js/pallete_visualization.js' %}"></script>
     
 {% endblock %}
 
