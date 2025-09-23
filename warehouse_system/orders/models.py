@@ -176,8 +176,7 @@ class Order(models.Model):
             beam_width=8, max_pos_per_orient=12, min_support=1.0,
         )
 
-        # Serialize placements in same order
-        placements_serializable = []
+        placements_dict = []
         pallet_collection = []
         box_counter = 0
         for pallet_id, pallet_placements in enumerate(pallets):
@@ -198,12 +197,12 @@ class Order(models.Model):
                 box_counter += 1
 
                 collection_per_pallet.append(box.index)
-            placements_serializable.append(pallet_dict)
+            placements_dict.append(pallet_dict)
             pallet_collection.append(collection_per_pallet)
 
-        self.placements = placements_serializable
+        self.placements = placements_dict
         self.save(user=request_user)
-
+        
         return pallet_collection
 
 
@@ -238,7 +237,7 @@ class OrderPackage(models.Model):
     package = models.ForeignKey(Package, on_delete=models.CASCADE)
     quantity = models.PositiveIntegerField(default=1)
     is_collected = models.BooleanField(default=False)
-    collected_quantity = models.PositiveIntegerField(default=0)###############################################
+    collected_quantity = models.PositiveIntegerField(default=0)
     
     # to ensure that this combination is unique
     class Meta:
