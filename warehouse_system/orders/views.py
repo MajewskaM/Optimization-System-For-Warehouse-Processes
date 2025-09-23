@@ -11,6 +11,8 @@ from uuid import UUID
 from .forms import AssignUserForm
 from warehouse_utils.warehouse_graph import warehouse_graph
 from django.core.exceptions import ValidationError
+from django.conf import settings
+import json
 
 
 @login_required(login_url="/users/login/")
@@ -303,7 +305,13 @@ def collect_package(request, order_id):
             tsp_order, full_path = warehouse_graph.find_shortest_collection_path(list(node_order_package_dict.keys()))
 
             # Map graph nodes from tsp_order to OrderPackage ids
-            order.collection_path = [str(node_order_package_dict[node].id) for node in tsp_order if node in node_order_package_dict]
+            temp_path_of_ids = [str(node_order_package_dict[node].id) for node in tsp_order if node in node_order_package_dict]
+            
+            order.set_pallets(request.user, temp_path_of_ids)
+
+            order.collection_path = temp_path_of_ids
+            # order.collection_path = order.set_pallets(request.user, order.collection_path) # list of lists with packages to be placed on each pallet [[first pallet], [secon pallet], [...]]
+
 
             # Reset current_collecting_index if the path has changed
             order.current_collecting_index = 0
@@ -318,6 +326,7 @@ def collect_package(request, order_id):
                 order.cancel_collection(request.user)
             return redirect('orders:order_detail', order_id=order.order_id)
 
+
     # Get next item (OrderPackage object) to collect based on saved current_collecting_index
     try:
         next_op_id = order.collection_path[order.current_collecting_index]
@@ -327,11 +336,10 @@ def collect_package(request, order_id):
     
     # All items from a list has been collected
     if not next_item:
-        # Get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
+        # get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
         all_order_packages = OrderPackage.objects.filter(id__in=order.collection_path).select_related("package")
 
         with transaction.atomic():
-            # Mark each item as finally collected and remove taken quantity from stock, remove reservations
             for item in all_order_packages:
                 package = item.package
                 package.quantity -= item.quantity
@@ -347,12 +355,16 @@ def collect_package(request, order_id):
     if request.method == "POST":
         if 'package_collected' in request.POST:
             with transaction.atomic():
-                next_item.is_collected = True
+                print("clicked")
+                print(next_item.collected_quantity)
+                next_item.collected_quantity += 1
+                print(next_item.id, next_item.collected_quantity)
+                if next_item.collected_quantity >= next_item.quantity:
+                    next_item.is_collected = True
+                    order.current_collecting_index += 1 # current_collecting_index needs to indicate next package in a list
+                    messages.success(request, "Package collected.")
                 next_item.save(user=request.user)
-                # current_collecting_index needs to indicate next package in a list
-                order.current_collecting_index += 1
                 order.save(user=request.user)
-            messages.success(request, "Package collected.")
             return redirect('orders:collect_package', order_id=order_id)
         elif 'cancel_collection' in request.POST:
             with transaction.atomic():
@@ -363,8 +375,29 @@ def collect_package(request, order_id):
             messages.info(request, "Returned to order details.")
             return redirect('orders:order_detail', order_id=order_id)
 
-    collected_count = sum(1 for op in order_packages if op.is_collected)
-    total_count = len(order_packages)
+    order_packages_qs = OrderPackage.objects.filter(id__in=order.collection_path).select_related('package')
+    collected_map = {str(op.id): op.collected_quantity for op in order_packages_qs}
+    
+    boxes_to_render = []
+    next_rendered = False
+
+    for box in order.placements[0]["boxes"]:
+        pkg_id = box.get("package_index")
+        total_collected = collected_map.get(pkg_id, 0)
+
+        if total_collected > 0:
+            # already collected
+            boxes_to_render.append({**box, "color": "#888888", "opacity": 0.5, "border": "1px solid #555555"})
+            collected_map[pkg_id] -= 1
+        elif not next_rendered:
+            # to be collected in next 'move'
+            boxes_to_render.append({**box, "color": "#ff0000", "opacity": 1, "border": "1px solid #ff0000"})
+            next_rendered = True
+
+    boxes_json = json.dumps(boxes_to_render)
+
+    collected_count = sum(p.collected_quantity for p in order_packages_qs)
+    total_count = sum(p.quantity for p in order_packages_qs)
 
     return render(
         request,
@@ -374,6 +407,8 @@ def collect_package(request, order_id):
             'package': next_item,
             'collected_count': collected_count,
             'total_count': total_count,
+            'boxes_json': boxes_json,
+            "PALLET_DIMS": settings.PALLET_DIMS,
         }
     )
 

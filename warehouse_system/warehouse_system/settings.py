@@ -169,3 +169,6 @@ LOGOUT_WARNING = 1
 ### WAREHOUSE SETTINGS
 # Set path for config file, globally used
 CONFIG_PATH = os.path.join(BASE_DIR, "warehouse_utils", "warehouse_graph_config.json")
+
+PALLET_DIMS = (1.2, 0.8, 1.0)
+VOXELS_SIZE = 0.05
