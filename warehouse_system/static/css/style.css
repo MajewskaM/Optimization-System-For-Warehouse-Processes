@@ -131,3 +131,9 @@ input[type=checkbox][name$="-DELETE"] {
     top:10px; 
     right:10px;
 }
+
+#pallet-view{
+    width: 800px; 
+    height: 600px; 
+    border: 1px solid #ccc;
+}
