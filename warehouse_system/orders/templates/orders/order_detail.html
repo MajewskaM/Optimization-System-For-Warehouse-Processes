@@ -54,7 +54,9 @@
             <p>Assigned to: {{ order.assigned_to.username }}</p>
         {% endif %}<br><br>
 
-        <p>Description: {{ order.notes }}</p>
+        {% if order.notes %}
+            <p>Description: {{ order.notes }}</p>
+        {% endif %}
 
         {% if order.status == 'pending' %}
 

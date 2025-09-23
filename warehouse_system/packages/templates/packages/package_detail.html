@@ -8,7 +8,10 @@
 
     <section>
         <h1>Package: {{ package.name }} (#{{ package.package_id }})</h1>
-        <p>Description: {{ package.description }}</p>
+        {% if package.description %}
+            <p>Description: {{ package.description }}</p>
+        {% endif %}
+        
         <p> 
             {% if stock_status == "insufficient" %}
                 <span class="package-insufficient">In Stock Quantity: {{ package.quantity }}</span>
