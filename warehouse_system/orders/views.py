@@ -408,7 +408,7 @@ def collect_package(request, order_id):
             'collected_count': collected_count,
             'total_count': total_count,
             'boxes_json': boxes_json,
-            "PALLET_DIMS": settings.PALLET_DIMS,
+            "PALLET_DIMS": json.dumps(list(settings.PALLET_DIMS)),
         }
     )
 
