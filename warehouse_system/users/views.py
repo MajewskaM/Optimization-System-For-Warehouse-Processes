@@ -78,15 +78,17 @@ def user_profile(request):
     picture_form = ProfilePictureForm(request.POST or None, request.FILES or None, instance=profile)
     password_form = PasswordChangeForm(user=request.user, data=request.POST if request.method == 'POST' else None)
 
+
     current_orders = Order.objects.filter(
-        collected_by=request.user,
+        assigned_to=request.user,
         status__in=['pending', 'processing', 'collected'],
+        closed_at__isnull=True,
         is_deleted=False
-    )
+    ).order_by('-status')
 
     completed_orders = Order.objects.filter(
-        collected_by=request.user,
-        status='completed',
+        assigned_to=request.user,
+        status='completed', # only if completed because to complete you have to press the button "order completed", collected not eq to completed
         is_deleted=False
     ).order_by('-closed_at')
 
