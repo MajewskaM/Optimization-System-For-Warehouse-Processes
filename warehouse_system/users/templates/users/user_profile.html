@@ -44,18 +44,19 @@
     <br><br>
 
     <div>
-        <a href="?tab=collecting" {% if tab == "collecting" %}style="font-weight: bold;"{% endif %}>Orders You Are Collecting</a> |
+        <a href="?tab=collecting" {% if tab == "collecting" %}style="font-weight: bold;"{% endif %}>My assigned orders</a> |
         <a href="?tab=completed" {% if tab == "completed" %}style="font-weight: bold;"{% endif %}>Completed Orders</a> |
         <a href="?tab=analytic_dashboard" {% if tab == "analytic_dashboard" %}style="font-weight: bold;"{% endif %}>Analytic_dashboard</a>
     </div>
     
+    <!-- TODO for my orders: split for currently prepared orders, to be prepared and collected (not completed) -->
     {% if tab == "collecting" %}
         <h2>Orders You Are Currently Working On</h2>
 
         {% if current_orders %}
             <ul>
             {% for order in current_orders %}
-                <li>
+                <li>● 
                     <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}">
                         Order #{{ order.order_id }} - {{ order.company }} (Status: {{ order.get_status_display }})
                     </a>
@@ -83,22 +84,6 @@
             <p>You have not completed any orders yet.</p>
         {% endif %}
     {% endif %}
-
-    <!-- <h2>Orders You Are Currently Working On</h2>
-
-    {% if current_orders %}
-        <ul>
-        {% for order in current_orders %}
-            <li>● 
-                <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}">
-                    Order #{{ order.order_id }} - {{ order.company }} (Status: {{ order.get_status_display }})
-                </a>
-            </li>
-        {% endfor %}
-        </ul>
-    {% else %}
-        <p>You are not currently working on any orders.</p>
-    {% endif %} -->
 
 
     <script src="{% static 'js/pop_up.js' %}"></script>
