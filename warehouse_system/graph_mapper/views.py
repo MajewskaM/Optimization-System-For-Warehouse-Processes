@@ -152,7 +152,7 @@ def regenerate_weights(request):
         scaled_n1, scaled_n2 = _get_scaled_node_coords(n1), _get_scaled_node_coords(n2)
         # there shoud be coords for each node
         if not scaled_n1 or not scaled_n2:
-            messages.error(request, f"Coords for nodes: {scaled_n1}, {scaled_n2} could not be loaded, check mapping file.")
+            messages.error(request, f"Coords for nodes: {n1}, {n2} could not be loaded, check mapping file.")
             continue
         
         # use Euclidean formula to calculate distance between two points
