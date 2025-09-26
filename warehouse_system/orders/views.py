@@ -72,43 +72,48 @@ def order_detail(request, order_id):
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'start_collecting' in request.POST:
-            if order.status == 'processing':
-                # to not re-reserve items
-                messages.info(request, "Continuing collection.")
-                return redirect('orders:collect_package', order_id=order.order_id)
+            # proceed with collection only if all weights are set
+            if warehouse_graph.all_edges_have_weights():
+                if order.status == 'processing':
+                    # to not re-reserve items
+                    messages.info(request, "Continuing collection.")
+                    return redirect('orders:collect_package', order_id=order.order_id)
 
-            elif order.status == 'pending':
-                # reserve items only for the first time
-                insufficient_stock = []
-                for item in packages:
-                    available = item.package.quantity - item.package.reserved_quantity
-                    if available < item.quantity:
-                        insufficient_stock.append(
-                            f"{item.package.name} (needed: {item.quantity}, available: {available}, in stock: {item.package.quantity})"
+                elif order.status == 'pending':
+                    # reserve items only for the first time
+                    insufficient_stock = []
+                    for item in packages:
+                        available = item.package.quantity - item.package.reserved_quantity
+                        if available < item.quantity:
+                            insufficient_stock.append(
+                                f"{item.package.name} (needed: {item.quantity}, available: {available}, in stock: {item.package.quantity})"
+                            )
+                    if insufficient_stock:
+                        messages.error(
+                            request,
+                            f"Cannot start collecting, insufficient stock for: {', '.join(insufficient_stock)}"
                         )
-                if insufficient_stock:
-                    messages.error(
-                        request,
-                        f"Cannot start collecting, insufficient stock for: {', '.join(insufficient_stock)}"
-                    )
-                    return redirect('orders:order_detail', order_id=order.order_id)
+                        return redirect('orders:order_detail', order_id=order.order_id)
 
-                with transaction.atomic():
-                    if order.status == 'pending':
-                        for item in packages:
-                            package = item.package
-                            package.reserved_quantity += item.quantity
-                            package.save(user=request.user)
-                            item.is_collected = False
-                            item.save(user=request.user)
-                            
-                        order.collected_by = request.user
-                        order.collected_at = timezone.now()
-                        order.save(user=request.user)
-                        messages.success(request, "Started collecting. Packages reserved.")
-                    elif order.status == 'processing':
-                        messages.info(request, "Continuing collection. Packages were already reserved.")
-                return redirect('orders:collect_package', order_id=order.order_id)
+                    with transaction.atomic():
+                        if order.status == 'pending':
+                            for item in packages:
+                                package = item.package
+                                package.reserved_quantity += item.quantity
+                                package.save(user=request.user)
+                                item.is_collected = False
+                                item.save(user=request.user)
+                                
+                            order.collected_by = request.user
+                            order.collected_at = timezone.now()
+                            order.save(user=request.user)
+                            messages.success(request, "Started collecting. Packages reserved.")
+                        elif order.status == 'processing':
+                            messages.info(request, "Continuing collection. Packages were already reserved.")
+                    return redirect('orders:collect_package', order_id=order.order_id)
+            else:
+                messages.error(request, f"Cannot start collection process: warehouse schema is invalid. Contact system administrator.")
+                return redirect('orders:order_detail', order_id=order.order_id)
 
         if 'cancel_collection' in request.POST:
             with transaction.atomic():

@@ -534,6 +534,17 @@ class WarehouseGraph:
             self.graph[n1][n2]["weight"] = default_weight
 
 
+    def all_edges_have_weights(self) -> bool:
+        """
+        Return True if every edge in the graph has a non-None weight, otherwise False.
+        """
+        # fast path: stop on first missing weight
+        for u, v, data in self.graph.edges(data=True):
+            if data.get("weight") is None:
+                return False
+        return True
+    
+
     def draw_graph(self, path: List[str] = None, packages: List[str] = None) -> None:
         """
         Draws the warehouse graph with matplotlib + networkx.
