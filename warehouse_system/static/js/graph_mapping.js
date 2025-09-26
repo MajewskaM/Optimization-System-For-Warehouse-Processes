@@ -74,6 +74,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // logic for "drag and drop" of nodes
         div.onmousedown = e => {
+            e.preventDefault();
             div.classList.add("dragging");
             const startX = e.pageX;
             const startY = e.pageY;
