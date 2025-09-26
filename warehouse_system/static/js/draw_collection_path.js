@@ -113,15 +113,9 @@ function redraw() {
 warehouse.style.transform = `scale(${savedScale})`;
 
 toggleBtn.addEventListener("click", () => {
-    if (infoSvg.style.display === "none") {
-        // show annotations
-        infoSvg.style.display = "block";
-        toggleBtn.textContent = "Hide Annotations";
-    } else {
-        // hide annotations
-        infoSvg.style.display = "none";
-        toggleBtn.textContent = "Show Annotations";
-    }
+    const hidden = infoSvg.style.display === "none";
+    infoSvg.style.display = hidden ? "block" : "none";
+    toggleBtn.textContent = hidden ? "Hide Annotations" : "Show Annotations";
 });
 
 // draw segments after img is ready

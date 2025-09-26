@@ -4,11 +4,12 @@ from django.conf import settings
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.http import JsonResponse
+from django.contrib import messages
 from warehouse_utils.warehouse_graph import warehouse_graph
 from django.contrib.admin.views.decorators import staff_member_required
 
 # Set initial position of a node in reference to img (warehouse schema)
-INITIAL_POS_IMG = 50
+INITIAL_POS_IMG = 0.25
 
 # Only authorized (admins) can enter this view,
 # Used to create nodes on a mapping view
@@ -52,10 +53,24 @@ def warehouse_mapper(request):
             "aisle": aisle,
             "slot": slot
         }
-    # Paste nodes information in json, path to save url and  to .html context
+
+    # Check if edge_weights are already saved in mapping file
+    if "edge_weights" in saved_mapping:
+        edge_weights = saved_mapping["edge_weights"]
+    else:
+        # Collect weights from the current warehouse_graph
+        edge_weights = {}
+        for n1, n2, data in warehouse_graph.graph.edges(data=True):
+            w = data.get("weight")
+            # Only include if a weight is defined, those are the weights to be displayed by .js
+            if w is not None:
+                edge_weights[f"{n1}||{n2}"] = w
+
+    # Paste nodes information in json, path to save url and to .html frontend context
     mapper_context = {
         "nodes_json": json.dumps(nodes),
-        "save_url_path": reverse("graph_mapper:save_mapping")
+        "save_url_path": reverse("graph_mapper:save_mapping"),
+        "edge_weights_json": json.dumps(edge_weights),
     }
     return render(request, "graph_mapper/graph_mapper.html", mapper_context)
 
@@ -68,16 +83,21 @@ def save_mapping(request):
         data = json.loads(request.body)
         mapping = data.get("mapping", {})
         scale = data.get("scale", 1.0)
+        edge_weights = data.get("edgeWeights", {})
 
-        # Save mapping, and preferred img scale to file, indent=2 to make it easy to read
         save_data = {
             "nodes": mapping,
-            "scale": scale
+            "scale": scale,
+            "edge_weights": edge_weights
         }
 
-        with open(settings.MAPPING_PATH, "w") as file:
-            json.dump(save_data, file, indent=2)
-
+        # Save mapping, edge weights and preferred img scale to file, indent=2 to make it easy to read
+        try:
+            with open(settings.MAPPING_PATH, "w") as file:
+                json.dump(save_data, file, indent=2)
+        except FileNotFoundError:
+            return JsonResponse({"status": "error", "message": "Invalid request"}, status=400)
+        
         return JsonResponse({"status": "ok"})
     return JsonResponse({"status": "error", "message": "Invalid request"}, status=400)
 
@@ -90,6 +110,66 @@ def reset_mapping(request):
             if os.path.exists(settings.MAPPING_PATH):
                 os.remove(settings.MAPPING_PATH)
         except OSError:
-            pass
+            messages.error(request, "There was an issue loading mapping file.")
+    return redirect("graph_mapper:warehouse_mapper")
+
+@staff_member_required
+def regenerate_weights(request):
+    try:
+        with open(settings.MAPPING_PATH) as f:
+            saved_mapping = json.load(f)
+    except FileNotFoundError:
+        messages.error(request, "There was an issue loading mapping file.")
         return redirect("graph_mapper:warehouse_mapper")
-    return JsonResponse({"status": "error", "message": "Invalid request"}, status=400)
+    
+    saved_nodes = saved_mapping.get("nodes", {})
+    if not saved_nodes:
+        messages.error(request, "There was an issue loading mapping file.")
+        return redirect("graph_mapper:warehouse_mapper")
+
+    # helper function to recalculate saved node's coords accoridng to scale set in settings
+    def _get_scaled_node_coords(node_to_scale):
+        node = saved_nodes.get(node_to_scale)
+        if not node: 
+            return None
+        x, y = node.get("x"), node.get("y")
+        scale_to_units = settings.WEIGHTS_SCALE_TO_UNITS
+        # safely return None if any of the coords not exist
+        return None if x is None or y is None else (x * scale_to_units, y * scale_to_units)
+
+    edge_weights = saved_mapping.get("edge_weights", {})
+
+    # before 'new' weights generation, set all previous weights to its defaults (based on values from config file)
+    warehouse_graph.apply_default_edges()
+
+    for n1, n2, data in warehouse_graph.graph.edges(data=True):
+        # skip edges with existing default weights
+        current_weight = data.get("weight")
+        # include only edges that are "not definied"
+        if current_weight:
+            continue
+
+        scaled_n1, scaled_n2 = _get_scaled_node_coords(n1), _get_scaled_node_coords(n2)
+        # there shoud be coords for each node
+        if not scaled_n1 or not scaled_n2:
+            messages.error(request, f"Coords for nodes: {scaled_n1}, {scaled_n2} could not be loaded, check mapping file.")
+            continue
+        
+        # use Euclidean formula to calculate distance between two points
+        dx, dy = scaled_n1[0] - scaled_n2[0], scaled_n1[1] - scaled_n2[1]
+        new_weight = (dx**2 + dy**2) ** 0.5
+
+        # update new weight of this edge in a graph
+        warehouse_graph.graph[n1][n2]["weight"] = new_weight
+
+        # put new weight info into edge_weights map
+        edge_weights[f"{n1}||{n2}"] = new_weight
+
+    # save all edges to mapping file
+    saved_mapping["edge_weights"] = edge_weights
+    with open(settings.MAPPING_PATH, "w") as f:
+        json.dump(saved_mapping, f, indent=2)
+
+    return redirect("graph_mapper:warehouse_mapper")
+
+

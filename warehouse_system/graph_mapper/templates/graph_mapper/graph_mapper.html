@@ -18,6 +18,8 @@
             <span id="scale-value">1x</span>
         </div>
 
+        <button id="toggle-annotations">Show Edges Weights</button>
+        
         <form id="reset-form" method="post" action="{% url 'graph_mapper:reset_mapping' %}">
             {% csrf_token %}
             <button type="submit" onclick="return confirm('Are you sure you want to reset graph configuration?')">
@@ -25,21 +27,31 @@
             </button>
         </form>
 
-        <form>
-            <button type="button" id="auto-place-btn">
-                Auto-Place SLOT nodes (SLOT2...SLOTn)
+        <button type="button" id="auto-place-btn">
+            Auto-Place SLOT nodes (SLOT2...SLOTn)
+        </button>
+
+        <form method="post" action="{% url 'graph_mapper:regenerate_weights' %}">
+            {% csrf_token %}
+            <button type="submit">
+                Regenerate weights from mapping
             </button>
         </form>
 
         <div id="warehouse" data-save-url-path="{{ save_url_path }}">
             <img id="warehouse-img" src="/media/warehouse_plan/warehouse_map_v2.png" alt="Warehouse Plan">
             <svg id="edges"></svg>
+            <svg id="edge-labels"></svg>
         </div>
 
-        <!-- parse json separately -->
+        <!-- parse json data separately -->
         <script id="nodes-data" type="application/json">
             {{ nodes_json|safe }}
         </script>
+        <script id="edge-weights-data" type="application/json">
+            {{ edge_weights_json|safe }}
+        </script>
+
         <script type="module" src="{% static 'js/graph_mapping.js' %}"></script>
     </section>
 
