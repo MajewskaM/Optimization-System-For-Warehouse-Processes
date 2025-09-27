@@ -23,7 +23,7 @@ class Migration(migrations.Migration):
                 ('description', models.TextField(blank=True, null=True)),
                 ('quantity', models.PositiveIntegerField(default=0)),
                 ('location_shelf_number', models.PositiveIntegerField()),
-                ('location_position_number', models.PositiveIntegerField()),
+                ('location_position_package_number', models.PositiveIntegerField()),
                 ('location_level', models.PositiveIntegerField()),
                 ('weight', models.FloatField(default=0)),
                 ('length', models.PositiveIntegerField()),

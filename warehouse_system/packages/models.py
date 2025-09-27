@@ -12,7 +12,7 @@ class Package(models.Model):
     class Meta:
         unique_together = (
             "location_shelf_number",
-            "location_position_number",
+            "location_position_package_number",
             "location_level",
         )
 
@@ -22,7 +22,7 @@ class Package(models.Model):
     quantity = models.PositiveIntegerField(default=0)
     # these 3 location attributes when combined specify the exact location of the package within the warehouse 
     location_shelf_number = models.PositiveIntegerField()
-    location_position_number = models.PositiveIntegerField()
+    location_position_package_number = models.PositiveIntegerField()
     location_level = models.PositiveIntegerField()
     weight = models.FloatField(default=0)
     length = models.FloatField()
@@ -47,7 +47,7 @@ class Package(models.Model):
     # this will be used later when displaying the location in format
     @property
     def location(self):
-        return f"{self.location_shelf_number:02}-{self.location_position_number:02}-{self.location_level:02}"
+        return f"{self.location_shelf_number:02}-{self.location_position_package_number:02}-{self.location_level:02}"
 
     def related_open_orders(self):
         return (
@@ -84,8 +84,8 @@ class Package(models.Model):
         # Validate warehouse location attributes
         if not (1 <= self.location_shelf_number <= settings.WAREHOUSE_MAX_SHELVES):
             raise ValidationError({'location_shelf_number': f"Shelf number must be between 1 and {settings.WAREHOUSE_MAX_SHELVES}"})
-        if not (1 <= self.location_position_number <= settings.WAREHOUSE_MAX_POSITIONS):
-            raise ValidationError({'location_position_number': f"Position on shelf must be between 1 and {settings.WAREHOUSE_MAX_POSITIONS}"})
+        if not (1 <= self.location_position_package_number <= settings.WAREHOUSE_MAX_POSITIONS*settings.WAREHOUSE_PACKAGES_PER_POSITION):
+            raise ValidationError({'location_position_package_number': f"Position on shelf must be between 1 and {settings.WAREHOUSE_MAX_POSITIONS*settings.WAREHOUSE_PACKAGES_PER_POSITION}"})
         if not (settings.WAREHOUSE_LEVEL_HEIGHT <= self.location_level <= settings.WAREHOUSE_MAX_LEVELS) or self.location_level % settings.WAREHOUSE_LEVEL_HEIGHT != 0:
             raise ValidationError({'location_level': f"Level high must be multiplication of single level high in shelf {settings.WAREHOUSE_LEVEL_HEIGHT} and less than {settings.WAREHOUSE_MAX_LEVELS}"})
 

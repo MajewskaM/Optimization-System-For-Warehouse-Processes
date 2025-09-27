@@ -10,15 +10,9 @@ REQUIRED_KEYS = [
     "SLOTS_PER_SHELF",
     "SHELF_DEPTH",
     "PACKAGES_PER_SHELF_SLOT",
+    "SLOT_PACKAGE_SPACING",
     "SLOT_WIDTH",
     "FLOOR_LEVELS",
-    "SLOT_PACKAGE_SPACING",
-    "SLOT_SPACING",
-    "AISLE_SPACING",
-    "ENTRANCE_FIRST_SLOT_OFFSET",
-    "PALLET_DROP_TAKE_OFFSET",
-    "AISLE_PALLET_DROP_OFFSETS",
-    "AISLE_PALLET_TAKE_OFFSETS",
     "GENERATE_WAREHOUSE_STANDARD_AISLES",
 ]
 
@@ -107,7 +101,15 @@ def validate_config(config):
     """
     
     invalid_keys_errors = []
-    aisle_consistency_check_fields = ["AISLE_PALLET_DROP_OFFSETS", "AISLE_PALLET_TAKE_OFFSETS"]
+    off_sets_to_check = []
+    aisle_consistency_check_fields = []
+    if "AISLE_PALLET_DROP_OFFSETS" in config:
+        off_sets_to_check.append("AISLE_PALLET_DROP_OFFSETS")
+
+    if "AISLE_PALLET_TAKE_OFFSETS" in config:
+        off_sets_to_check.append("AISLE_PALLET_TAKE_OFFSETS")
+    aisle_consistency_check_fields = off_sets_to_check
+    
     # Check for required keys
     missing_keys = [k for k in REQUIRED_KEYS if k not in config]
     if missing_keys:
@@ -190,24 +192,53 @@ def validate_config(config):
         ]
 
         for key in numeric_keys_int:
-            if not isinstance(config[key], (int)) or config[key] < 0:
+            if key in config and (not isinstance(config[key], (int)) or config[key] < 0):
                 invalid_keys_errors.append(f"Invalid key: {key} must be a non-negative integer number, got {config[key]}")
 
         for key in numeric_keys_float:
-            if not isinstance(config[key], (int, float)) or config[key] < 0:
+            if key in config and (not isinstance(config[key], (int, float)) or config[key] < 0):
                 invalid_keys_errors.append(f"Invalid key: {key} must be a non-negative integer or float number, got {config[key]}")
 
-
-        # In the same way check the offsets
-        for key in ["AISLE_PALLET_DROP_OFFSETS", "AISLE_PALLET_TAKE_OFFSETS"]:
-            missing_offsets = aisle_ids - set(config[key].keys())
-            if missing_offsets:
-                invalid_keys_errors.append(f"Invalid offset: missing offsets in {key} for aisles {sorted(missing_offsets)}")
-
+        # In the same way check existing offsets
+        for key in off_sets_to_check:
             for aisle_id, offset in config[key].items():
                 if not isinstance(offset, (int, float)) or offset < 0:
                     invalid_keys_errors.append(f"Invalid offset: {offset} for aisle ID {aisle_id} in {key}")
-                    
+
+        # Fill weights that are missing in config with None
+        # AISLE_ADJACENCY values are already VALIDATED (based on them we set missing values in aisle_pallet_drop_offsets, pallet_take_aisle_offsets)
+        aisle_pallet_drop_offsets = config["AISLE_PALLET_DROP_OFFSETS"]
+        for key in config["AISLE_ADJACENCY"]:
+            aisle_pallet_drop_offsets.setdefault(key, None)
+        config["AISLE_PALLET_DROP_OFFSETS"] = aisle_pallet_drop_offsets
+
+        pallet_take_aisle_offsets = config["AISLE_PALLET_TAKE_OFFSETS"]
+        for key in config["AISLE_ADJACENCY"]:
+            pallet_take_aisle_offsets.setdefault(key, None)
+        config["AISLE_PALLET_TAKE_OFFSETS"] = pallet_take_aisle_offsets
+        
+        if "EXTRA_EDGES" in config:
+            edges = config["EXTRA_EDGES"]
+            if not isinstance(edges, list):
+                invalid_keys_errors.append("EXTRA_EDGES must be a list of edge objects")
+            else:
+                for i, edge in enumerate(edges):
+                    if not isinstance(edge, dict):
+                        invalid_keys_errors.append(f"EXTRA_EDGES[{i}] must be a dict, got {type(edge).__name__}")
+                        continue
+
+                    # check for required keys in edges and its types
+                    if "from" not in edge or "to" not in edge:
+                        invalid_keys_errors.append(f"EXTRA_EDGES[{i}] is missing 'from' or 'to' key")
+                        continue
+
+                    if not isinstance(edge["from"], str) or not isinstance(edge["to"], str):
+                        invalid_keys_errors.append(f"EXTRA_EDGES[{i}] 'from' and 'to' must be strings")
+
+                    if "weight" in edge and not isinstance(edge["weight"], (int, float)):
+                        invalid_keys_errors.append(f"EXTRA_EDGES[{i}] 'weight' must be int or float if present")
+
+
     if invalid_keys_errors:
         for error in invalid_keys_errors:
             # print all errors for debugging

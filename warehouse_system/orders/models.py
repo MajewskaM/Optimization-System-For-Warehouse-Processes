@@ -62,6 +62,7 @@ class Order(models.Model):
     # stores tsp_order as list of package IDs
     # TODO: this could be able to store multiple paths used to collect this specific order (cases when one order needs to be stored on multiple pallets)
     collection_path = models.JSONField(default=list, blank=True)
+    graph_path = models.JSONField(default=list, blank=True)
     # keep index of currently collecting package in current collection order 
     current_collecting_index = models.PositiveIntegerField(default=0)
 

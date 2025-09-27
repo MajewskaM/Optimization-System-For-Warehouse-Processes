@@ -27,7 +27,7 @@ def generate_packages_csv(output_folder: str, package_count: int = 50) -> str:
     warehouse_config = get_warehouse_config("warehouse_graph_config.json")
     
     max_shelves = warehouse_config["NUM_SHELVES"]
-    max_positions = warehouse_config["SLOTS_PER_SHELF"]
+    max_positions = warehouse_config["SLOTS_PER_SHELF"] * warehouse_config["PACKAGES_PER_SHELF_SLOT"]
     floor_levels = warehouse_config["FLOOR_LEVELS"]
     max_levels = max(floor_levels)
     level_height = floor_levels[0]
@@ -47,7 +47,7 @@ def generate_packages_csv(output_folder: str, package_count: int = 50) -> str:
         return all_positions.pop()
 
     with open(output_file, "w", newline="", encoding="utf-8") as file:
-        file.write("package_id,name,quantity,stock_limit,location_shelf_number,location_position_number,location_level,weight,length,width,height\n")
+        file.write("package_id,name,quantity,stock_limit,location_shelf_number,location_position_package_number,location_level,weight,length,width,height\n")
         
         for i in range(package_count):
             # adding i - index to make sure that names are unique

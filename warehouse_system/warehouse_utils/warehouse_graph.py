@@ -57,6 +57,8 @@ class WarehouseGraph:
         """
         self.graph = nx.DiGraph()
         self.config = config
+        self.default_edges = []
+
         self.build_graph()
 
         self._distance_matrix_cache: Dict[str, Dict[str, float]] = {}
@@ -96,15 +98,28 @@ class WarehouseGraph:
 
         """
 
-        def _add_bidirectional_edge(n1: str, n2: str, weight: float) -> None:
+        def _add_edge(n1: str, n2: str, weight: float | None = None) -> None:
+            """
+            Helper function in graph creation: add given edge to graph, saving it to default_edges
+            This allows to later restore default weights.
+            """
+
+            # save to default nodes
+            edge = {"n1": n1, "n2": n2, "weight": weight}
+            self.default_edges.append(edge)
+
+            # add edge to graph
+            self.graph.add_edge(n1, n2, weight=weight)
+
+        def _add_bidirectional_edge(n1: str, n2: str, weight: float | None = None) -> None:
             """
             Helper function in graph creation: Add two directed edges between nodes: n1 and n2 if not already present.
             """
 
             if not self.graph.has_edge(n1, n2):
-                self.graph.add_edge(n1, n2, weight=weight)
+                _add_edge(n1, n2, weight=weight)
             if not self.graph.has_edge(n2, n1):
-                self.graph.add_edge(n2, n1, weight=weight)
+                _add_edge(n2, n1, weight=weight)
 
         def _connect_pallet_nodes(
             offset_dict: Dict[str, float], pallet_node: str, aisle_entrances: Dict[str, str], directional: bool = True
@@ -116,10 +131,59 @@ class WarehouseGraph:
             for aisle_id, offset in offset_dict.items():
                 entrance = aisle_entrances[aisle_id]
                 if directional:
-                    self.graph.add_edge(entrance, pallet_node, weight=offset)
+                    _add_edge(entrance, pallet_node, weight=offset)
                 else:
-                    self.graph.add_edge(pallet_node, entrance, weight=offset)
+                    _add_edge(pallet_node, entrance, weight=offset)
+
+        def _add_extra_edges() -> None:
+            """
+            Function used to add extra edges to the graph based on user specifications in config file.
+            """
+
+            extra_edges = self.config.get("EXTRA_EDGES", [])
+            for edge in extra_edges:
+                n1 = edge.get("from")
+                n2 = edge.get("to")
+                weight = edge.get("weight")
+                bidirectional = edge.get("bidirectional")
+
+                # both nodes must already be present in a graph
+                if n1 not in self.graph or n2 not in self.graph:
+                    raise ValueError(
+                        f"EXTRA_EDGES error: Nodes not exist in created graph. Missing: "
+                        f"{n1 if n1 not in self.graph else ''} {n2 if n2 not in self.graph else ''}"
+                    )
+
+                # add this as a new edge if it not exist
+                if not self.graph.has_edge(n1, n2):
+                    # check if we want this edge to be added as bidirectional
+                    if bidirectional:
+                        _add_bidirectional_edge(n1, n2, weight=weight)
+                    else:
+                        _add_edge(n1, n2, weight=weight)
                     
+                else:
+                    # update weight in a graph and record in default_edges
+                    self.graph[n1][n2]["weight"] = weight
+
+                    no_edges = 1
+                    if bidirectional:
+                        no_edges = 2
+                        self.graph[n2][n1]["weight"] = weight
+                    # overwrite this edge/edges in default edges list
+                    # following adding edges only by _add_edge function
+                    # - if edge exist, it should always be in the default_edges
+                    for def_edge in self.default_edges:
+                        # aldo check if we should treat this weight as bidirectional
+                        if (def_edge["n1"] == n1 and def_edge["n2"] == n2) or (bidirectional and def_edge["n1"] == n2 and def_edge["n2"] == n1):
+                            def_edge["weight"] = weight
+
+                            no_edges -= 1
+                            # check if we still should wait for second edge
+                            if no_edges == 0: 
+                                break
+
+
         def _validate_created_nodes_edges() -> bool:
             """
             Helper function to validate number of nodes and edges of created graph with prior warehouse assumptions:
@@ -175,30 +239,32 @@ class WarehouseGraph:
             num_graph_edges = self.graph.number_of_edges()
 
             if num_graph_nodes != expected_nodes or num_graph_edges != expected_edges:
-                print(
+                raise ValueError("Invalid warehouse graph. Error:" \
                         f"Graph number of nodes/edges validation failed:\n"
                         f"- Expected nodes = {expected_nodes}, actual = {num_graph_nodes}\n"
                         f"- Expected edges = {expected_edges}, actual = {num_graph_edges}")
-                raise ValueError("Invalid warehouse graph. See errors above.")
 
             print("Graph nodes and edges number validated successfully.")
             return True
         
         slots_per_shelf = self.config["SLOTS_PER_SHELF"]
-        slot_package_spacing = self.config["SLOT_PACKAGE_SPACING"]
-        slot_spacing = self.config["SLOT_SPACING"]
-        aisle_spacing = self.config["AISLE_SPACING"]
-        entrance_first_slot = self.config["ENTRANCE_FIRST_SLOT_OFFSET"]
-        aisle_pallet_drop_offsets = self.config["AISLE_PALLET_DROP_OFFSETS"]
-        pallet_take_aisle_offsets = self.config["AISLE_PALLET_TAKE_OFFSETS"]
-        pallet_drop_take_offset = self.config["PALLET_DROP_TAKE_OFFSET"]
         packages_per_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
         floor_levels = self.config["FLOOR_LEVELS"]
+        slot_spacing = self.config.get("SLOT_SPACING", None)
+        slot_package_spacing = self.config["SLOT_PACKAGE_SPACING"] # this is required field (cannot be racalculated as these nodes are not represented in graph mapping)
+        aisle_spacing = self.config.get("AISLE_SPACING", None)
+        entrance_first_slot = self.config.get("ENTRANCE_FIRST_SLOT_OFFSET", None)
+        aisle_pallet_drop_offsets = self.config.get("AISLE_PALLET_DROP_OFFSETS", {})
+        pallet_take_aisle_offsets = self.config.get("AISLE_PALLET_TAKE_OFFSETS", {})
+        pallet_drop_take_offset = self.config.get("PALLET_DROP_TAKE_OFFSET", None)
+        # these values are always present (if not specified in config - they are generated during validation)
+        aisle_adjacency = self.config["AISLE_ADJACENCY"]
+        aisle_shelves_connections = self.config["AISLE_SHELVES_CONNECTIONS"]
 
         aisle_entrances = {}
 
         # Create aisle-shelf connections
-        for aisle_id, shelves in self.config["AISLE_SHELVES_CONNECTIONS"].items():
+        for aisle_id, shelves in aisle_shelves_connections.items():
             aisle = self._aisle_name(shelves)
 
             package_aisle_position = 1
@@ -243,7 +309,7 @@ class WarehouseGraph:
             _add_bidirectional_edge(entrance_node, first_slot_node, entrance_first_slot)
 
         # Connect entrances between adjacent aisles
-        for aisle_id, neighbors in self.config["AISLE_ADJACENCY"].items():
+        for aisle_id, neighbors in aisle_adjacency.items():
             entrance1 = aisle_entrances[aisle_id]
             for neighbor_id in neighbors:
                 entrance2 = aisle_entrances[str(neighbor_id)]
@@ -254,14 +320,17 @@ class WarehouseGraph:
         self.graph.add_node("PALLET:TAKE", type="pallet_take")
 
         # Connect PALLET:DROP to PALLET:TAKE
-        self.graph.add_edge("PALLET:DROP", "PALLET:TAKE", weight=pallet_drop_take_offset)
-
+        _add_edge("PALLET:DROP", "PALLET:TAKE", weight=pallet_drop_take_offset)
+        
         # Connect PALLET:DROP and PALLET:TAKE to aisle entrances
         _connect_pallet_nodes(aisle_pallet_drop_offsets, "PALLET:DROP", aisle_entrances, directional=True)
         _connect_pallet_nodes(pallet_take_aisle_offsets, "PALLET:TAKE", aisle_entrances, directional=False)
 
         # Additionally validate the number of created nodes/edges
         _validate_created_nodes_edges()
+
+        # add extra edges to the graph based on user specifications in config file
+        _add_extra_edges()
 
     def map_graph_nodes_to_orderpackage(self, order_packages: List[OrderPackage]) -> Dict[str, OrderPackage]:
         """
@@ -284,8 +353,8 @@ class WarehouseGraph:
             package_node = self._package_node(
                 op.package.location_shelf_number,
                 # calculate related slot position in an aisle
-                int(op.package.location_position_number / packages_per_slot) + 1,
-                op.package.location_position_number
+                int((op.package.location_position_package_number - 1) / packages_per_slot) + 1,
+                op.package.location_position_package_number
             )
             if package_node not in self.graph:
                 raise ValueError(f"Package node {package_node} not found in warehouse graph.")
@@ -294,7 +363,7 @@ class WarehouseGraph:
 
 
     def find_shortest_collection_path(self, packages_nodes: List[str], start_node="PALLET:TAKE", end_node="PALLET:DROP"
-                                      ) -> Tuple[List[str], List[str]]:
+                                      ) -> List[str]:
         """
         Compute the optimal path (using approximate TSP from NetworkX library) to collect all given packages in the graph.
         Assumptions for this calculations:
@@ -311,9 +380,7 @@ class WarehouseGraph:
             packages (list[Package]): List of Package model instances.
 
         Returns:
-            Tuple[List[str], List[str]]: 
-                - List of node IDs that approximate the shortest route visiting all packages,
-                - Ordered list of nodes/packages representing the shortest route (including all nodes between listed packages).
+            tsp_order (List[str]): List of node IDs that approximate the shortest route visiting all packages.
 
         Raises:
             ValueError: If some of the packages are not "reachable", meaning the node is a leaf.
@@ -364,17 +431,31 @@ class WarehouseGraph:
                 distance_matrix[x][y] = _get_distance(x, y)
 
 
-        ### SOLUTION #1 (return only one path calculated by heuristics)
+        ### Returning only one path calculated by heuristics
         # Use NetworkX’s approximation TSP solver
         tsp_order = nx.approximation.traveling_salesman_problem(nx.Graph(distance_matrix), cycle=False, weight="weight", nodes=packages_nodes)
-
+        
         # Full TSP path including start and end nodes
         if tsp_order[0] != start_node:
             tsp_order.insert(0, start_node)
         if tsp_order[-1] != end_node:
             tsp_order.append(end_node)
+            
+        return tsp_order
 
-        # Build complete node path by connecting consecutive nodes via shortest paths
+    def get_full_graph_path(self, tsp_order: List[str]) -> List[str]:
+        """
+        Build complete node path by connecting consecutive nodes via shortest paths.
+
+        Args:
+            tsp_order (List[str]): base path returned by TSP huristics
+
+        Reutrns:
+            full_path (List[str]): Ordered list of nodes representing the shortest route.
+            Include all nodes between listed packages (tsp_order).
+
+        """
+
         full_path = []
 
         for i in range(len(tsp_order) - 1):
@@ -384,8 +465,7 @@ class WarehouseGraph:
                 shortest_path = shortest_path[1:]
             full_path.extend(shortest_path)
         
-        return tsp_order, full_path
-
+        return full_path
     
     # TODO: implement to support packing algorithm 
     def generate_aisles_permutations(self, tsp_order: List[str]) -> Tuple[List[List[str]], int]:
@@ -441,7 +521,29 @@ class WarehouseGraph:
                 all_paths.append(candidate)
 
         return all_paths, best_distance
-        
+    
+
+    def apply_default_edges(self) -> None:
+        """
+        Apply 'default_edges' (set based on initial config file) to self.graph.
+        """
+
+        # replay edges from default setting
+        for edge in self.default_edges:
+            n1, n2, default_weight = edge["n1"], edge["n2"], edge.get("weight", None)
+            self.graph[n1][n2]["weight"] = default_weight
+
+
+    def all_edges_have_weights(self) -> bool:
+        """
+        Return True if every edge in the graph has a non-None weight, otherwise False.
+        """
+        # fast path: stop on first missing weight
+        for u, v, data in self.graph.edges(data=True):
+            if data.get("weight") is None:
+                return False
+        return True
+    
 
     def draw_graph(self, path: List[str] = None, packages: List[str] = None) -> None:
         """

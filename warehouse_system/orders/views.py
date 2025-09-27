@@ -11,9 +11,8 @@ from uuid import UUID
 from .forms import AssignUserForm
 from warehouse_utils.warehouse_graph import warehouse_graph
 from django.core.exceptions import ValidationError
-from django.conf import settings
 import json
-
+from django.conf import settings
 
 @login_required(login_url="/users/login/")
 def order_detail(request, order_id):
@@ -73,43 +72,48 @@ def order_detail(request, order_id):
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'start_collecting' in request.POST:
-            if order.status == 'processing':
-                # to not re-reserve items
-                messages.info(request, "Continuing collection.")
-                return redirect('orders:collect_package', order_id=order.order_id)
+            # proceed with collection only if all weights are set
+            if warehouse_graph.all_edges_have_weights():
+                if order.status == 'processing':
+                    # to not re-reserve items
+                    messages.info(request, "Continuing collection.")
+                    return redirect('orders:collect_package', order_id=order.order_id)
 
-            elif order.status == 'pending':
-                # reserve items only for the first time
-                insufficient_stock = []
-                for item in packages:
-                    available = item.package.quantity - item.package.reserved_quantity
-                    if available < item.quantity:
-                        insufficient_stock.append(
-                            f"{item.package.name} (needed: {item.quantity}, available: {available}, in stock: {item.package.quantity})"
+                elif order.status == 'pending':
+                    # reserve items only for the first time
+                    insufficient_stock = []
+                    for item in packages:
+                        available = item.package.quantity - item.package.reserved_quantity
+                        if available < item.quantity:
+                            insufficient_stock.append(
+                                f"{item.package.name} (needed: {item.quantity}, available: {available}, in stock: {item.package.quantity})"
+                            )
+                    if insufficient_stock:
+                        messages.error(
+                            request,
+                            f"Cannot start collecting, insufficient stock for: {', '.join(insufficient_stock)}"
                         )
-                if insufficient_stock:
-                    messages.error(
-                        request,
-                        f"Cannot start collecting, insufficient stock for: {', '.join(insufficient_stock)}"
-                    )
-                    return redirect('orders:order_detail', order_id=order.order_id)
+                        return redirect('orders:order_detail', order_id=order.order_id)
 
-                with transaction.atomic():
-                    if order.status == 'pending':
-                        for item in packages:
-                            package = item.package
-                            package.reserved_quantity += item.quantity
-                            package.save(user=request.user)
-                            item.is_collected = False
-                            item.save(user=request.user)
-                            
-                        order.collected_by = request.user
-                        order.collected_at = timezone.now()
-                        order.save(user=request.user)
-                        messages.success(request, "Started collecting. Packages reserved.")
-                    elif order.status == 'processing':
-                        messages.info(request, "Continuing collection. Packages were already reserved.")
-                return redirect('orders:collect_package', order_id=order.order_id)
+                    with transaction.atomic():
+                        if order.status == 'pending':
+                            for item in packages:
+                                package = item.package
+                                package.reserved_quantity += item.quantity
+                                package.save(user=request.user)
+                                item.is_collected = False
+                                item.save(user=request.user)
+                                
+                            order.collected_by = request.user
+                            order.collected_at = timezone.now()
+                            order.save(user=request.user)
+                            messages.success(request, "Started collecting. Packages reserved.")
+                        elif order.status == 'processing':
+                            messages.info(request, "Continuing collection. Packages were already reserved.")
+                    return redirect('orders:collect_package', order_id=order.order_id)
+            else:
+                messages.error(request, f"Cannot start collection process: warehouse schema is invalid. Contact system administrator.")
+                return redirect('orders:order_detail', order_id=order.order_id)
 
         if 'cancel_collection' in request.POST:
             with transaction.atomic():
@@ -289,20 +293,28 @@ def closed_orders(request):
 
 @login_required(login_url="/users/login/")
 def collect_package(request, order_id):
+    # helper funtion to fallback safely any errors that might appear during collection process 
+    def _fallback_collection_error(error):
+        messages.error(request, f"An unexpected error occurred: {error}, cancelling collection process...")
+        with transaction.atomic():
+            order.cancel_collection(request.user)
+        return redirect('orders:order_detail', order_id=order.order_id)
+
     order = get_object_or_404(Order, order_id=order_id)
     order_packages = list(OrderPackage.objects.filter(order=order).select_related('package'))
     
     if order.status == 'pending':
         order.start_collecting(request.user)
+    
+    # Get the list of packages for this order
+    node_order_package_dict = warehouse_graph.map_graph_nodes_to_orderpackage(order_packages)
         
     # Only compute TSP path if it hasn't been computed yet
     # TODO: this should be able to store multiple paths used to collect this order (this includes cases when one order needs to be stored on multiple pallets)
     if not order.collection_path:
         try:
-            # Get the list of packages for this order
-            node_order_package_dict = warehouse_graph.map_graph_nodes_to_orderpackage(order_packages)
 
-            tsp_order, full_path = warehouse_graph.find_shortest_collection_path(list(node_order_package_dict.keys()))
+            tsp_order = warehouse_graph.find_shortest_collection_path(list(node_order_package_dict.keys()))
 
             # Map graph nodes from tsp_order to OrderPackage ids
             temp_path_of_ids = [str(node_order_package_dict[node].id) for node in tsp_order if node in node_order_package_dict]
@@ -312,19 +324,16 @@ def collect_package(request, order_id):
             order.collection_path = temp_path_of_ids
             # order.collection_path = order.set_pallets(request.user, order.collection_path) # list of lists with packages to be placed on each pallet [[first pallet], [secon pallet], [...]]
 
+            order.graph_path = warehouse_graph.get_full_graph_path(tsp_order)
 
             # Reset current_collecting_index if the path has changed
             order.current_collecting_index = 0
 
             # Update fields in db
-            order.save(update_fields=["collection_path", "current_collecting_index"])
+            order.save(update_fields=["collection_path", "graph_path", "current_collecting_index"])
 
         except Exception as e:
-            # Fallback any errors
-            messages.error(request, f"An unexpected error occurred: {e}, cancelling collection process...")
-            with transaction.atomic():
-                order.cancel_collection(request.user)
-            return redirect('orders:order_detail', order_id=order.order_id)
+            _fallback_collection_error(e)
 
 
     # Get next item (OrderPackage object) to collect based on saved current_collecting_index
@@ -351,6 +360,35 @@ def collect_package(request, order_id):
             order.save(user=request.user)
         messages.info(request, "Order fully collected.")
         return redirect('orders:order_detail', order_id=order.order_id)
+    
+    # extract graph path segment from full path stored in collection_path (last collected node to the next package, displayed for user)
+    current_graph_segment = []
+    if order.graph_path and order.collection_path:
+        try:
+            current_id = order.current_collecting_index
+            # from order_package id get relative package’s graph node
+            next_graph_node = next(
+                node for node, order_package in node_order_package_dict.items()
+                if str(order_package.id) == order.collection_path[current_id]
+            )
+
+            # display pallet take or previous node as start_node in highlighted segment
+            if current_id == 0:
+                start_node = order.graph_path[0]
+            else:
+                prev_graph_node = next(
+                    node for node, order_package in node_order_package_dict.items()
+                    if str(order_package.id) == order.collection_path[current_id - 1]
+                )
+                start_node = prev_graph_node
+
+            # extract path segement from graph_path
+            start_node_id = order.graph_path.index(start_node)
+            end_node_id = order.graph_path.index(next_graph_node)
+            current_graph_segment = order.graph_path[start_node_id : end_node_id + 1]
+        except (IndexError, StopIteration, ValueError) as e:
+            current_graph_segment = []
+            _fallback_collection_error(e)
 
     if request.method == "POST":
         if 'package_collected' in request.POST:
@@ -366,11 +404,13 @@ def collect_package(request, order_id):
                 next_item.save(user=request.user)
                 order.save(user=request.user)
             return redirect('orders:collect_package', order_id=order_id)
+        
         elif 'cancel_collection' in request.POST:
             with transaction.atomic():
                 order.cancel_collection(request.user)
             messages.success(request, "Collection cancelled. Reservations cleared.")
             return redirect('orders:order_detail', order_id=order_id)
+        
         elif 'back_to_order' in request.POST:
             messages.info(request, "Returned to order details.")
             return redirect('orders:order_detail', order_id=order_id)
@@ -399,6 +439,14 @@ def collect_package(request, order_id):
     collected_count = sum(p.collected_quantity for p in order_packages_qs)
     total_count = sum(p.quantity for p in order_packages_qs)
 
+    try:
+        with open(settings.MAPPING_PATH, "r") as f:
+            saved_mapping = json.load(f)
+    except FileNotFoundError as e:
+        saved_mapping = "{}"
+        messages.error(request, "There was an issue loading collection path. Contact system administrator.")
+        _fallback_collection_error(e)
+
     return render(
         request,
         'orders/collect_package.html',
@@ -407,6 +455,10 @@ def collect_package(request, order_id):
             'package': next_item,
             'collected_count': collected_count,
             'total_count': total_count,
+            'mapping_json': json.dumps(saved_mapping.get("nodes", {})),
+            'graph_path_json': json.dumps(order.graph_path or []),
+            'saved_scale': saved_mapping.get("scale", 1.0),
+            'segment_path_json': json.dumps(current_graph_segment),
             'boxes_json': boxes_json,
             "PALLET_DIMS": settings.PALLET_DIMS,
         }

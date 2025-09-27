@@ -15,6 +15,8 @@
 
         <p>Progress: {{ collected_count }}/{{ total_count }} collected</p>
 
+        <button id="toggle-annotations">Hide Annotations</button>
+        
         <form method="post">
             {% csrf_token %}
             <button type="submit" name="back_to_order">Back to Order Detail</button>
@@ -22,12 +24,25 @@
             <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collection?')">Cancel Collection</button>
         </form>
 
+        <div id="warehouse">
+            <img id="warehouse-img" src="/media/warehouse_plan/warehouse_map_v2.png" alt="Warehouse Schema">
+            <svg id="edges"></svg>
+            <svg id="nodes"></svg>
+            <svg id="node-info"></svg>
+        </div>
+        
         <div id="pallet-view" 
             data-boxes='{{ boxes_json|safe }}'
             data-pallet-dims='{{ PALLET_DIMS|safe }}'>
         </div>
 
     </section>
+
+    <script type="application/json" id="mapping-data">{{ mapping_json|safe }}</script>
+    <script type="application/json" id="scale-data">{{ saved_scale|safe }}</script>
+    <script type="application/json" id="segment-data">{{ segment_path_json|safe }}</script>
+
+    <script type="module" src="{% static 'js/draw_collection_path.js' %}"></script>
 
     <script type="importmap">
         {
@@ -40,6 +55,5 @@
     <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.min.js"></script>
     
     <script type="module" src="{% static 'js/pallete_visualization.js' %}"></script>
-    
 {% endblock %}
 

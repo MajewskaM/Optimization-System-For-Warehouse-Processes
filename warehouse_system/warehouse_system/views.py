@@ -206,7 +206,7 @@ def upload_csv_data(request):
                                     quantity=row["quantity"],
                                     stock_limit=row["stock_limit"],
                                     location_shelf_number=row["location_shelf_number"],
-                                    location_position_number=row["location_position_number"],
+                                    location_position_package_number=row["location_position_package_number"],
                                     location_level=row["location_level"],
                                     weight=row["weight"],
                                     length=row["length"],
