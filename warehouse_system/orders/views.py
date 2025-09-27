@@ -324,8 +324,8 @@ def collect_package(request, order_id):
             order.collection_path = temp_path_of_ids
             # order.collection_path = order.set_pallets(request.user, order.collection_path) # list of lists with packages to be placed on each pallet [[first pallet], [secon pallet], [...]]
 
-            # order.graph_path = warehouse_graph.get_full_graph_path(tsp_order)
-            
+            order.graph_path = warehouse_graph.get_full_graph_path(tsp_order)
+
             # Reset current_collecting_index if the path has changed
             order.current_collecting_index = 0
 
