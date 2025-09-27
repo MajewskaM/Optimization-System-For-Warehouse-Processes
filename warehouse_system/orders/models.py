@@ -109,11 +109,12 @@ class Order(models.Model):
 
                 # reset colection flag
                 item.is_collected = False
-                item.collected_quantity = 0 #####################################################################333??????????????????
+                item.collected_quantity = 0
                 item.save(user=request_user)
             self.status = 'pending'
             self.current_collecting_index = 0
             self.collection_path = []
+            self.placements = []
             self.save(user=request_user)
 
     def delete(self, request_user=None,  hard_delete=False, using=None, keep_parents=False):
@@ -201,8 +202,9 @@ class Order(models.Model):
             placements_dict.append(pallet_dict)
             pallet_collection.append(collection_per_pallet)
 
-        self.placements = placements_dict
-        self.save(user=request_user)
+        with transaction.atomic():
+            self.placements = placements_dict
+            self.save(user=request_user)
         
         return pallet_collection
 
