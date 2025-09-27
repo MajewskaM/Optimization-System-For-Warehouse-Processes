@@ -150,7 +150,6 @@ def order_detail(request, order_id):
             with transaction.atomic():
                 order.delete(request.user)
             messages.success(request, "Order moved to bin.")
-            print(next_url)
             if url_has_allowed_host_and_scheme(next_url, allowed_hosts=None):
                 return redirect(next_url)
             return redirect('main_dashboard')
@@ -393,10 +392,7 @@ def collect_package(request, order_id):
     if request.method == "POST":
         if 'package_collected' in request.POST:
             with transaction.atomic():
-                print("clicked")
-                print(next_item.collected_quantity)
                 next_item.collected_quantity += 1
-                print(next_item.id, next_item.collected_quantity)
                 if next_item.collected_quantity >= next_item.quantity:
                     next_item.is_collected = True
                     order.current_collecting_index += 1 # current_collecting_index needs to indicate next package in a list

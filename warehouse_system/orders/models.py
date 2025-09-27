@@ -133,7 +133,6 @@ class Order(models.Model):
         self.save(user=request_user)
     
     def start_collecting(self, request_user):
-        print('start collet')
         if self.status != 'pending':
             raise ValidationError("Only pending orders can be collected.")
 
@@ -165,7 +164,8 @@ class Order(models.Model):
             for _ in range(order_package.quantity):
                 boxes.append(
                     pallet_packing.Box(
-                        order_package.package.length / 100,  # cm → m
+                        # change cm to m
+                        order_package.package.length / 100,
                         order_package.package.width / 100,
                         order_package.package.height / 100,
                         index=str(order_package.id),
