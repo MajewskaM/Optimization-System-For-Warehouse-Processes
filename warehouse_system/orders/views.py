@@ -150,7 +150,6 @@ def order_detail(request, order_id):
             with transaction.atomic():
                 order.delete(request.user)
             messages.success(request, "Order moved to bin.")
-            print(next_url)
             if url_has_allowed_host_and_scheme(next_url, allowed_hosts=None):
                 return redirect(next_url)
             return redirect('main_dashboard')
@@ -335,19 +334,18 @@ def collect_package(request, order_id):
         except Exception as e:
             _fallback_collection_error(e)
 
-
     # Get next item (OrderPackage object) to collect based on saved current_collecting_index
     try:
         next_op_id = order.collection_path[order.current_collecting_index]
         next_item = OrderPackage.objects.select_related("package").get(id=next_op_id)
     except (IndexError, OrderPackage.DoesNotExist):
         next_item = None
-    
+
+    all_order_packages = OrderPackage.objects.filter(id__in=order.collection_path).select_related("package")
+
     # All items from a list has been collected
     if not next_item:
         # get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
-        all_order_packages = OrderPackage.objects.filter(id__in=order.collection_path).select_related("package")
-
         with transaction.atomic():
             for item in all_order_packages:
                 package = item.package
@@ -361,45 +359,68 @@ def collect_package(request, order_id):
         messages.info(request, "Order fully collected.")
         return redirect('orders:order_detail', order_id=order.order_id)
     
-    # extract graph path segment from full path stored in collection_path (last collected node to the next package, displayed for user)
+    # determine if we should show path segement or package pallet packing to the user for this package
+    show_pallet = request.session.get(f"arrived_{order_id}", False)
     current_graph_segment = []
-    if order.graph_path and order.collection_path:
-        try:
-            current_id = order.current_collecting_index
-            # from order_package id get relative package’s graph node
-            next_graph_node = next(
-                node for node, order_package in node_order_package_dict.items()
-                if str(order_package.id) == order.collection_path[current_id]
-            )
+    boxes_to_render = []
 
-            # display pallet take or previous node as start_node in highlighted segment
-            if current_id == 0:
-                start_node = order.graph_path[0]
-            else:
-                prev_graph_node = next(
+    if not show_pallet:
+        # extract graph path segment from full path stored in collection_path (last collected node to the next package, displayed for user)
+        if order.graph_path and order.collection_path:
+            try:
+                current_id = order.current_collecting_index
+                # from order_package id get relative package’s graph node
+                next_graph_node = next(
                     node for node, order_package in node_order_package_dict.items()
-                    if str(order_package.id) == order.collection_path[current_id - 1]
+                    if str(order_package.id) == order.collection_path[current_id]
                 )
-                start_node = prev_graph_node
 
-            # extract path segement from graph_path
-            start_node_id = order.graph_path.index(start_node)
-            end_node_id = order.graph_path.index(next_graph_node)
-            current_graph_segment = order.graph_path[start_node_id : end_node_id + 1]
-        except (IndexError, StopIteration, ValueError) as e:
-            current_graph_segment = []
-            _fallback_collection_error(e)
+                # display pallet take or previous node as start_node in highlighted segment
+                if current_id == 0:
+                    start_node = order.graph_path[0]
+                else:
+                    prev_graph_node = next(
+                        node for node, order_package in node_order_package_dict.items()
+                        if str(order_package.id) == order.collection_path[current_id - 1]
+                    )
+                    start_node = prev_graph_node
+
+                # extract path segement from graph_path
+                start_node_id = order.graph_path.index(start_node)
+                end_node_id = order.graph_path.index(next_graph_node)
+                current_graph_segment = order.graph_path[start_node_id : end_node_id + 1]
+            except (IndexError, StopIteration, ValueError) as e:
+                current_graph_segment = []
+                _fallback_collection_error(e)
+    else:
+        collected_map = {str(op.id): op.collected_quantity for op in all_order_packages}
+        
+        next_rendered = False
+
+        for box in order.placements[0]["boxes"]:
+            pkg_id = box.get("package_index")
+            total_collected = collected_map.get(pkg_id, 0)
+
+            if total_collected > 0:
+                # already collected
+                boxes_to_render.append({**box, "color": "#888888", "opacity": 0.5, "border": "1px solid #555555"})
+                collected_map[pkg_id] -= 1
+            elif not next_rendered:
+                # to be collected in next 'move'
+                boxes_to_render.append({**box, "color": "#ff0000", "opacity": 1, "border": "1px solid #ff0000"})
+                next_rendered = True
+
+    collected_count = sum(p.collected_quantity for p in all_order_packages)
+    total_count = sum(p.quantity for p in all_order_packages)
 
     if request.method == "POST":
         if 'package_collected' in request.POST:
             with transaction.atomic():
-                print("clicked")
-                print(next_item.collected_quantity)
                 next_item.collected_quantity += 1
-                print(next_item.id, next_item.collected_quantity)
                 if next_item.collected_quantity >= next_item.quantity:
                     next_item.is_collected = True
                     order.current_collecting_index += 1 # current_collecting_index needs to indicate next package in a list
+                    request.session[f"arrived_{order_id}"] = False # indicate that user needs to go to new location
                     messages.success(request, "Package collected.")
                 next_item.save(user=request.user)
                 order.save(user=request.user)
@@ -408,36 +429,19 @@ def collect_package(request, order_id):
         elif 'cancel_collection' in request.POST:
             with transaction.atomic():
                 order.cancel_collection(request.user)
+            request.session[f"arrived_{order_id}"] = False # indicate that user needs to go to new location
             messages.success(request, "Collection cancelled. Reservations cleared.")
             return redirect('orders:order_detail', order_id=order_id)
         
         elif 'back_to_order' in request.POST:
             messages.info(request, "Returned to order details.")
+            request.session[f"arrived_{order_id}"] = False # indicate that user needs to go to new location
             return redirect('orders:order_detail', order_id=order_id)
-
-    order_packages_qs = OrderPackage.objects.filter(id__in=order.collection_path).select_related('package')
-    collected_map = {str(op.id): op.collected_quantity for op in order_packages_qs}
-    
-    boxes_to_render = []
-    next_rendered = False
-
-    for box in order.placements[0]["boxes"]:
-        pkg_id = box.get("package_index")
-        total_collected = collected_map.get(pkg_id, 0)
-
-        if total_collected > 0:
-            # already collected
-            boxes_to_render.append({**box, "color": "#888888", "opacity": 0.5, "border": "1px solid #555555"})
-            collected_map[pkg_id] -= 1
-        elif not next_rendered:
-            # to be collected in next 'move'
-            boxes_to_render.append({**box, "color": "#ff0000", "opacity": 1, "border": "1px solid #ff0000"})
-            next_rendered = True
-
-    boxes_json = json.dumps(boxes_to_render)
-
-    collected_count = sum(p.collected_quantity for p in order_packages_qs)
-    total_count = sum(p.quantity for p in order_packages_qs)
+        
+        # check if user confimed his location
+        elif "confirm_location" in request.POST:
+            request.session[f"arrived_{order_id}"] = True
+            return redirect("orders:collect_package", order_id=order_id)
 
     try:
         with open(settings.MAPPING_PATH, "r") as f:
@@ -459,8 +463,9 @@ def collect_package(request, order_id):
             'graph_path_json': json.dumps(order.graph_path or []),
             'saved_scale': saved_mapping.get("scale", 1.0),
             'segment_path_json': json.dumps(current_graph_segment),
-            'boxes_json': boxes_json,
-            "PALLET_DIMS": settings.PALLET_DIMS,
+            'boxes_json': json.dumps(boxes_to_render),
+            'PALLET_DIMS': json.dumps(settings.PALLET_DIMS),
+            "show_pallet": show_pallet,
         }
     )
 

@@ -109,11 +109,12 @@ class Order(models.Model):
 
                 # reset colection flag
                 item.is_collected = False
-                item.collected_quantity = 0 #####################################################################333??????????????????
+                item.collected_quantity = 0
                 item.save(user=request_user)
             self.status = 'pending'
             self.current_collecting_index = 0
             self.collection_path = []
+            self.placements = []
             self.save(user=request_user)
 
     def delete(self, request_user=None,  hard_delete=False, using=None, keep_parents=False):
@@ -133,7 +134,6 @@ class Order(models.Model):
         self.save(user=request_user)
     
     def start_collecting(self, request_user):
-        print('start collet')
         if self.status != 'pending':
             raise ValidationError("Only pending orders can be collected.")
 
@@ -165,7 +165,8 @@ class Order(models.Model):
             for _ in range(order_package.quantity):
                 boxes.append(
                     pallet_packing.Box(
-                        order_package.package.length / 100,  # cm → m
+                        # change cm to m
+                        order_package.package.length / 100,
                         order_package.package.width / 100,
                         order_package.package.height / 100,
                         index=str(order_package.id),
@@ -201,8 +202,9 @@ class Order(models.Model):
             placements_dict.append(pallet_dict)
             pallet_collection.append(collection_per_pallet)
 
-        self.placements = placements_dict
-        self.save(user=request_user)
+        with transaction.atomic():
+            self.placements = placements_dict
+            self.save(user=request_user)
         
         return pallet_collection
 
