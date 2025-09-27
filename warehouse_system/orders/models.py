@@ -5,6 +5,9 @@ from django.utils import timezone
 from packages.models import Package
 from django.db import transaction
 from django.core.exceptions import ValidationError
+from django.conf import settings
+import pallete_utils.pallete_packing as pallet_packing
+import json
 
 class Order(models.Model):
     
@@ -61,7 +64,9 @@ class Order(models.Model):
     collection_path = models.JSONField(default=list, blank=True)
     graph_path = models.JSONField(default=list, blank=True)
     # keep index of currently collecting package in current collection order 
-    current_collecting_index = models.PositiveIntegerField(default=0) 
+    current_collecting_index = models.PositiveIntegerField(default=0)
+
+    placements = models.JSONField(default=list, blank=True)
 
     
     def __str__(self):
@@ -104,6 +109,7 @@ class Order(models.Model):
 
                 # reset colection flag
                 item.is_collected = False
+                item.collected_quantity = 0 #####################################################################333??????????????????
                 item.save(user=request_user)
             self.status = 'pending'
             self.current_collecting_index = 0
@@ -141,6 +147,65 @@ class Order(models.Model):
         self.current_collecting_index = 0
         self.collection_path = []
         self.save(user=request_user)
+    
+    def set_pallets(self, request_user, given_collection_path):
+        pallet_dims = settings.PALLET_DIMS
+        voxel_size = settings.VOXELS_SIZE
+        boxes = []
+
+        ordered_packages = []
+        for op_id in given_collection_path:
+            try:
+                op = self.orderpackage_set.select_related("package").get(id=op_id)
+                ordered_packages.append(op)
+            except OrderPackage.DoesNotExist:
+                continue
+
+        for order_package in ordered_packages:
+            for _ in range(order_package.quantity):
+                boxes.append(
+                    pallet_packing.Box(
+                        order_package.package.length / 100,  # cm → m
+                        order_package.package.width / 100,
+                        order_package.package.height / 100,
+                        index=str(order_package.id),
+                    )
+                )
+
+        pallets = pallet_packing.pack_with_beam_max_fill(
+            pallet_dims, boxes, voxel_size,
+            beam_width=8, max_pos_per_orient=12, min_support=1.0,
+        )
+
+        placements_dict = []
+        pallet_collection = []
+        box_counter = 0
+        for pallet_id, pallet_placements in enumerate(pallets):
+            pallet_dict = {'pallet_id': pallet_id, 'boxes': []}
+            collection_per_pallet = []
+            for placement in pallet_placements:
+                box = placement.box
+                pallet_dict['boxes'].append({
+                    'unit_id': box_counter,
+                    'package_index': box.index,
+                    'x': float(placement.position[0]),
+                    'y': float(placement.position[1]),
+                    'z': float(placement.position[2]),
+                    'length': float(placement.orientation[0]),
+                    'width': float(placement.orientation[1]),
+                    'height': float(placement.orientation[2]),
+                })
+                box_counter += 1
+
+                collection_per_pallet.append(box.index)
+            placements_dict.append(pallet_dict)
+            pallet_collection.append(collection_per_pallet)
+
+        self.placements = placements_dict
+        self.save(user=request_user)
+        
+        return pallet_collection
+
 
     def assign_to_user(self, user, request_user=None):
         if self.status != 'pending':
@@ -173,6 +238,7 @@ class OrderPackage(models.Model):
     package = models.ForeignKey(Package, on_delete=models.CASCADE)
     quantity = models.PositiveIntegerField(default=1)
     is_collected = models.BooleanField(default=False)
+    collected_quantity = models.PositiveIntegerField(default=0)
     
     # to ensure that this combination is unique
     class Meta:

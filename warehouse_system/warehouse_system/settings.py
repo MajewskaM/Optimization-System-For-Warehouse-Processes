@@ -172,3 +172,7 @@ CONFIG_PATH = os.path.join(BASE_DIR, "warehouse_utils", "warehouse_graph_config.
 
 # Set path for mapping file
 MAPPING_PATH = os.path.join(BASE_DIR, "warehouse_utils", "warehouse_mapping.json")
+
+# Set default values for pallets
+PALLET_DIMS = (1.2, 0.8, 1.0)
+VOXELS_SIZE = 0.05
