@@ -1,8 +1,12 @@
-import math
 ## Graph & Algorithm libraries
 import networkx as nx
 import matplotlib.pyplot as plt
 from itertools import permutations, product
+import math
+
+# Loading saved file
+import os
+import json
 
 # Functions variables transparency
 from typing import Dict, List, Tuple, Any
@@ -182,7 +186,44 @@ class WarehouseGraph:
                             # check if we still should wait for second edge
                             if no_edges == 0: 
                                 break
+        
 
+        def _add_saved_weights() -> None:
+            """
+            If a mapping file exists and contains "edge_weights" filed, 
+            set those saved weights for edges that already exist in the graph
+            and currently have weight=None.
+            """
+
+            mapping_path = settings.MAPPING_PATH
+            if not os.path.isfile(mapping_path):
+                print(f"No saved weights added.")
+                return 
+
+            try:
+                with open(mapping_path, "r") as f:
+                    saved_mapping = json.load(f)
+            except Exception as error:
+                print(f"No saved weights added. Error with mapping file: {error}")
+                return
+            
+            edge_weights = saved_mapping.get("edge_weights", {})
+            if not edge_weights:
+                return
+
+            for edge, saved_weight in edge_weights.items():
+                try:
+                    n1, n2 = edge.split("||")
+                except ValueError:
+                    # skip malformed edges
+                    print(f"Weight for nodes: {n1}, {n2}, edge: {edge} is malformed and was not loaded from mapping file.")
+                    continue
+
+                # Only update if edge exists and weight is currently None
+                if self.graph.has_edge(n1, n2):
+                    current = self.graph[n1][n2].get("weight")
+                    if current is None:
+                        self.graph[n1][n2]["weight"] = saved_weight
 
         def _validate_created_nodes_edges() -> bool:
             """
@@ -331,6 +372,10 @@ class WarehouseGraph:
 
         # add extra edges to the graph based on user specifications in config file
         _add_extra_edges()
+
+        # add edges weight based on those saved in mapping file (if it exist)
+        # if some edges/nodes not exist (in case of any error) - weights won't be loaded
+        _add_saved_weights() 
 
     def map_graph_nodes_to_orderpackage(self, order_packages: List[OrderPackage]) -> Dict[str, OrderPackage]:
         """
