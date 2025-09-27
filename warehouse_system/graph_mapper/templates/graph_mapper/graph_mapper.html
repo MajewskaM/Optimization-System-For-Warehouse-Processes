@@ -27,9 +27,19 @@
             </button>
         </form>
 
-        <button type="button" id="auto-place-btn">
-            Auto-Place SLOT nodes (SLOT2...SLOTn)
-        </button>
+        <form method="post" action="{% url 'graph_mapper:place_remaining_slots' %}">
+            {% csrf_token %}
+            <button type="submit" id="auto-place-btn">
+                Auto-Place SLOT nodes (SLOT2...SLOTn)
+            </button>
+        </form>
+        
+        <form method="post" action="{% url 'graph_mapper:remove_additional_slots' %}">
+            {% csrf_token %}
+            <button type="submit" onclick="return confirm('Remove all additional slots?')">
+                Remove Additional Slots
+            </button>
+        </form>
 
         <form method="post" action="{% url 'graph_mapper:regenerate_weights' %}">
             {% csrf_token %}

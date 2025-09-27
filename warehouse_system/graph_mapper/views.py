@@ -15,7 +15,6 @@ INITIAL_POS_IMG = 0.25
 # Used to create nodes on a mapping view
 @staff_member_required
 def warehouse_mapper(request):
-    
     # Load saved mapping if exists
     try:
         with open(settings.MAPPING_PATH, "r") as file:
@@ -25,10 +24,26 @@ def warehouse_mapper(request):
 
     saved_nodes = saved_mapping.get("nodes", {})
 
-    nodes = {}
+    # determine if in saved file we have additional slots coords
+    additional_slots_placed = any(
+        data.get("type") == "aisle_slot" and data.get("slot") not in (1,settings.WAREHOUSE_MAX_POSITIONS) 
+        for data in saved_nodes.values()
+    )
 
+    nodes = {}
     for node_id, data in warehouse_graph.graph.nodes(data=True):
         node_type = data.get("type")
+        slot = data.get("slot")
+        aisle = data.get("aisle", None)
+        
+        # skip package nodes
+        if node_type == "package_position": continue
+
+        # do not include intermediate slot nodes
+        if not additional_slots_placed:
+            if node_type == "aisle_slot" and (slot != 1 and slot != settings.WAREHOUSE_MAX_POSITIONS):
+                continue
+
         saved_node = saved_nodes.get(node_id, {})
 
         # Load saved relative coordinates, scaled to current image size
@@ -40,9 +55,6 @@ def warehouse_mapper(request):
         if x_rel is None or y_rel is None:
             x_rel = INITIAL_POS_IMG
             y_rel = INITIAL_POS_IMG
-
-        slot = data.get("slot", 1)
-        aisle = data.get("aisle", None)
 
         # Prepare information about each node (initial or from saved file)
         nodes[node_id] = {
@@ -100,6 +112,105 @@ def save_mapping(request):
         
         return JsonResponse({"status": "ok"})
     return JsonResponse({"status": "error", "message": "Invalid request"}, status=400)
+
+@staff_member_required
+def place_remaining_slots(request):
+    if request.method == "POST":
+        try:
+            with open(settings.MAPPING_PATH) as f:
+                saved_mapping = json.load(f)
+        except FileNotFoundError:
+            messages.error(request, "Mapping file not found.")
+            return redirect("graph_mapper:warehouse_mapper")
+
+        saved_nodes = saved_mapping.get("nodes", {})
+        if not saved_nodes:
+            messages.error(request, "No nodes to update.")
+            return redirect("graph_mapper:warehouse_mapper")
+
+        # maximum number of slots per aisle
+        max_slot_num = settings.WAREHOUSE_MAX_POSITIONS
+
+        # use saved_mapping to get x/y coordinates of first and last slot node
+        # keep these nodes informations for each aisle
+        aisles = {}
+        for node, data in saved_nodes.items():
+            aisle = data.get("aisle")
+            aisles.setdefault(aisle, {})
+
+            if data.get("type") == "aisle_slot":
+                if data.get("slot") == 1:
+                    aisles[aisle]["slot1"] = {"id": node, **data}
+                if data.get("slot") == max_slot_num:
+                    aisles[aisle]["maxSlot"] = {"id": node, **data}
+
+        # add evenly spaced intermediate aisle_slot nodes
+        for aisle, info in aisles.items():
+            num_intermediate = info["maxSlot"].get("slot") - 2
+            if num_intermediate < 1:
+                continue
+            
+            # calculate coordinates offsets that need to be added to each intemediate node
+            dx = (info["maxSlot"]["x"] - info["slot1"]["x"]) / (num_intermediate + 1)
+            dy = (info["maxSlot"]["y"] - info["slot1"]["y"]) / (num_intermediate + 1)
+
+            for i in range(1, num_intermediate + 1):
+                slot_num = i + 1
+                intermediate_node = f"AISLE:{aisle}:SLOT{slot_num}"
+
+                # Get connections for this node from a graph
+                graph_connections = list(warehouse_graph.graph.successors(intermediate_node))
+
+                # add intermediate node information to saved_nodes
+                saved_nodes[intermediate_node] = {
+                    "x": info["slot1"]["x"] + dx * i,
+                    "y": info["slot1"]["y"] + dy * i,
+                    "type": "aisle_slot",
+                    "connections": graph_connections,
+                    "aisle": aisle,
+                    "slot": slot_num,
+                }
+
+        # save updated nodes to mapping file
+        saved_mapping["nodes"] = saved_nodes
+        with open(settings.MAPPING_PATH, "w") as f:
+            json.dump(saved_mapping, f, indent=2)
+
+        messages.success(request, "Intermediate slot nodes have been auto-placed.")
+    return redirect("graph_mapper:warehouse_mapper")
+
+@staff_member_required
+def remove_additional_slots(request):
+    if request.method == "POST":
+        try:
+            with open(settings.MAPPING_PATH) as f:
+                saved_mapping = json.load(f)
+        except FileNotFoundError:
+            messages.error(request, "Mapping file not found.")
+            return redirect("graph_mapper:warehouse_mapper")
+
+        nodes = saved_mapping.get("nodes", {})
+        if not nodes:
+            messages.info(request, "No nodes to remove.")
+            return redirect("graph_mapper:warehouse_mapper")
+
+        # chose nodes that needs to be removed from the saved mapping
+        # this includes auto-placed intermediate aisle_slot nodes (SLOT2 - SLOTn-1)
+        nodes_to_remove = [
+            node_id
+            for node_id, d in nodes.items()
+            if d.get("type") == "aisle_slot" and d.get("slot") not in (1,settings.WAREHOUSE_MAX_POSITIONS)
+        ]
+
+        nodes = {node : data for node, data in saved_mapping["nodes"].items() if node not in nodes_to_remove}
+
+        # save updated nodes to mapping file
+        saved_mapping["nodes"] = nodes
+        with open(settings.MAPPING_PATH, "w") as f:
+            json.dump(saved_mapping, f, indent=2)
+
+        messages.success(request, "Additional slots have been removed.")
+    return redirect("graph_mapper:warehouse_mapper")
 
 # Only authorized (admins) can enter this view
 # Used to reset saved mapping of a graph (by removing mapping file)
