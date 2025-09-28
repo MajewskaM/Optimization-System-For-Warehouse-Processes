@@ -407,47 +407,63 @@ class WarehouseGraph:
         return nodes_to_orderpackage
 
 
-    def find_shortest_collection_path(self, packages_nodes: List[str], start_node="PALLET:TAKE", end_node="PALLET:DROP"
-                                      ) -> List[str]:
+    def find_shortest_collection_path(self, packages_nodes: List[str], start_node="PALLET:TAKE", end_node="PALLET:DROP") -> List[str]:
         """
-        Compute the optimal path (using approximate TSP from NetworkX library) to collect all given packages in the graph.
-        Assumptions for this calculations:
-        - path should start at PALLET:TAKE and ends at PALLET:DROP nodes.
-        - path is calculated assuming we are able to collect all packages at once (put them on a one pallete).
+        Compute shortest (optimal) route that visits every package node exactly once, starting at 'start_node' and ending at 'end_node'.
+        It assumes that all given packages can be collected in a single trip (one pallet) and that the graph is connected.
 
         Main steps involve:
-        1. Compute a distance matrix of shortest paths between all nodes.
-        2. Solve the Traveling Salesman Problem (TSP) to minimize total travel.
-            Use nx.approximation.traveling_salesman_problem (fast heuristic).
-        This will require to explore local permutations of nodes in that path to check if multiple paths yield the same length.
+        1. Build a full distance matrix of shortest path lengths between all nodes of interest (start, all package nodes, and end) using 
+        Dijkstra's algorithm via 'networkx.shortest_path_length' funciton. In code - distance_matrix[x][y] is storing pairwise distances.
+        * These results are cached to avoid recomputation.
+
+        2. Two possible calculation strategies: 
+
+            1) If the number of package nodes <= 7: run an exact solution Traveling Salesman / Hamiltonian-path search:  
+                enumerate every permutation of the package nodes, sum the start - end distances, and return the minimum-cost tour.
+            2) If the number of package nodes > 7: run a greedy nearest-neighbor heuristic:  
+                repeatedly move from the current node to the closest unvisited package until all are visited, then append the end node.
+            
+            Remarks:
+            * Factorial cutoff of 7 is practical (7! = 5040 possible orders); 
+              computing distances for each (using 'permutations(packages_nodes)') is feasible in real time.
+            * For larger sets of nodes, brute-force is infeasible.
+            * Using 'greedy nearest-neighbor heuristic' does not guarantee optimality but provides a reasonable approximation efficiently.
 
         Args:
-            packages (list[Package]): List of Package model instances.
+            packages_nodes (List[str]): Node IDs for all package locations.
+            start_node (str): Starting node ID. Defaults to "PALLET:TAKE".
+            end_node   (str): Ending node ID. Defaults to "PALLET:DROP".
 
         Returns:
-            tsp_order (List[str]): List of node IDs that approximate the shortest route visiting all packages.
+            tsp_order (List[str]): Ordered list of node IDs giving the computed route.
 
         Raises:
-            ValueError: If some of the packages are not "reachable", meaning the node is a leaf.
+            ValueError: If some of the packages (nodes) are unreachable, meaning the node is a leaf.
 
         [References]
-        - https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.shortest_paths.generic.shortest_path_length.html#networkx.algorithms.shortest_paths.generic.shortest_path_length
-        - https://networkx.org/documentation/stable/reference/algorithms/approximation.html#module-networkx.algorithms.approximation.traveling_salesman
-        - https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.approximation.traveling_salesman.traveling_salesman_problem.html#networkx.algorithms.approximation.traveling_salesman.traveling_salesman_problem
-        - http://en.wikipedia.org/wiki/Travelling_salesman_problem
-
+        - Traveling Salesman Problem (overview) / Exact brute-force / Hamiltonian path / Greedy / Nearest-Neighbor Heuristic:
+          Baidoo, Evans & Oppong, Stephen. (2016). Solving the TSP using Traditional Computing Approach. 
+          International Journal of Computer Applications. 152. 13-19. 10.5120/ijca2016911906.
+          
+          https://www.researchgate.net/profile/Evans-Baidoo/publication/309224559
         """
 
         def _get_distance(node_a: str, node_b: str) -> float:
             """
-            Get the shortest path length between two nodes, caching results into the distance matrix to avoid recomputation.
+            Get the shortest path length between two nodes (using nx.shortest_path_length function with 'dijkstra' algorithm), 
+            caching results into the distance matrix to avoid recomputation.
+
+            [References]
+            - - https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.shortest_paths.generic.shortest_path_length.html#networkx.algorithms.shortest_paths.generic.shortest_path_length
+            
             """
             if node_a not in self._distance_matrix_cache:
                 self._distance_matrix_cache[node_a] = {}
 
             if node_b in self._distance_matrix_cache[node_a]:
                 return self._distance_matrix_cache[node_a][node_b]
-
+            
             if node_a == node_b:
                 distance = 0
             else:
@@ -456,37 +472,57 @@ class WarehouseGraph:
                 # Raise an exception if a node is unreachable (a leaf)
                 except nx.NetworkXNoPath:
                     raise ValueError(f"No path exists between nodes {node_a} and {node_b}. Warehouse graph is incomplete.")
-
-            # Save both directions
+            
+            # Save both directions to cache
             self._distance_matrix_cache[node_a][node_b] = distance
             if node_b not in self._distance_matrix_cache:
                 self._distance_matrix_cache[node_b] = {}
             self._distance_matrix_cache[node_b][node_a] = distance
-
+            
             return distance
-        
-        # Nodes to consider in TSP: packages only (start/end fixed)
-        nodes_to_visit = [start_node] + packages_nodes + [end_node]
+
+        # Include start and end for distance calculations
+        all_nodes = [start_node] + packages_nodes + [end_node]
 
         # Compute shortest paths between all pairs (distance matrix)
-        distance_matrix = {}
-        for x in nodes_to_visit:
-            distance_matrix[x] = {}
-            for y in nodes_to_visit:
-                distance_matrix[x][y] = _get_distance(x, y)
+        distance_matrix = {x: {y: _get_distance(x, y) for y in all_nodes} for x in all_nodes}
 
-
-        ### Returning only one path calculated by heuristics
-        # Use NetworkX’s approximation TSP solver
-        tsp_order = nx.approximation.traveling_salesman_problem(nx.Graph(distance_matrix), cycle=False, weight="weight", nodes=packages_nodes)
-        
-        # Full TSP path including start and end nodes
-        if tsp_order[0] != start_node:
-            tsp_order.insert(0, start_node)
-        if tsp_order[-1] != end_node:
-            tsp_order.append(end_node)
+        ### Optimization of path search algorithm
+        # Small number of packages: heuristic cutoff '7' - based on the factorial growth of permutations
+        # Brute-Force Traveling Salesman Path (Hamiltonian Path)
+        if len(packages_nodes) <= 7:
+            best_path = None
+            best_distance = float("inf")
             
+            # Exact TSP using permutations
+            for order in permutations(packages_nodes):
+                # Total distance: start + first package + ... + last package + end
+                distance = distance_matrix[start_node][order[0]]
+                for i in range(len(order) - 1):
+                    distance += distance_matrix[order[i]][order[i + 1]]
+                distance += distance_matrix[order[-1]][end_node]
+                if distance < best_distance:
+                    best_distance = distance
+                    best_path = order
+            tsp_order = [start_node] + list(best_path) + [end_node]
+
+        # Larger number of packages
+        # Greedy/Nearest Neighbor Heuristic - fast, not always optimal
+        else:
+            tsp_order = [start_node]
+            remaining = set(packages_nodes)
+            current = start_node
+
+            # Pick nearest remaining package until all nodes have been visited
+            while remaining:
+                next_node = min(remaining, key=lambda x: distance_matrix[current][x])
+                tsp_order.append(next_node)
+                remaining.remove(next_node)
+                current = next_node
+            tsp_order.append(end_node)
+
         return tsp_order
+
 
     def get_full_graph_path(self, tsp_order: List[str]) -> List[str]:
         """
