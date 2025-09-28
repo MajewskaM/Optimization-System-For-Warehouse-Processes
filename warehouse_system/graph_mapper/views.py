@@ -130,15 +130,14 @@ def place_remaining_slots(request):
 
         # maximum number of slots per aisle
         max_slot_num = settings.WAREHOUSE_MAX_POSITIONS
-
+        print(max_slot_num)
         # use saved_mapping to get x/y coordinates of first and last slot node
         # keep these nodes informations for each aisle
         aisles = {}
         for node, data in saved_nodes.items():
-            aisle = data.get("aisle")
-            aisles.setdefault(aisle, {})
-
             if data.get("type") == "aisle_slot":
+                aisle = data.get("aisle")
+                aisles.setdefault(aisle, {})
                 if data.get("slot") == 1:
                     aisles[aisle]["slot1"] = {"id": node, **data}
                 if data.get("slot") == max_slot_num:
@@ -146,6 +145,10 @@ def place_remaining_slots(request):
 
         # add evenly spaced intermediate aisle_slot nodes
         for aisle, info in aisles.items():
+            if "slot1" not in info or "maxSlot" not in info:
+                messages.warning(request, f"Aisle {aisle} missing first or last slot; skipping.")
+                continue
+
             num_intermediate = info["maxSlot"].get("slot") - 2
             if num_intermediate < 1:
                 continue
