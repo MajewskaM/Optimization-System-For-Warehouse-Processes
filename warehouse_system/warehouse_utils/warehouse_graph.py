@@ -409,48 +409,42 @@ class WarehouseGraph:
 
     def find_shortest_collection_path(self, packages_nodes: List[str], start_node="PALLET:TAKE", end_node="PALLET:DROP") -> List[str]:
         """
-        Compute the optimal path (using approximate TSP from NetworkX library) to collect all given packages in the graph.
-        Assumptions for this calculations:
-        - path should start at PALLET:TAKE and ends at PALLET:DROP nodes.
-        - path is calculated assuming we are able to collect all packages at once (put them on a one pallete).
+        Compute shortest (optimal) route that visits every package node exactly once, starting at 'start_node' and ending at 'end_node'.
+        It assumes that all given packages can be collected in a single trip (one pallet) and that the graph is connected.
 
         Main steps involve:
-        1. Compute a distance matrix of shortest paths between all nodes.
-        2. Solve the Traveling Salesman Problem (TSP) to minimize total travel.
-            Use nx.approximation.traveling_salesman_problem (fast heuristic).
-        This will require to explore local permutations of nodes in that path to check if multiple paths yield the same length.
+        1. Build a full distance matrix of shortest path lengths between all nodes of interest (start, all package nodes, and end) using 
+        Dijkstra's algorithm via 'networkx.shortest_path_length' funciton. In code - distance_matrix[x][y] is storing pairwise distances.
+        * These results are cached to avoid recomputation.
+
+        2. Two possible calculation strategies: 
+
+            1) If the number of package nodes <= 7: run an exact solution Traveling Salesman / Hamiltonian-path search:  
+                enumerate every permutation of the package nodes, sum the start - end distances, and return the minimum-cost tour.
+            2) If the number of package nodes > 7: run a greedy nearest-neighbor heuristic:  
+                repeatedly move from the current node to the closest unvisited package until all are visited, then append the end node.
+            
+            Remarks:
+            * Factorial cutoff of 7 is practical (7! = 5040 possible orders); 
+              computing distances for each (using 'permutations(packages_nodes)') is feasible in real time.
+            * For larger sets of nodes, brute-force is infeasible.
+            * Using 'greedy nearest-neighbor heuristic' does not guarantee optimality but provides a reasonable approximation efficiently.
 
         Args:
-            packages (list[Package]): List of Package model instances.
+            packages_nodes (List[str]): Node IDs for all package locations.
+            start_node (str): Starting node ID. Defaults to "PALLET:TAKE".
+            end_node   (str): Ending node ID. Defaults to "PALLET:DROP".
 
         Returns:
-            tsp_order (List[str]): List of node IDs that approximate the shortest route visiting all packages.
+            tsp_order (List[str]): Ordered list of node IDs giving the computed route.
 
         Raises:
-            ValueError: If some of the packages are not "reachable", meaning the node is a leaf.
+            ValueError: If some of the packages (nodes) are unreachable, meaning the node is a leaf.
 
         [References]
-        - http://en.wikipedia.org/wiki/Travelling_salesman_problem
-        - Cormen, T. H., Leiserson, C. E., Rivest, R. L., & Stein, C. (2009). Introduction to Algorithms (3rd ed.). MIT Press (Section 25. All-Pairs Shortest Paths)
-            - https://www.cs.mcgill.ca/~akroit/math/compsci/Cormen%20Introduction%20to%20Algorithms.pdf
-            - Explains precomputing distances (e.g., using adjacency matrices - in code - distance_matrix[x][y] storing pairwise distances).
-        - Exact solution to TSP using permutations of all nodes (excluding start/end).
-            - Factorial cutoff of 7 is practical (7! = 5040 possible orders); computing distances for each (using 'permutations(packages_nodes)') is feasible in real time.
-            - This implements the Hamiltonian path problem, finding the path visiting all nodes exactly once with minimum total distance.
-            - https://en.wikipedia.org/wiki/Travelling_salesman_problem
-            - https://www.researchgate.net/profile/Evans-Baidoo/publication/309224559_Solving_the_TSP_using_Traditional_Computing_Approach/links/58066b6408ae5ad188166189/Solving-the-TSP-using-Traditional-Computing-Approach.pdf
-
-        - Greedy / Nearest-Neighbor Heuristic for larger packages:
-            - For larger sets of nodes, brute-force is infeasible.
-            - https://en.wikipedia.org/wiki/Nearest_neighbour_algorithm
-            - Ejim, S. (2016, September). Implementation of Greedy Algorithm in Travel Salesman Problem.
-                ResearchGate:
-                https://www.researchgate.net/publication/307856959_Implementation_of_Greedy_Algorithm_in_Travel_Salesman_Problem
-            - The nearest-neighbor heuristic chooses the closest unvisited node at each step.
-            - This does not guarantee optimality but provides a reasonable approximation efficiently.
-            - could be improved: 
-                https://www.researchgate.net/publication/379437171_Improvement_of_the_Nearest_Neighbor_Heuristic_Search_Algorithm_for_Traveling_Salesman_Problem
-                https://www.tandfonline.com/doi/epdf/10.1080/25765299.2019.1615172?needAccess=true
+        - Traveling Salesman Problem (overview) / Exact brute-force / Hamiltonian path / Greedy / Nearest-Neighbor Heuristic:
+          Evans Baidoo et al., "Solving the TSP using Traditional Computing Approach"
+          https://www.researchgate.net/profile/Evans-Baidoo/publication/309224559
         """
 
         def _get_distance(node_a: str, node_b: str) -> float:
