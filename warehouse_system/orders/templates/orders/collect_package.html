@@ -14,9 +14,13 @@
             <button type="submit" name="back_to_order">Back to Order Detail</button>
             <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collection?')">Cancel Collection</button>
         </form>
-        {% if not show_pallet %}
-            <h3>Go to package location</h3>
-            <p>Location: {{ package.package.location }}</p>
+        {% if not arrived_at_location %}
+            {% if package.package.location %}
+                <h3>Go to package location</h3>
+                <p>Location: {{ package.package.location }}</p>
+            {% else %}
+                <h3>Go to PALLET DROP location</h3>
+            {% endif %}
             <button id="toggle-annotations">Hide Annotations</button>
             <div id="warehouse">
                 <img id="warehouse-img" src="/media/warehouse_plan/warehouse_plan.png" alt="Warehouse Schema">
