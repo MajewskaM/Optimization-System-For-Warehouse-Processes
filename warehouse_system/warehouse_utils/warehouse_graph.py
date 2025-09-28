@@ -443,7 +443,9 @@ class WarehouseGraph:
 
         [References]
         - Traveling Salesman Problem (overview) / Exact brute-force / Hamiltonian path / Greedy / Nearest-Neighbor Heuristic:
-          Evans Baidoo et al., "Solving the TSP using Traditional Computing Approach"
+          Baidoo, Evans & Oppong, Stephen. (2016). Solving the TSP using Traditional Computing Approach. 
+          International Journal of Computer Applications. 152. 13-19. 10.5120/ijca2016911906.
+          
           https://www.researchgate.net/profile/Evans-Baidoo/publication/309224559
         """
 
