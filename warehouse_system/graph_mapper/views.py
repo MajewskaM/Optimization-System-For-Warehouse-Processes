@@ -244,10 +244,12 @@ def regenerate_weights(request):
         if not node: 
             return None
         x, y = node.get("x"), node.get("y")
-        scale_to_units = settings.WEIGHTS_SCALE_TO_UNITS
-        # safely return None if any of the coords not exist
-        return None if x is None or y is None else (x * scale_to_units, y * scale_to_units)
 
+        # safely return None if any of the coords not exist
+        if x is None or y is None:
+            return None
+        return (x * settings.WAREHOUSE_PLAN_WIDTH_M, y * settings.WAREHOUSE_PLAN_HEIGHT_M)
+    
     edge_weights = saved_mapping.get("edge_weights", {})
 
     # before 'new' weights generation, set all previous weights to its defaults (based on values from config file)
