@@ -130,15 +130,14 @@ def place_remaining_slots(request):
 
         # maximum number of slots per aisle
         max_slot_num = settings.WAREHOUSE_MAX_POSITIONS
-
+        print(max_slot_num)
         # use saved_mapping to get x/y coordinates of first and last slot node
         # keep these nodes informations for each aisle
         aisles = {}
         for node, data in saved_nodes.items():
-            aisle = data.get("aisle")
-            aisles.setdefault(aisle, {})
-
             if data.get("type") == "aisle_slot":
+                aisle = data.get("aisle")
+                aisles.setdefault(aisle, {})
                 if data.get("slot") == 1:
                     aisles[aisle]["slot1"] = {"id": node, **data}
                 if data.get("slot") == max_slot_num:
@@ -146,6 +145,10 @@ def place_remaining_slots(request):
 
         # add evenly spaced intermediate aisle_slot nodes
         for aisle, info in aisles.items():
+            if "slot1" not in info or "maxSlot" not in info:
+                messages.warning(request, f"Aisle {aisle} missing first or last slot; skipping.")
+                continue
+
             num_intermediate = info["maxSlot"].get("slot") - 2
             if num_intermediate < 1:
                 continue
@@ -244,10 +247,12 @@ def regenerate_weights(request):
         if not node: 
             return None
         x, y = node.get("x"), node.get("y")
-        scale_to_units = settings.WEIGHTS_SCALE_TO_UNITS
-        # safely return None if any of the coords not exist
-        return None if x is None or y is None else (x * scale_to_units, y * scale_to_units)
 
+        # safely return None if any of the coords not exist
+        if x is None or y is None:
+            return None
+        return (x * settings.WAREHOUSE_PLAN_WIDTH_M, y * settings.WAREHOUSE_PLAN_HEIGHT_M)
+    
     edge_weights = saved_mapping.get("edge_weights", {})
 
     # before 'new' weights generation, set all previous weights to its defaults (based on values from config file)
