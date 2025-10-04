@@ -16,7 +16,6 @@ class Order(models.Model):
             ("delete_order_soft", "Can delete (move order to bin)"),
             ("delete_order_permanently", "Can delete order permanently"),
             ("assign_order", "Can assign/unassign users to order"),
-            ("edit_order", "Can edit order"),
             ("restore_order", "Can restore order"),
             ("clone_order", "Can clone order"),
             ("can_upload_orders_csv", "Can upload orders in csv"),

@@ -32,6 +32,18 @@ def create_roles(sender, app_config, **kwargs):
     change_package_perm = Permission.objects.get(codename="change_package", content_type=package_ct)
     view_package_perm = Permission.objects.get(codename="view_package", content_type=package_ct)
 
+    package_permissions = [
+        "delete_package_soft", "delete_package_permanently", "restore_package", "can_upload_packages_csv"
+    ]
+
+    package_custom_permissions = []
+    for codename in package_permissions:
+        try:
+            package_custom_permissions.append(Permission.objects.get(codename=codename, content_type=package_ct))
+        except Permission.DoesNotExist:
+            # Problem during system migration, inform in case permissions not created yet
+            print(f"Permission {codename} not found in DB.")
+
     # Orders
     add_order_perm = Permission.objects.get(codename="add_order", content_type=order_ct)
     change_order_perm = Permission.objects.get(codename="change_order", content_type=order_ct)
@@ -42,9 +54,6 @@ def create_roles(sender, app_config, **kwargs):
         "cancel_order", "delete_order_soft", "delete_order_permanently", "assign_order", "restore_order","clone_order", "can_upload_orders_csv"
     ]
 
-    # Bin
-    use_bin_perm = Permission.objects.get(codename="can_use_bin", content_type=bin_ct)
-
     order_custom_permissions = []
     for codename in order_permissions:
         try:
@@ -53,11 +62,16 @@ def create_roles(sender, app_config, **kwargs):
             # Problem during system migration, inform in case permissions not created yet
             print(f"Permission {codename} not found in DB.")
 
+    # Bin
+    use_bin_perm = Permission.objects.get(codename="can_use_bin", content_type=bin_ct)
+
+    # add created permissions to permission groups
     manager_group.permissions.add(
         add_order_perm, change_order_perm, view_order_perm,
         add_package_perm, change_package_perm, view_package_perm,
         use_bin_perm,
-        *order_custom_permissions
+        *order_custom_permissions,
+        *package_custom_permissions
     )
     
     employee_group.permissions.add(view_order_perm, view_package_perm)

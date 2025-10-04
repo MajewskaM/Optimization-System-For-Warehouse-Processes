@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from .models import Order, OrderPackage, Package
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from . import forms
 from django.db import transaction
 from django.contrib import messages
@@ -139,13 +139,8 @@ def order_detail(request, order_id):
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'edit_order' in request.POST:
-            # check if user has adequate permissions
-            if not request.user.has_perm("user.change_order"):
-                messages.error(request, "You do not have permission to edit orders.")
-                return redirect("orders:order_detail", order_id=order.order_id)
-            
-            if order_id:
-                return redirect("orders:order_edit", order_id=order_id)
+            # permissions are checked at view level
+            return redirect("orders:order_edit", order_id=order_id)
             
         if 'reopen_order' in request.POST:
             with transaction.atomic():
@@ -300,7 +295,7 @@ def order_new(request):
     return render(request, 'orders/order_new.html', { 'form' : form, 'formset' : formset})
 
 @login_required(login_url="/users/login/")
-@permission_required_message("orders.edit_order", redirect_url="orders:order_detail")
+@permission_required_message("orders.change_order", redirect_url="orders:order_detail")
 def order_edit(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
 

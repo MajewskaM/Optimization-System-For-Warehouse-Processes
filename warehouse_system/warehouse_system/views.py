@@ -186,6 +186,7 @@ def main_dashboard(request):
 
 @login_required(login_url="/users/login/")
 @permission_required_message("orders.can_upload_orders_csv", redirect_url="main_dashboard")
+@permission_required_message("orders.can_upload_packages_csv", redirect_url="main_dashboard")
 def upload_csv_data(request):
     if request.method == "POST":
         form = CsvUploadForm(request.POST, request.FILES)

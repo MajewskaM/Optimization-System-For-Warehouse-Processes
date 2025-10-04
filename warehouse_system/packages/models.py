@@ -15,6 +15,12 @@ class Package(models.Model):
             "location_position_package_number",
             "location_level",
         )
+        permissions = [
+            ("delete_package_soft", "Can delete (move package to bin)"),
+            ("delete_package_permanently", "Can delete package permanently"),
+            ("restore_package", "Can restore package"),
+            ("can_upload_packages_csv", "Can upload orders in csv"),
+        ]
 
     package_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=255)
