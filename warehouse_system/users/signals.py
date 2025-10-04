@@ -36,7 +36,7 @@ def create_roles(sender, **kwargs):
 
         manager_group.permissions.add(
             add_order_perm, change_order_perm, view_order_perm,
-            add_package_perm, change_package_perm, view_package_perm
+            add_package_perm, change_package_perm, view_package_perm,
         )
-        employee_group.permissions.add(view_order_perm)
+        employee_group.permissions.add(view_order_perm, view_package_perm)
 

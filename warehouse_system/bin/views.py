@@ -1,4 +1,4 @@
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from orders.models import Order, Package
@@ -9,7 +9,15 @@ from operator import itemgetter
 from django.db import transaction
 from django.contrib.auth.models import User
 
+def staff_or_manager(user):
+    return user.is_staff or user.groups.filter(name="Managers").exists()
+
+def no_permission(request):
+    messages.error(request, "You do not have permission to objects bin.")
+    return redirect('main_dashboard')
+
 @login_required(login_url="/users/login/")
+@user_passes_test(staff_or_manager, login_url="bin:no_permission")
 def bin(request):
     orders_filter = Order.deleted().order_by("-deleted_at")
     package_filter = Package.deleted().order_by("-deleted_at")
@@ -135,6 +143,11 @@ def bin(request):
             return redirect("bin:deleted_items")
         
         if 'delete_object_permanently_selected' in request.POST:
+            # check if user have adequate permissions
+            if not request.user.groups.filter(name="Managers").exists():
+                messages.error(request, "You do not have permission to delete objects permanently.")
+                return redirect("bin:deleted_items")
+
             selected = request.POST.getlist("selected_objects")
             deleted_count = 0
             for object in selected:
@@ -184,6 +197,11 @@ def bin(request):
             return redirect('bin:deleted_items')
     
         if 'confirm_bulk_delete' in request.POST:
+            # check if user have adequate permissions
+            if not request.user.groups.filter(name="Managers").exists():
+                messages.error(request, "You do not have permission to delete objects permanently.")
+                return redirect("bin:deleted_items")
+            
             if request.POST.get("confirm_bulk_delete") == "yes":
                 count_orders = old_orders.count()
                 count_packages = old_packages.count()
