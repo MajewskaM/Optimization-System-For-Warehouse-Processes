@@ -36,11 +36,11 @@ light.position.set(5, 5, 5);
 scene.add(light);
 
 const [length, width, height] = PALLET_DIMS;
-const palletGeometry = new THREE.BoxGeometry(length, width, height);
+const palletGeometry = new THREE.BoxGeometry(length, height, width);
 const palletMaterial = new THREE.MeshBasicMaterial({ color: 0x999999, wireframe: true });
 const palletMesh = new THREE.Mesh(palletGeometry, palletMaterial);
 
-palletMesh.position.set(length/2, width/2, height/2);
+palletMesh.position.set(length/2, height/2, width/2);
 scene.add(palletMesh);
 
 function renderBox(box) {

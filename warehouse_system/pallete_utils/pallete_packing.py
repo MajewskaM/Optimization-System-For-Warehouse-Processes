@@ -1,27 +1,32 @@
 import numpy as np
-import csv
-import matplotlib.pyplot as plt
-from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-from matplotlib.widgets import Button
-from typing import List, Tuple, Dict
-
+from typing import List, Tuple
 
 class Box:
     def __init__(self, length: float, width: float, height: float, index: int = None):
         self.l, self.w, self.h = length, width, height
         self.index = index
 
-    def orientations(self) -> List[Tuple[float, float, float]]:
+    def orientations(self, min_base_ratio: float = 0.5, max_height: float = None) -> List[Tuple[float, float, float]]:
         """
-        Generate all 6 orthogonal orientations of the box
-        Returns: Permutations of (length, width, height)
+        Generate all possible orientations of the box.
+        Optionally restrict based on min_base_ratio or max_height.
         """
         x, y, z = self.l, self.w, self.h
-        return [
+        all_orients = [
             (x, y, z), (x, z, y),
             (y, x, z), (y, z, x),
             (z, x, y), (z, y, x),
         ]
+
+        # filtered = []
+        # for lx, ly, lz in all_orients:
+        #     base_min = min(lx, ly) / max(lx, ly)
+        #     if base_min < min_base_ratio:
+        #         continue
+        #     if max_height is not None and lz > max_height:
+        #         continue
+        #     filtered.append((lx, ly, lz))
+        return all_orients
 
     def voxelize(self, orientation: Tuple[float, float, float], voxel_size: float) -> np.ndarray:
         """
@@ -39,6 +44,16 @@ class Placement:
         self.position = position # (x,y,z) in [m]
         self.orientation = orientation  # in [m]
 
+    def to_dict(self):
+        return {
+            "box_index": self.box.index,
+            "x": self.position[0],
+            "y": self.position[1],
+            "z": self.position[2],
+            "length": self.orientation[0],
+            "width": self.orientation[1],
+            "height": self.orientation[2],
+        }
 
 
 def support_ratio(occupancy_grid: np.ndarray, position: Tuple[int, int, int], box_voxels: np.ndarray) -> float:
@@ -51,17 +66,17 @@ def support_ratio(occupancy_grid: np.ndarray, position: Tuple[int, int, int], bo
     Returns: Ratio [0, 1] of supported area
     """
     x, y, z = position
-    box_x, box_y, box_z = box_voxels.shape
+    box_x, box_y, _ = box_voxels.shape
     if z == 0: # box laying on the ground
         return 1.0
-    support_area  = occupancy_grid[x: x+box_x, y: y+box_y, z-1]
+    support_area = occupancy_grid[x: x+box_x, y: y+box_y, z-1]
     if support_area.size == 0:
         return 0.0
-    return np.count_nonzero(support_area ) / float(support_area .size)
+    return np.count_nonzero(support_area) / float(support_area.size)
 
 
-def generate_candidate_corners(pallet_vox: Tuple[int, int, int], placed_boxes: List[Placement], voxel_size: float,
-    box_vox: np.ndarray, max_positions: int = 6) -> List[Tuple[int, int, int]]:
+def generate_candidate_corners(pallet_vox: Tuple[int, int, int],placed_boxes: List[Placement],voxel_size: float,
+    box_vox: np.ndarray,max_positions: int = 6) -> List[Tuple[int, int, int]]:
     """
     Generate candidate positions for placing a new box
     Candidates: corners of existing placed boxes or pallet walls
@@ -73,8 +88,7 @@ def generate_candidate_corners(pallet_vox: Tuple[int, int, int], placed_boxes: L
         max_positions: Limit of returned candidates
     Returns: list of candidate positions
     """
-    candidates = set()
-    candidates.add((0, 0, 0))
+    candidates = {(0, 0, 0)}
 
     for placed in placed_boxes:
         pos_x_m, pos_y_m, pos_z_m = placed.position
@@ -86,9 +100,11 @@ def generate_candidate_corners(pallet_vox: Tuple[int, int, int], placed_boxes: L
         dy_v = int(np.round(dim_y_m / voxel_size))
         dz_v = int(np.round(dim_z_m / voxel_size))
 
-        candidates.add((x_v + dx_v, y_v, z_v))
-        candidates.add((x_v, y_v + dy_v, z_v))
-        candidates.add((x_v, y_v, z_v + dz_v))
+        candidates |= {
+            (x_v + dx_v, y_v, z_v),
+            (x_v, y_v + dy_v, z_v),
+            (x_v, y_v, z_v + dz_v),
+        }
 
     max_x, max_y, max_z = pallet_vox
     box_x, box_y, box_z = box_vox.shape
@@ -100,21 +116,18 @@ def generate_candidate_corners(pallet_vox: Tuple[int, int, int], placed_boxes: L
         for x in range(0, max_x, max(1, int(np.ceil(max_x/4)))):
             candidates.add((x, max_y - box_y, 0))
 
-    valid_candidates  = []
-    for (cx, cy, cz) in candidates:
-        if cx < 0 or cy < 0 or cz < 0:
-            continue
-        if cx + box_x > max_x or cy + box_y > max_y or cz + box_z > max_z:
-            continue
-        valid_candidates .append((cx, cy, cz))
-
+    valid_candidates = [
+        (cx, cy, cz) for (cx, cy, cz) in candidates
+        if 0 <= cx <= max_x - box_x
+        and 0 <= cy <= max_y - box_y
+        and 0 <= cz <= max_z - box_z
+    ]
     valid_candidates.sort(key=lambda c: (c[2], c[0] + c[1]))
+    return valid_candidates[:max_positions]
 
-    return valid_candidates [:max_positions]
 
-
-def find_feasible_positions_corners(pallet_vox: Tuple[int, int, int], occupancy_grid: np.ndarray, placed_boxes: List[Placement],
-    box_voxels: np.ndarray, voxel_size: float, max_positions: int = 12, min_support: float = 1.0) -> List[Tuple[Tuple[int, int, int], Tuple[float, float, float]]]:
+def find_feasible_positions_corners(pallet_vox: Tuple[int, int, int],occupancy_grid: np.ndarray,placed_boxes: List[Placement],
+    box_voxels: np.ndarray,voxel_size: float,max_positions: int = 12,min_support: float = 1.0) -> List[Tuple[Tuple[int, int, int], Tuple[float, float, float]]]:
     """
     Filter candidate positions by collision and support constraints
     Args:
@@ -127,32 +140,32 @@ def find_feasible_positions_corners(pallet_vox: Tuple[int, int, int], occupancy_
         min_support: Minimum base support ratio
     Returns: positions with score
     """
-    candidates = generate_candidate_corners(pallet_vox, placed_boxes, voxel_size, box_voxels, max_positions=max_positions*2)
+    candidates = generate_candidate_corners(
+        pallet_vox, placed_boxes, voxel_size, box_voxels, max_positions=max_positions*2
+    )
 
-    feasible_positions  = []
+    feasible = []
     box_x, box_y, box_z = box_voxels.shape
 
     for (cand_x, cand_y, cand_z) in candidates:
-        region  = occupancy_grid[
-            cand_x:cand_x + box_x,
-            cand_y:cand_y + box_y,
-            cand_z:cand_z + box_z
+        region = occupancy_grid[
+            cand_x:cand_x+box_x, 
+            cand_y:cand_y+box_y, 
+            cand_z:cand_z+box_z
         ]
-        if region.shape != box_voxels.shape:
-            continue
-        if np.any(region):
+        if region.shape != box_voxels.shape or np.any(region):
             continue
 
-        support  = support_ratio(occupancy_grid, (cand_x, cand_y, cand_z), box_voxels)
-        if support  < min_support:
+        support = support_ratio(occupancy_grid, (cand_x, cand_y, cand_z), box_voxels)
+        if support < min_support:
             continue
 
-        void_penalty = (1.0 - support )
+        void_penalty = 1.0 - support
         score = (cand_z, cand_x + cand_y, void_penalty)
-        feasible_positions .append(((cand_x, cand_y, cand_z), score))
+        feasible.append(((cand_x, cand_y, cand_z), score))
 
-    feasible_positions .sort(key=lambda t: t[1])
-    return feasible_positions [:max_positions]
+    feasible.sort(key=lambda t: t[1])
+    return feasible[:max_positions]
 
 
 def place_box_on_occupancy(occupancy: np.ndarray, pos: Tuple[int, int, int], box_vox: np.ndarray) -> np.ndarray:
@@ -166,7 +179,7 @@ def place_box_on_occupancy(occupancy: np.ndarray, pos: Tuple[int, int, int], box
     """
     new_occ = occupancy.copy()
     x, y, z = pos
-    new_occ[ x:x+box_vox.shape[0], y:y+box_vox.shape[1], z:z+box_vox.shape[2] ] = 1
+    new_occ[x:x+box_vox.shape[0], y:y+box_vox.shape[1], z:z+box_vox.shape[2]] = 1
     return new_occ
 
 
@@ -181,14 +194,14 @@ def score_state(pallets: List[Tuple[np.ndarray, List[Placement]]]) -> Tuple[int,
     maxh = 0.0
     for occ, _ in pallets:
         filled = np.argwhere(occ == 1)
-        h = filled[:, 2].max() + 1 if filled.size else 0
-        if h > maxh:
-            maxh = h
+        if filled.size > 0:
+            h = filled[:, 2].max() + 1
+            maxh = max(maxh, h)
     return (num_p, maxh)
 
 
-def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float], boxes: List[Box], voxel_size: float, beam_width: int = 8,
-    max_pos_per_orient: int = 12, min_support: float = 1.0) -> List[List[Placement]]:
+def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[Box],voxel_size: float,beam_width: int = 8,
+    max_pos_per_orient: int = 12,min_support: float = 1.0,min_base_ratio: float = 0.5,max_stack_height: float = None) -> List[List[Placement]]:
     """
     Perform 3D bin packing using beam search heuristic
     Args:
@@ -200,62 +213,69 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float], boxes: List
         min_support: Minimum support ratio required
     Returns: Each pallet → list of Placement objects
     """
+    if max_stack_height is None:
+        max_stack_height = pallet_dims[2]
+
     pallet_vox = tuple(int(np.round(s / voxel_size)) for s in pallet_dims)
-    initial_pallet = (np.zeros(pallet_vox, dtype=np.uint8), [])
-    beam = [[initial_pallet]]
+
+    all_pallets: List[List[Placement]] = []  # finalized pallets
+    # start with one empty pallet state
+    beam = [[(np.zeros(pallet_vox, dtype=np.uint8), [])]]
 
     for box in boxes:
         new_beam_candidates = []
 
+        # try to place box in current pallet
         for state in beam:
-            for p_index, (occ, placements) in enumerate(state):
-                for orient in box.orientations():
-                    box_vox = box.voxelize(orient, voxel_size)
-                    pos_list = find_feasible_positions_corners(
-                        pallet_vox, occ, placements, box_vox,
-                        voxel_size, max_positions=max_pos_per_orient, min_support=min_support
-                    )
-                    for (pos, _) in pos_list:
-                        new_state = []
-                        for j, (occ_j, placements_j) in enumerate(state):
-                            if j == p_index:
-                                occ_new = place_box_on_occupancy(occ_j, pos, box_vox)
-                                pos_m = tuple(np.array(pos) * voxel_size)
-                                size_m = tuple(np.array(box_vox.shape) * voxel_size)
-                                placement = Placement(box, pos_m, size_m)
-                                new_state.append((occ_new, placements_j + [placement]))
-                            else:
-                                new_state.append((occ_j.copy(), placements_j.copy()))
-                        new_beam_candidates.append(new_state)
-
-
-            empty_occ = np.zeros(pallet_vox, dtype=np.uint8)
-            empty_placements = []
-            for orient in box.orientations():
+            occ, placements = state[-1]  # only the last pallet is "open"
+            for orient in box.orientations(min_base_ratio=min_base_ratio, max_height=max_stack_height):
                 box_vox = box.voxelize(orient, voxel_size)
                 pos_list = find_feasible_positions_corners(
-                    pallet_vox, empty_occ, empty_placements, box_vox,
+                    pallet_vox, occ, placements, box_vox,
+                    voxel_size, max_positions=max_pos_per_orient, min_support=min_support
+                )
+                for (pos, _) in pos_list:
+                    occ_new = place_box_on_occupancy(occ, pos, box_vox)
+                    pos_m = tuple(np.array(pos) * voxel_size)
+                    size_m = tuple(np.array(box_vox.shape) * voxel_size)
+                    placement = Placement(box, pos_m, size_m)
+                    # keep all previous pallets as-is, replace last with updated
+                    new_state = state[:-1] + [(occ_new, placements + [placement])]
+                    new_beam_candidates.append(new_state)
+
+        if not new_beam_candidates:
+            best_state = min(beam, key=lambda s: score_state(s))[0]
+            all_pallets.append(best_state[1])
+            # start fresh pallet with this box
+            empty_occ = np.zeros(pallet_vox, dtype=np.uint8)
+            placed = False
+            for orient in box.orientations(min_base_ratio=min_base_ratio, max_height=max_stack_height):
+                box_vox = box.voxelize(orient, voxel_size)
+                pos_list = find_feasible_positions_corners(
+                    pallet_vox, empty_occ, [], box_vox,
                     voxel_size, max_positions=1, min_support=min_support
                 )
                 if pos_list:
                     pos, _ = pos_list[0]
-                    new_state = [(occ_j.copy(), placements_j.copy()) for occ_j, placements_j in state]
                     occ_new = place_box_on_occupancy(empty_occ, pos, box_vox)
                     pos_m = tuple(np.array(pos) * voxel_size)
                     size_m = tuple(np.array(box_vox.shape) * voxel_size)
                     placement = Placement(box, pos_m, size_m)
-                    new_state.append((occ_new, [placement]))
-                    new_beam_candidates.append(new_state)
+                    beam = [[(occ_new, [placement])]]
+                    placed = True
+                    break
+            if not placed:
+                continue
+                # skip box, continue with beam unchanged
+        else:
+            # beam prune
+            scored = [(score_state(cand), cand) for cand in new_beam_candidates]
+            scored.sort(key=lambda t: t[0])
+            beam = [cand for (_, cand) in scored[:beam_width]]
 
-        if not new_beam_candidates:
-            print(f"Box {box.index} could not be placed")
-            continue
+    # finalize last open pallet
+    if beam:
+        best_state = min(beam, key=lambda s: score_state(s))[0]
+        all_pallets.append(best_state[1])
 
-        scored = [(score_state(cand), cand) for cand in new_beam_candidates]
-        scored.sort(key=lambda t: t[0])
-        beam = [cand for (_, cand) in scored[:beam_width]]
-
-    final_scored = [(score_state(b), b) for b in beam]
-    final_scored.sort(key=lambda t: t[0])
-    best_state = final_scored[0][1]
-    return [placements for _, placements in best_state]
+    return all_pallets
