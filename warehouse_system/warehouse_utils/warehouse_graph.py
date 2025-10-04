@@ -500,11 +500,15 @@ class WarehouseGraph:
             Include all nodes between listed packages (tsp_order).
 
         """
+        cleaned_order = [
+            step[0] if isinstance(step, tuple) else step
+            for step in tsp_order
+        ]
 
         full_path = []
 
         for i in range(len(tsp_order) - 1):
-            shortest_path = nx.shortest_path(self.graph, tsp_order[i], tsp_order[i + 1], weight="weight")
+            shortest_path = nx.shortest_path(self.graph, cleaned_order[i], cleaned_order[i + 1], weight="weight")
             if i > 0:
                 # Exclude first node in path to avoid duplication
                 shortest_path = shortest_path[1:]
@@ -635,6 +639,44 @@ class WarehouseGraph:
         plt.legend(scatterpoints=1, loc="upper right")
         plt.axis("off")
         plt.show()
+    
+
+    def build_collection_with_quantities_from_tsp(self,tsp_order, pallet_collection):
+        """
+        Build step-by-step path from tsp_order and pallet packing result.
+        
+        Args:
+            tsp_order: list of package nodes in optimal visiting order
+            pallet_collection: list of pallets, each = list of package_ids (repeated = qty)
+        
+        Returns:
+            list like ["PALLET:TAKE", (node, qty), ..., "PALLET:DROP"]
+        """
+        result = []
+        result_quantity = []
+        
+        for pallet_idx, pallet in enumerate(pallet_collection):
+            result_quantity.append("PALLET:TAKE")
+            result.append("PALLET:TAKE")
+
+            # count quantities per package id in this pallet
+            pallet_counts = {}
+            for pkg_id in pallet:
+                pallet_counts[pkg_id] = pallet_counts.get(pkg_id, 0) + 1
+
+            # follow tsp_order and insert only those that exist in this pallet
+            for node in tsp_order:
+                if node in pallet_counts:
+                    result_quantity.append((node, pallet_counts[node]))
+                    result.append(node)
+
+            result_quantity.append("PALLET:DROP")
+            result.append("PALLET:DROP")
+        
+        return result, result_quantity
+
+
+
         
 warehouse_config = settings.WAREHOUSE_CONFIG
 warehouse_graph = WarehouseGraph(warehouse_config)
