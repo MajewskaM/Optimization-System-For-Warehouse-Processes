@@ -10,6 +10,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from .forms import CsvUploadForm
 import json
+from users.views import permission_required_message
 
 
 @login_required(login_url="/users/login/")
@@ -74,8 +75,7 @@ def main_dashboard(request):
             orders_filter = orders_filter.filter(due_date__lte=datetime.strptime(due_end_date, "%Y-%m-%d").date())
         except ValueError:
             pass
-    
-    #######################
+
     assigned_orders = []
     if order_status == 'my_assigned':
         assigned_orders_list = Order.objects.filter(assigned_to=request.user, status='pending', closed_at__isnull=True, is_deleted=False)
@@ -185,6 +185,8 @@ def main_dashboard(request):
     return render(request, 'main_dashboard.html', context)
 
 @login_required(login_url="/users/login/")
+@permission_required_message("orders.can_upload_orders_csv", redirect_url="main_dashboard")
+@permission_required_message("orders.can_upload_packages_csv", redirect_url="main_dashboard")
 def upload_csv_data(request):
     if request.method == "POST":
         form = CsvUploadForm(request.POST, request.FILES)

@@ -7,10 +7,11 @@
 
 {% block content %}
     <h1>Warehouse Dashboard</h1>
-    <a href="{% url 'orders:order_new' %}">
-        <h2>Create new order</h2>
-    </a> 
-
+    {% if perms.orders.add_order %}
+        <a href="{% url 'orders:order_new' %}">
+            <h2>Create new order</h2>
+        </a>
+    {% endif %}
     <br>
 
     <form method="get" action="">
@@ -88,11 +89,12 @@
                                 </p>
                             {% endif %}
                         {% endif %}
-                        <form method="post" action="{% url 'orders:clone_order' order_id=order.order_id %}">
-                            {% csrf_token %}
-                            <button type="submit" name="clone_order" title="Creates new order with the same attributes and 'pending' status">Clone Order</button>
-                        </form>
-                        
+                         {% if perms.orders.clone_order %}
+                            <form method="post" action="{% url 'orders:clone_order' order_id=order.order_id %}">
+                                {% csrf_token %}
+                                <button type="submit" name="clone_order" title="Creates new order with the same attributes and 'pending' status">Clone Order</button>
+                            </form>
+                        {% endif %}
 
                     </article>
                 {% endwith %}
