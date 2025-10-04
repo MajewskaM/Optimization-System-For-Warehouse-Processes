@@ -8,16 +8,10 @@ from datetime import timedelta, datetime
 from operator import itemgetter
 from django.db import transaction
 from django.contrib.auth.models import User
-
-def staff_or_manager(user):
-    return user.is_staff or user.groups.filter(name="Managers").exists()
-
-def no_permission(request):
-    messages.error(request, "You do not have permission to objects bin.")
-    return redirect('main_dashboard')
+from users.views import permission_required_message
 
 @login_required(login_url="/users/login/")
-@user_passes_test(staff_or_manager, login_url="bin:no_permission")
+@permission_required_message("bin.can_use_bin", redirect_url="main_dashboard")
 def bin(request):
     orders_filter = Order.deleted().order_by("-deleted_at")
     package_filter = Package.deleted().order_by("-deleted_at")

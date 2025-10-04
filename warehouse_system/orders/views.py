@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from .models import Order, OrderPackage, Package
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from . import forms
 from django.db import transaction
 from django.contrib import messages
@@ -13,13 +13,16 @@ from warehouse_utils.warehouse_graph import warehouse_graph
 from django.core.exceptions import ValidationError
 import json
 from django.conf import settings
+from users.views import permission_required_message
+
 
 @login_required(login_url="/users/login/")
+@permission_required_message("orders.view_order", redirect_url="main_dashboard")
 def order_detail(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).select_related('package').order_by('-quantity')
     assign_form = AssignUserForm()
-    # Determine the next URL to redirect to after an action:
+    # Determine the next URL to 'redirect to' after an action:
     # use'next' query parameter; use the HTTP referer (previous page); or fallback to the default warehouse page.
     next_url = request.GET.get('next') or request.META.get('HTTP_REFERER') or reverse('main_dashboard')
 
@@ -46,6 +49,11 @@ def order_detail(request, order_id):
         packages_with_stock.append(item)
     if request.method == "POST":
         if 'cancel_order' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.cancel_order"):
+                messages.error(request, "You do not have permission to cancel orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+            
             with transaction.atomic():
                 for item in packages:
                     package = item.package
@@ -131,6 +139,11 @@ def order_detail(request, order_id):
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'edit_order' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("user.change_order"):
+                messages.error(request, "You do not have permission to edit orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+            
             if order_id:
                 return redirect("orders:order_edit", order_id=order_id)
             
@@ -147,6 +160,11 @@ def order_detail(request, order_id):
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'delete_order' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.delete_order_soft"):
+                messages.error(request, "You do not have permission to delete orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+            
             with transaction.atomic():
                 order.delete(request.user)
             messages.success(request, "Order moved to bin.")
@@ -155,12 +173,22 @@ def order_detail(request, order_id):
             return redirect('main_dashboard')
         
         if 'restore_order' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.restore_order"):
+                messages.error(request, "You do not have permission to restore orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+    
             with transaction.atomic():
                 order.restore(request.user)
             messages.success(request, "Order restored.")
             form = forms.OrderStatusForm(instance=order)
         
         if 'delete_order_permanently' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.delete_order_permanently"):
+                messages.error(request, "You do not have permission to permanently delete orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+    
             with transaction.atomic():
                 order.delete(hard_delete=True)
             messages.success(request, f"Order {order_id} has been permanently deleted.")
@@ -169,18 +197,28 @@ def order_detail(request, order_id):
             return redirect("bin:deleted_items")
         
         if 'assign_user' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.assign_order"):
+                messages.error(request, "You do not have permission to assign or unassign orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+            
             assign_form = AssignUserForm(request.POST)
             if assign_form.is_valid():
                 user = assign_form.cleaned_data['user']
                 try:
                     with transaction.atomic():
                         order.assign_to_user(user=user, request_user=request.user)
-                        messages.success(request, f"User: {request.user} has been assigned to this order.")
+                        messages.success(request, f"User: {user} has been assigned to this order.")
                     return redirect('orders:order_detail', order_id=order.order_id)
                 except ValidationError as e:
                     messages.error(request, str(e))
 
         if 'assign_me' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.assign_order"):
+                messages.error(request, "You do not have permission to assign or unassign orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+            
             try:
                 with transaction.atomic():
                     order.assign_to_user(user=request.user, request_user=request.user)
@@ -190,10 +228,16 @@ def order_detail(request, order_id):
                     messages.error(request, str(e))
 
         if 'unassign' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.assign_order"):
+                messages.error(request, "You do not have permission to assign or unassign orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+            
             with transaction.atomic():
+                user = order.assigned_to
                 order.assigned_to = None
                 order.save(user=request.user)
-            messages.success(request, f"User: {request.user} has been unassigned from this order.")
+            messages.success(request, f"User: {user} has been unassigned from this order.")
             return redirect('orders:order_detail', order_id=order.order_id)
 
     else:
@@ -202,6 +246,7 @@ def order_detail(request, order_id):
     return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages_with_stock, 'stock_info' : order.items_stock_info(), 'status_form': form, 'assign_form': assign_form})
 
 @login_required(login_url="/users/login/")
+@permission_required_message("orders.add_order", redirect_url="main_dashboard")
 def order_new(request):
     cloned_data = request.session.pop('cloned_order_data', None)
 
@@ -255,6 +300,7 @@ def order_new(request):
     return render(request, 'orders/order_new.html', { 'form' : form, 'formset' : formset})
 
 @login_required(login_url="/users/login/")
+@permission_required_message("orders.edit_order", redirect_url="orders:order_detail")
 def order_edit(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
 
@@ -473,6 +519,7 @@ def collect_package(request, order_id):
     )
 
 @login_required(login_url="/users/login/")
+@permission_required_message("orders.clone_order", redirect_url="main_dashboard")
 def clone_order(request, order_id):
     original_order = get_object_or_404(Order, pk=order_id)
 
