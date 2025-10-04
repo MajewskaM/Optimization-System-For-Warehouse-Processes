@@ -143,11 +143,6 @@ def bin(request):
             return redirect("bin:deleted_items")
         
         if 'delete_object_permanently_selected' in request.POST:
-            # check if user have adequate permissions
-            if not request.user.groups.filter(name="Managers").exists():
-                messages.error(request, "You do not have permission to delete objects permanently.")
-                return redirect("bin:deleted_items")
-
             selected = request.POST.getlist("selected_objects")
             deleted_count = 0
             for object in selected:
@@ -197,11 +192,6 @@ def bin(request):
             return redirect('bin:deleted_items')
     
         if 'confirm_bulk_delete' in request.POST:
-            # check if user have adequate permissions
-            if not request.user.groups.filter(name="Managers").exists():
-                messages.error(request, "You do not have permission to delete objects permanently.")
-                return redirect("bin:deleted_items")
-            
             if request.POST.get("confirm_bulk_delete") == "yes":
                 count_orders = old_orders.count()
                 count_packages = old_packages.count()
