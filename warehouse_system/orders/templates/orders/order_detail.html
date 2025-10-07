@@ -157,13 +157,19 @@
                     </button>
                 {% endif %}
                 
-                {% if stock_info.can_be_completed and order.status == 'pending' %}
-                    {% if order.assigned_to == request.user %}
-                        <button type="submit" name="start_collecting">Start Collecting</button>
+                {% if order.status == 'pending' %}
+                    {% if stock_info.can_be_completed %}
+                        {% if order.assigned_to == request.user %}
+                            <button type="submit" name="start_collecting">Start Collecting</button>
+                        {% else %}
+                            <button type="submit" name="start_collecting" disabled title="You are not assigned to the order">
+                                Start Collecting
+                            </button>
+                        {% endif %}
                     {% else %}
-                        <button type="submit" name="start_collecting" disabled title="You are not assigned to the order">
+                        <button type="submit" name="start_collecting" disabled title="Insufficient quantity of products in stock to start the order">
                             Start Collecting
-                        </button>
+                        </button>    
                     {% endif %}
                 {% elif order.status == 'processing' %}
                     {% if order.assigned_to == request.user %}
