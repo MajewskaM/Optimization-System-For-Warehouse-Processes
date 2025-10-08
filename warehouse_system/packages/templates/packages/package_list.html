@@ -5,10 +5,15 @@
 {% endblock %}
 
 {% block content %}
-    <section>
-        <h1>Warehouse Packages</h1><br>
-        
+    <h1>Warehouse Packages</h1>
+    {% if perms.packages.add_package %}
+        <a href="{% url 'packages:package_new' %}">
+            <h2>Create New Package</h2>
+        </a>
+    {% endif %}
+    <br>
 
+    <section>
         <form method="get" action="">
             <input type="hidden" name="tab" value="{{ tab }}">
             <input type="text" name="q" placeholder="Search packages" value="{{ query }}">
@@ -66,6 +71,5 @@
             {% endif %}
         {% endif %}
         
-        <a href="{% url 'packages:package_new' %}">Create New Package</a>
     </section>
 {% endblock %}

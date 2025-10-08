@@ -23,9 +23,11 @@
             <a href="{% url 'packages:package_list' %}">
                 <span aria-label="Warehouse Stock">Stock</span>
             </a> |
-            <a href="{% url 'bin:deleted_items' %}">
-                <span aria-label="Deleted Orders Bin">Deleted Items</span>
-            </a> |
+            {% if perms.bin.can_use_bin %}
+                <a href="{% url 'bin:deleted_items' %}">
+                    <span aria-label="Deleted Orders Bin">Deleted Items</span>
+                </a> |
+            {% endif %}
             <a href="{% url 'users:user_profile' %}">
                 <span aria-label="User Profile">User Profile</span>
             </a> 
@@ -38,7 +40,7 @@
             {% endif %}
 
             <!-- make this option only available for managers/admins -->
-            {% if user.is_staff %}
+            {% if perms.orders.can_upload_orders_csv and perms.orders.can_upload_packages_csv %}
                 | <a href="{% url 'upload_csv_data' %}">
                     <span aria-label="Upload Data">Upload Data</span>
                 </a>

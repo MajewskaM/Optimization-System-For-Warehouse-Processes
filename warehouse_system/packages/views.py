@@ -6,6 +6,7 @@ from .models import Package
 from . import forms
 from django.contrib import messages
 from django.db import transaction
+from users.views import permission_required_message
 
 @login_required(login_url="/users/login/")
 def package_list(request):
@@ -61,6 +62,7 @@ def package_list(request):
     })
 
 @login_required(login_url="/users/login/")
+@permission_required_message("packages.view_package", redirect_url="packages:package_list")
 def package_detail(request, package_id):
     package = get_object_or_404(Package, package_id=package_id)
     # Determine the next URL to redirect to after an action:
@@ -70,6 +72,11 @@ def package_detail(request, package_id):
     if request.method == "POST":
         
         if 'delete_package' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("packages.delete_package_soft"):
+                messages.error(request, "You do not have permission to delete packages.")
+                return redirect("packages:package_detail", package_id=package_id)
+            
             with transaction.atomic():
                 package.delete(request.user)
             messages.success(request, "Package moved to bin.")
@@ -78,11 +85,21 @@ def package_detail(request, package_id):
             return redirect("packages:package_list")
         
         if 'restore_package' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("packages.restore_package"):
+                messages.error(request, "You do not have permission to restore packages.")
+                return redirect("packages:package_detail", package_id=package_id)
+            
             with transaction.atomic():
                 package.restore(request.user)
             messages.success(request, "Package restored.")
         
         if 'delete_package_permanently' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("packages.delete_package_permanently"):
+                messages.error(request, "You do not have permission to delete packages permanently.")
+                return redirect("packages:package_detail", package_id=package_id)
+            
             with transaction.atomic():
                 package.delete(hard_delete=True)
             messages.success(request, f"Package {package_id} has been permanently deleted.")
@@ -91,6 +108,7 @@ def package_detail(request, package_id):
             return redirect("bin:deleted_items")
         
         if 'edit_package' in request.POST:
+            # permissions are checked at view level
             return redirect("packages:package_edit", package_id=package_id)
             
     package.available_quantity = package.quantity - package.reserved_quantity
@@ -113,6 +131,7 @@ def package_detail(request, package_id):
     })
 
 @login_required(login_url="/users/login/")
+@permission_required_message("packages.add_package", redirect_url="packages:package_list")
 def package_new(request):
     if request.method == "POST":
         form = forms.CreatePackage(request.POST, request.FILES)
@@ -131,6 +150,7 @@ def package_new(request):
     return render(request, "packages/package_new.html", { 'form' : form })
 
 @login_required(login_url="/users/login/")
+@permission_required_message("packages.change_package", redirect_url="packages:package_list")
 def package_edit(request, package_id):
     package = get_object_or_404(Package, package_id=package_id)
 

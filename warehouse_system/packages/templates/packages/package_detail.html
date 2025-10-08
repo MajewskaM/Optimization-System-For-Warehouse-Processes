@@ -52,36 +52,47 @@
             {% endfor %}
             </ul>
         {% endif %}
-
-        <form method="post">
-            {% csrf_token %}
-            <button type="submit" name="edit_package">Edit Package</button>
-
-            {% if package.is_deleted %}
-                <button name="restore_package" value="{{ package.package_id }}">Restore</button>
-                <button type="submit" name="delete_package_permanently" value="{{ package.package_id }}"
-                    onclick="return confirm('Are you sure you want to permanently delete this package?');">
-                    Delete Permanently
-                </button>
-
-            {% else %}
-                 {% if package.used_elsewhere %}
-                    <button type="button" disabled title="This package is used in orders and cannot be deleted">
-                        Delete (Disabled)
-                    </button>
-                    <p class="warning-font">
-                        This package is currently used in one or more orders and cannot be deleted.
-                    </p>
-                {% else %}
-                    <button name="delete_package" value="{{ package.package_id }}"
-                        onclick="return confirm('Are you sure you want to delete this package?');">
-                        Delete
+        
+        {% if perms.packages.change_package %}
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" name="edit_package">Edit Package</button>
+            </form>
+        {% endif %}
+        
+        {% if package.is_deleted %}
+            <form method="post">
+                {% csrf_token %}
+                {% if perms.packages.restore_package %}
+                    <button name="restore_package" value="{{ package.package_id }}">Restore</button>
+                {% endif %}
+                {% if perms.packages.delete_package_permanently %}
+                    <button type="submit" name="delete_package_permanently" value="{{ package.package_id }}"
+                        onclick="return confirm('Are you sure you want to permanently delete this package?');">
+                        Delete Permanently
                     </button>
                 {% endif %}
+            </form>
+        {% else %}
+            {% if perms.packages.delete_package_soft %}
+                <form method="post">
+                    {% csrf_token %}
+                    {% if package.used_elsewhere %}
+                        <button type="button" disabled title="This package is used in orders and cannot be deleted">
+                            Delete (Disabled)
+                        </button>
+                        <p class="warning-font">
+                            This package is currently used in one or more orders and cannot be deleted.
+                        </p>
+                    {% else %}
+                        <button name="delete_package" value="{{ package.package_id }}"
+                            onclick="return confirm('Are you sure you want to delete this package?');">
+                            Delete
+                        </button>
+                    {% endif %}
+                </form>
             {% endif %}
-        </form>
-        
-        
+        {% endif %}
     </section>
     
 {% endblock %}

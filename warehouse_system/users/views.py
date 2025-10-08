@@ -14,6 +14,19 @@ from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth import update_session_auth_hash
 from orders.models import Order
 from orders.models import OrderPackage
+from functools import wraps
+
+def permission_required_message(perm, redirect_url="main_dashboard"):
+    # Create custom decorator to check permission and show message instead of raising exception
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped_view(request, *args, **kwargs):
+            if not request.user.has_perm(perm):
+                messages.error(request, f"You do not have permission to this action ({perm}).")
+                return redirect(redirect_url)
+            return view_func(request, *args, **kwargs)
+        return _wrapped_view
+    return decorator
 
 def register_view(request):
     if request.user.is_authenticated:

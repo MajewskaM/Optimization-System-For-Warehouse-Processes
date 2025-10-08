@@ -42,7 +42,9 @@
             <table>
                 <thead>
                 <tr>
-                    <th></th>
+                    <th>
+                        <input type="checkbox" id="select-all" onclick="toggleAll(this)">
+                    </th>
                     {% if bin_filter == 'all' %}
                         <th>Type</th>
                     {% endif %}
@@ -152,6 +154,7 @@
     </div>
 </div>
 
-<script src="{% static 'js/pop_up.js' %}"></script> 
+<script src="{% static 'js/pop_up.js' %}"></script>
+<script src="{% static 'js/toogle_all_bin.js' %}"></script>
 
 {% endblock %}

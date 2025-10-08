@@ -13,13 +13,16 @@ from warehouse_utils.warehouse_graph import warehouse_graph
 from django.core.exceptions import ValidationError
 import json
 from django.conf import settings
+from users.views import permission_required_message
+
 
 @login_required(login_url="/users/login/")
+@permission_required_message("orders.view_order", redirect_url="main_dashboard")
 def order_detail(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).select_related('package').order_by('-quantity')
     assign_form = AssignUserForm()
-    # Determine the next URL to redirect to after an action:
+    # Determine the next URL to 'redirect to' after an action:
     # use'next' query parameter; use the HTTP referer (previous page); or fallback to the default warehouse page.
     next_url = request.GET.get('next') or request.META.get('HTTP_REFERER') or reverse('main_dashboard')
 
@@ -46,6 +49,11 @@ def order_detail(request, order_id):
         packages_with_stock.append(item)
     if request.method == "POST":
         if 'cancel_order' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.cancel_order"):
+                messages.error(request, "You do not have permission to cancel orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+            
             with transaction.atomic():
                 for item in packages:
                     package = item.package
@@ -131,8 +139,8 @@ def order_detail(request, order_id):
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'edit_order' in request.POST:
-            if order_id:
-                return redirect("orders:order_edit", order_id=order_id)
+            # permissions are checked at view level
+            return redirect("orders:order_edit", order_id=order_id)
             
         if 'reopen_order' in request.POST:
             with transaction.atomic():
@@ -147,6 +155,11 @@ def order_detail(request, order_id):
             return redirect('orders:order_detail', order_id=order.order_id)
         
         if 'delete_order' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.delete_order_soft"):
+                messages.error(request, "You do not have permission to delete orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+            
             with transaction.atomic():
                 order.delete(request.user)
             messages.success(request, "Order moved to bin.")
@@ -155,12 +168,22 @@ def order_detail(request, order_id):
             return redirect('main_dashboard')
         
         if 'restore_order' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.restore_order"):
+                messages.error(request, "You do not have permission to restore orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+    
             with transaction.atomic():
                 order.restore(request.user)
             messages.success(request, "Order restored.")
             form = forms.OrderStatusForm(instance=order)
         
         if 'delete_order_permanently' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.delete_order_permanently"):
+                messages.error(request, "You do not have permission to permanently delete orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+    
             with transaction.atomic():
                 order.delete(hard_delete=True)
             messages.success(request, f"Order {order_id} has been permanently deleted.")
@@ -169,18 +192,28 @@ def order_detail(request, order_id):
             return redirect("bin:deleted_items")
         
         if 'assign_user' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.assign_order"):
+                messages.error(request, "You do not have permission to assign or unassign orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+            
             assign_form = AssignUserForm(request.POST)
             if assign_form.is_valid():
                 user = assign_form.cleaned_data['user']
                 try:
                     with transaction.atomic():
                         order.assign_to_user(user=user, request_user=request.user)
-                        messages.success(request, f"User: {request.user} has been assigned to this order.")
+                        messages.success(request, f"User: {user} has been assigned to this order.")
                     return redirect('orders:order_detail', order_id=order.order_id)
                 except ValidationError as e:
                     messages.error(request, str(e))
 
         if 'assign_me' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.assign_order"):
+                messages.error(request, "You do not have permission to assign or unassign orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+            
             try:
                 with transaction.atomic():
                     order.assign_to_user(user=request.user, request_user=request.user)
@@ -190,10 +223,16 @@ def order_detail(request, order_id):
                     messages.error(request, str(e))
 
         if 'unassign' in request.POST:
+            # check if user has adequate permissions
+            if not request.user.has_perm("orders.assign_order"):
+                messages.error(request, "You do not have permission to assign or unassign orders.")
+                return redirect("orders:order_detail", order_id=order.order_id)
+            
             with transaction.atomic():
+                user = order.assigned_to
                 order.assigned_to = None
                 order.save(user=request.user)
-            messages.success(request, f"User: {request.user} has been unassigned from this order.")
+            messages.success(request, f"User: {user} has been unassigned from this order.")
             return redirect('orders:order_detail', order_id=order.order_id)
 
     else:
@@ -202,6 +241,7 @@ def order_detail(request, order_id):
     return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages_with_stock, 'stock_info' : order.items_stock_info(), 'status_form': form, 'assign_form': assign_form})
 
 @login_required(login_url="/users/login/")
+@permission_required_message("orders.add_order", redirect_url="main_dashboard")
 def order_new(request):
     cloned_data = request.session.pop('cloned_order_data', None)
 
@@ -255,6 +295,7 @@ def order_new(request):
     return render(request, 'orders/order_new.html', { 'form' : form, 'formset' : formset})
 
 @login_required(login_url="/users/login/")
+@permission_required_message("orders.change_order", redirect_url="orders:order_detail")
 def order_edit(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
 
@@ -349,8 +390,10 @@ def collect_package(request, order_id):
             order.save(update_fields=["collection_path", "graph_path", "current_collecting_index"])
 
         except Exception as e:
-            _fallback_collection_error(e)
+            return _fallback_collection_error(e)
 
+    all_order_packages = OrderPackage.objects.filter(id__in=order.collection_path).select_related("package")
+    
     # Get next item (OrderPackage object) to collect based on saved current_collecting_index
     drop_take_pallet = False # Flag to indicate pallet drop/take action
     try:
@@ -372,25 +415,11 @@ def collect_package(request, order_id):
         if not step.startswith("PALLET:"): # Do not take account drop/take just packages
             package_ids.append(step)
     all_order_packages = OrderPackage.objects.filter(id__in=package_ids).select_related("package")
-
-    # All items from a list has been collected
-    if not next_item:
-        # get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
-        with transaction.atomic():
-            for item in all_order_packages:
-                package = item.package
-                package.quantity -= item.quantity
-                package.reserved_quantity -= item.quantity
-                package.save(user=request.user)
-            order.status = 'collected'
-            order.collected_by = request.user
-            order.collected_at = timezone.now()
-            order.save(user=request.user)
-        messages.info(request, "Order fully collected.")
-        return redirect('orders:order_detail', order_id=order.order_id)
     
     # determine if we should show path segement or package pallet packing to the user for this package
-    show_pallet = request.session.get(f"arrived_{order_id}", False)
+    arrived_at_location = request.session.get(f"arrived_{order_id}", False)
+
+    boxes_to_render = []
     current_graph_segment = []
     boxes_to_render = []
     current_pallet_index = None
@@ -404,7 +433,8 @@ def collect_package(request, order_id):
         show_pallet = False
 
     pallet_summary = {}
-    if not show_pallet:
+    # if not show_pallet:
+    if not arrived_at_location:
         # extract graph path segment from full path stored in collection_path (last collected node to the next package, displayed for user)
         if order.graph_path and order.collection_path:
             try:
@@ -423,7 +453,7 @@ def collect_package(request, order_id):
                     next_graph_node = node
 
                 # display pallet take or previous node as start_node in highlighted segment
-                if current_id == 0:
+                if order.current_collecting_index == 0:
                     start_node = order.graph_path[0]
                 else:
                     prev_node = order.collection_path[current_id - 1]
@@ -458,6 +488,22 @@ def collect_package(request, order_id):
                 current_graph_segment = []
                 _fallback_collection_error(e)
     else:
+        # All items from a list has been collected and user arrived at pallet:drop
+        if not next_item:
+            # get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
+            with transaction.atomic():
+                for item in all_order_packages:
+                    package = item.package
+                    package.quantity -= item.quantity
+                    package.reserved_quantity -= item.quantity
+                    package.save(user=request.user)
+                order.status = 'collected'
+                order.collected_by = request.user
+                order.collected_at = timezone.now()
+                order.save(user=request.user)
+            messages.info(request, "Order fully collected.")
+            return redirect('orders:order_detail', order_id=order.order_id)
+        
         collected_map = {str(op.id): op.collected_quantity for op in all_order_packages}
         next_rendered = False
         current_pkg_id = str(next_item.id) if isinstance(next_item, OrderPackage) else None
@@ -617,12 +663,13 @@ def collect_package(request, order_id):
             'segment_path_json': json.dumps(current_graph_segment),
             'boxes_json': json.dumps(boxes_to_render),
             'PALLET_DIMS': json.dumps(settings.PALLET_DIMS),
-            "show_pallet": show_pallet,
+            "arrived_at_location": arrived_at_location,
             "is_pallet_take": drop_take_pallet
         }
     )
 
 @login_required(login_url="/users/login/")
+@permission_required_message("orders.clone_order", redirect_url="main_dashboard")
 def clone_order(request, order_id):
     original_order = get_object_or_404(Order, pk=order_id)
 
