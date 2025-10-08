@@ -348,7 +348,7 @@ def collect_package(request, order_id):
     
     # Get the list of packages for this order
     node_order_package_dict = warehouse_graph.map_graph_nodes_to_orderpackage(order_packages)
-        
+ 
     # Only compute TSP path if it hasn't been computed yet
     # TODO: this should be able to store multiple paths used to collect this order (this includes cases when one order needs to be stored on multiple pallets)
     if not order.collection_path:
@@ -359,12 +359,29 @@ def collect_package(request, order_id):
             # Map graph nodes from tsp_order to OrderPackage ids
             temp_path_of_ids = [str(node_order_package_dict[node].id) for node in tsp_order if node in node_order_package_dict]
             
-            order.set_pallets(request.user, temp_path_of_ids)
+            pallet_collection = order.set_pallets(request.user, temp_path_of_ids)
+            pkg_quantities = {str(op.id): op.quantity for op in order_packages}
+            
+            # Build collection path including pallet steps
+            path_with_drop_pallet= warehouse_graph.build_collection_with_quantities_from_tsp(temp_path_of_ids, pallet_collection)
 
-            order.collection_path = temp_path_of_ids
-            # order.collection_path = order.set_pallets(request.user, order.collection_path) # list of lists with packages to be placed on each pallet [[first pallet], [secon pallet], [...]]
+            order.collection_path = path_with_drop_pallet
+            
+            # Turn back to node id format (not package id)
+            id_to_node = {str(op.id): node for node, op in node_order_package_dict.items()}
+            full_graph_path_input = []
+            for x in path_with_drop_pallet:
+                if isinstance(x, str) and x.startswith("PALLET:"):
+                    full_graph_path_input.append(x)
+                elif isinstance(x, str) and x in id_to_node:
+                    full_graph_path_input.append(id_to_node[x])
 
-            order.graph_path = warehouse_graph.get_full_graph_path(tsp_order)
+
+            order.graph_path = warehouse_graph.get_full_graph_path(full_graph_path_input)
+
+            # Delete first TAKE and last DROP
+            path_with_drop_pallet.pop(0)
+            path_with_drop_pallet.pop(-1)   
 
             # Reset current_collecting_index if the path has changed
             order.current_collecting_index = 0
@@ -375,84 +392,177 @@ def collect_package(request, order_id):
         except Exception as e:
             return _fallback_collection_error(e)
 
-    all_order_packages = OrderPackage.objects.filter(id__in=order.collection_path).select_related("package")
+    package_ids = []
+    for step in order.collection_path:
+        if not step.startswith("PALLET:"): # Do not take account drop/take just packages
+            package_ids.append(step)
+
+    all_order_packages = OrderPackage.objects.filter(id__in=package_ids).select_related("package")
     
     # Get next item (OrderPackage object) to collect based on saved current_collecting_index
+    drop_take_pallet = False # Flag to indicate pallet drop/take action
     try:
-        next_op_id = order.collection_path[order.current_collecting_index]
-        next_item = OrderPackage.objects.select_related("package").get(id=next_op_id)
+        next_step = order.collection_path[order.current_collecting_index]
+        if  not next_step.startswith("PALLET:"):
+            try:
+                next_item = OrderPackage.objects.select_related("package").get(id=next_step)
+                drop_take_pallet = False
+            except OrderPackage.DoesNotExist:
+                next_item = None
+        else:
+            next_item = next_step
+            drop_take_pallet = True
     except (IndexError, OrderPackage.DoesNotExist):
         next_item = None
+
+    package_ids = []
+    for step in order.collection_path:
+        if not step.startswith("PALLET:"): # Do not take account drop/take just packages
+            package_ids.append(step)
+    all_order_packages = OrderPackage.objects.filter(id__in=package_ids).select_related("package")
+
+    if not next_item:
+        # get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
+        with transaction.atomic():
+            for item in all_order_packages:
+                package = item.package
+                package.quantity -= item.quantity
+                package.reserved_quantity -= item.quantity
+                package.save(user=request.user)
+            order.status = 'collected'
+            order.collected_by = request.user
+            order.collected_at = timezone.now()
+            order.save(user=request.user)
+        messages.info(request, "Order fully collected.")
+        return redirect('orders:order_detail', order_id=order.order_id)
+    
     # determine if we should show path segement or package pallet packing to the user for this package
     arrived_at_location = request.session.get(f"arrived_{order_id}", False)
 
     boxes_to_render = []
     current_graph_segment = []
+    boxes_to_render = []
+    current_pallet_index = None
+
+    current_step = order.collection_path[order.current_collecting_index]
+    if not current_step.startswith("PALLET:"):
+        # normal package step → show pallet if needed
+        show_pallet = request.session.get(f"arrived_{order_id}", False)
+    else:
+        # pallet DROP or TAKE → skip pallet UI
+        show_pallet = False
+
+    pallet_summary = {}
+    # if not show_pallet:
     if not arrived_at_location:
         # extract graph path segment from full path stored in collection_path (last collected node to the next package, displayed for user)
         if order.graph_path and order.collection_path:
             try:
-                # if we already collected all packages (index out of bounds) and arrived_at_location is True
-                # show path to PALLET:DROP, not package
-                if order.current_collecting_index >= len(order.collection_path):
-                    next_graph_node = order.graph_path[-1]
-                else:
-                    # from order_package id get relative package’s graph node
+                current_id = order.current_collecting_index
+                # from order_package id get relative package’s graph node
+                node = order.collection_path[current_id]
+
+                if not node.startswith("PALLET:"):
+                    # regular package ID, look up the corresponding graph node
                     next_graph_node = next(
-                        node for node, order_package in node_order_package_dict.items()
-                        if str(order_package.id) == order.collection_path[order.current_collecting_index]
+                        n for n, order_package in node_order_package_dict.items()
+                        if str(order_package.id) == node
                     )
+                else:
+                    # its a pallet action
+                    next_graph_node = node
 
                 # display pallet take or previous node as start_node in highlighted segment
                 if order.current_collecting_index == 0:
                     start_node = order.graph_path[0]
                 else:
-                    prev_graph_node = next(
-                        node for node, order_package in node_order_package_dict.items()
-                        if str(order_package.id) == order.collection_path[order.current_collecting_index - 1]
-                    )
+                    prev_node = order.collection_path[current_id - 1]
+                    if not prev_node.startswith("PALLET:"):
+                        # package node, look up the corresponding graph node
+                        prev_graph_node = next(
+                            n for n, order_package in node_order_package_dict.items()
+                            if str(order_package.id) == prev_node
+                        )
+                    else:
+                        # its a pallet action
+                        prev_graph_node = prev_node
                     start_node = prev_graph_node
+
 
                 # extract path segement from graph_path
                 start_node_id = order.graph_path.index(start_node)
                 end_node_id = order.graph_path.index(next_graph_node)
-                current_graph_segment = order.graph_path[start_node_id : end_node_id + 1]
+                if start_node == "PALLET:DROP" and next_graph_node == "PALLET:TAKE":
+                    current_graph_segment = [start_node, next_graph_node]
+                else:
+                    current_graph_segment = order.graph_path[start_node_id : end_node_id + 1]
+                print(current_graph_segment)
+
+                if current_graph_segment:
+                    # remove all except last node - to have only current path saved (prev path is fotgotten)
+                    # TODO or maybe just do it on copy??? but still have to save it somehow
+                    order.graph_path = order.graph_path[len(current_graph_segment)-1:]
+            
+                
             except (IndexError, StopIteration, ValueError) as e:
                 current_graph_segment = []
                 _fallback_collection_error(e)
     else:
-        # All items from a list has been collected and user arrived at pallet:drop
-        if not next_item:
-            # get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
-            with transaction.atomic():
-                for item in all_order_packages:
-                    package = item.package
-                    package.quantity -= item.quantity
-                    package.reserved_quantity -= item.quantity
-                    package.save(user=request.user)
-                order.status = 'collected'
-                order.collected_by = request.user
-                order.collected_at = timezone.now()
-                order.save(user=request.user)
-            messages.info(request, "Order fully collected.")
-            return redirect('orders:order_detail', order_id=order.order_id)
         
         collected_map = {str(op.id): op.collected_quantity for op in all_order_packages}
-        
         next_rendered = False
+        current_pkg_id = str(next_item.id) if isinstance(next_item, OrderPackage) else None
+        
+        occurrence_target = next_item.collected_quantity # how many have been collected overall
+        remaining_needed = occurrence_target + 1 # we want the next occurrence slot
 
-        for box in order.placements[0]["boxes"]:
-            pkg_id = box.get("package_index")
-            total_collected = collected_map.get(pkg_id, 0)
+        count_so_far = 0
+        current_pallet_index = None
 
-            if total_collected > 0:
-                # already collected
-                boxes_to_render.append({**box, "color": "#888888", "opacity": 0.5, "border": "1px solid #555555"})
-                collected_map[pkg_id] -= 1
-            elif not next_rendered:
-                # to be collected in next 'move'
-                boxes_to_render.append({**box, "color": "#ff0000", "opacity": 1, "border": "1px solid #ff0000"})
-                next_rendered = True
+        for idx, placement in enumerate(order.placements):
+            for box in placement["boxes"]:
+                if box.get("package_index") == current_pkg_id:
+                    box_qty = box.get("quantity", 1)
+                    count_so_far += box_qty
+                    if remaining_needed <= count_so_far:
+                        current_pallet_index = idx
+                        break
+            if current_pallet_index is not None:
+                break
+
+        if current_pallet_index is not None:
+            for box in order.placements[current_pallet_index]["boxes"]:
+                pkg_id = box.get("package_index")
+                box_qty = box.get("quantity", 1)
+                total_collected = collected_map.get(pkg_id, 0)
+
+                # calculate remaining quantity on pallet
+                remaining_qty = max(0, box_qty - total_collected)
+                pallet_summary[pkg_id] = pallet_summary.get(pkg_id, 0) + remaining_qty
+
+                # render boxes for UI
+                if total_collected > 0:
+                    boxes_to_render.append({
+                        **box,
+                        "color": "#888888",
+                        "opacity": 0.5,
+                        "border": "1px solid #555555",
+                    })
+                    collected_map[pkg_id] -= min(collected_map[pkg_id], box_qty)
+
+                elif not next_rendered and pkg_id == current_pkg_id:
+                    boxes_to_render.append({
+                        **box,
+                        "color": "#ff0000",
+                        "opacity": 1,
+                        "border": "1px solid #ff0000",
+                    })
+                    next_rendered = True
+                # print(f"pallet_summary", pallet_summary)
+        
+        request.session[f"pallet_summary_{order_id}"] = pallet_summary
+        # Reset per-pallet counters (counts collected from this pallet so far)
+        request.session[f"pallet_collected_{order_id}"] = {}
 
     collected_count = sum(p.collected_quantity for p in all_order_packages)
     total_count = sum(p.quantity for p in all_order_packages)
@@ -460,13 +570,41 @@ def collect_package(request, order_id):
     if request.method == "POST":
         if 'package_collected' in request.POST:
             with transaction.atomic():
-                next_item.collected_quantity += 1
-                if next_item.collected_quantity >= next_item.quantity:
-                    next_item.is_collected = True
-                    order.current_collecting_index += 1 # current_collecting_index needs to indicate next package in a list
-                    request.session[f"arrived_{order_id}"] = False # indicate that user needs to go to new location
-                    messages.success(request, "Package collected.")
-                next_item.save(user=request.user)
+                if not isinstance(next_item, OrderPackage):
+                    # shouldn't happen, but handle
+                    order.current_collecting_index += 1
+                    request.session[f"arrived_{order_id}"] = False
+                else:
+                    # increment global collected count
+                    next_item.collected_quantity += 1
+                    next_item.save(user=request.user)
+
+                    # load pallet data saved earlier when pallet UI was rendered
+                    pallet_summary = request.session.get(f"pallet_summary_{order_id}", {})
+                    pallet_collected = request.session.get(f"pallet_collected_{order_id}", {})
+
+                    pkg_key = str(next_item.id)
+                    pallet_collected[pkg_key] = pallet_collected.get(pkg_key, 0) + 1
+                    request.session[f"pallet_collected_{order_id}"] = pallet_collected
+
+                    if pallet_collected.get(pkg_key, 0) >= pallet_summary.get(pkg_key, 0):
+                        # if whole-order is fully collected, mark is_collected too
+                        if next_item.collected_quantity >= next_item.quantity:
+                            next_item.is_collected = True
+                            next_item.save(user=request.user)
+
+                        # advance to next step
+                        order.current_collecting_index += 1
+                        request.session[f"arrived_{order_id}"] = False
+
+                        # cleanup per-pallet - information aboubt packages on pallet
+                        request.session.pop(f"pallet_summary_{order_id}", None)
+                        request.session.pop(f"pallet_collected_{order_id}", None)
+
+                        messages.success(request, "Package collected.")
+                    else:
+                        pass
+
                 order.save(user=request.user)
             return redirect('orders:collect_package', order_id=order_id)
         
@@ -484,7 +622,27 @@ def collect_package(request, order_id):
         
         # check if user confimed his location
         elif "confirm_location" in request.POST:
-            request.session[f"arrived_{order_id}"] = True
+            current_raw = order.collection_path[order.current_collecting_index]
+            current_step_str = str(current_raw) if current_raw is not None else ""
+
+            # if we are at DROP, move to the next element. Here DROP -> TAKE segment
+            if current_step_str == "PALLET:DROP":
+                order.current_collecting_index += 1
+                request.session[f"arrived_{order_id}"] = False
+
+            # If we are at TAKE, skip TAKE and move to the first non-pallet item (i.e. take -> next node)
+            elif current_step_str == "PALLET:TAKE":
+                while order.current_collecting_index < len(order.collection_path) and str(order.collection_path[order.current_collecting_index]).startswith("PALLET:"):
+                    order.current_collecting_index += 1
+                request.session[f"arrived_{order_id}"] = False
+
+            else:
+                # regular package location — show the pallet UI for packing
+                request.session[f"arrived_{order_id}"] = True
+                request.session.pop(f"pallet_summary_{order_id}", None)
+                request.session.pop(f"pallet_collected_{order_id}", None)
+
+            order.save(user=request.user)
             return redirect("orders:collect_package", order_id=order_id)
 
     try:
@@ -494,6 +652,7 @@ def collect_package(request, order_id):
         saved_mapping = "{}"
         messages.error(request, "There was an issue loading collection path. Contact system administrator.")
         _fallback_collection_error(e)
+
 
     return render(
         request,
@@ -510,6 +669,7 @@ def collect_package(request, order_id):
             'boxes_json': json.dumps(boxes_to_render),
             'PALLET_DIMS': json.dumps(settings.PALLET_DIMS),
             "arrived_at_location": arrived_at_location,
+            "is_pallet_take": drop_take_pallet
         }
     )
 

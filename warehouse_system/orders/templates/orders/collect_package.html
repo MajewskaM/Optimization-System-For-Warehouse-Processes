@@ -1,9 +1,9 @@
-{% extends "layout.html" %}
-{% load static %}
+    {% extends "layout.html" %}
+    {% load static %}
 
-{% block title %}
-    {{ order.order_id }}
-{% endblock %}
+    {% block title %}
+        {{ order.order_id }}
+    {% endblock %}
 
 {% block content %}
     <section>
@@ -14,60 +14,61 @@
             <button type="submit" name="back_to_order">Back to Order Detail</button>
             <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collection?')">Cancel Collection</button>
         </form>
-        {% if not arrived_at_location %}
-            {% if package.package.location %}
-                <h3>Go to package location</h3>
-                <p>Location: {{ package.package.location }}</p>
+            {% if not arrived_at_location or is_pallet_take%}
+                {% if package.package.location %}
+                    <h3>Go to package location</h3>
+                    <p>Location: {{ package.package.location }}</p>
+                {% else %}
+                    <h3>Go to PALLET DROP location</h3>
+                {% endif %}
+                
+                <button id="toggle-annotations">Hide Annotations</button>
+                <div id="warehouse">
+                    <img id="warehouse-img" src="/media/warehouse_plan/warehouse_plan.png" alt="Warehouse Schema">
+                    <svg id="edges"></svg>
+                    <svg id="nodes"></svg>
+                    <svg id="node-info"></svg>
+                </div>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" name="confirm_location"> At location </button>
+                </form>
+
             {% else %}
-                <h3>Go to PALLET DROP location</h3>
+                <h3>Pallet Placement</h3>
+                <p>Quantity: {{ package.quantity }}</p>
+                <p>Collected: {{ package.collected_quantity }}/{{ package.quantity }}</p>      
+                
+                <div id="pallet-view" 
+                    data-boxes='{{ boxes_json|safe }}'
+                    data-pallet-dims='{{ PALLET_DIMS|safe }}'>
+                </div>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" name="package_collected">Package Collected</button>
+                </form>
+
             {% endif %}
-            <button id="toggle-annotations">Hide Annotations</button>
-            <div id="warehouse">
-                <img id="warehouse-img" src="/media/warehouse_plan/warehouse_plan.png" alt="Warehouse Schema">
-                <svg id="edges"></svg>
-                <svg id="nodes"></svg>
-                <svg id="node-info"></svg>
-            </div>
 
-            <form method="post">
-                {% csrf_token %}
-                <button type="submit" name="confirm_location"> At location </button>
-            </form>
+        </section>
 
-        {% else %}
-            <h3>Pallet Placement</h3>
-            <p>Quantity: {{ package.quantity }}</p>
-            <p>Collected: {{ package.collected_quantity }}/{{ package.quantity }}</p>      
-            
-            <div id="pallet-view" 
-                data-boxes='{{ boxes_json|safe }}'
-                data-pallet-dims='{{ PALLET_DIMS|safe }}'>
-            </div>
+        <script type="application/json" id="mapping-data">{{ mapping_json|safe }}</script>
+        <script type="application/json" id="scale-data">{{ saved_scale|safe }}</script>
+        <script type="application/json" id="segment-data">{{ segment_path_json|safe }}</script>
+        <script type="module" src="{% static 'js/draw_collection_path.js' %}"></script>
 
-            <form method="post">
-                {% csrf_token %}
-                <button type="submit" name="package_collected">Package Collected</button>
-            </form>
-
-        {% endif %}
-
-    </section>
-
-    <script type="application/json" id="mapping-data">{{ mapping_json|safe }}</script>
-    <script type="application/json" id="scale-data">{{ saved_scale|safe }}</script>
-    <script type="application/json" id="segment-data">{{ segment_path_json|safe }}</script>
-    <script type="module" src="{% static 'js/draw_collection_path.js' %}"></script>
-
-    <script type="importmap">
-        {
-          "imports": {
-            "three": "https://unpkg.com/three@0.152.0/build/three.module.js",
-            "three/examples/jsm/controls/OrbitControls.js": "https://unpkg.com/three@0.152.0/examples/jsm/controls/OrbitControls.js"
-          }
-        }
-    </script>
-    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.min.js"></script>
-    
-    <script type="module" src="{% static 'js/pallete_visualization.js' %}"></script>
+        <script type="importmap">
+            {
+            "imports": {
+                "three": "https://unpkg.com/three@0.152.0/build/three.module.js",
+                "three/examples/jsm/controls/OrbitControls.js": "https://unpkg.com/three@0.152.0/examples/jsm/controls/OrbitControls.js"
+            }
+            }
+        </script>
+        <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.min.js"></script>
+        
+        <script type="module" src="{% static 'js/pallete_visualization.js' %}"></script>
 {% endblock %}
 

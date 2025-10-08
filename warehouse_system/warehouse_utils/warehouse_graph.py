@@ -536,11 +536,15 @@ class WarehouseGraph:
             Include all nodes between listed packages (tsp_order).
 
         """
+        cleaned_order = [
+            step[0] if isinstance(step, tuple) else step
+            for step in tsp_order
+        ]
 
         full_path = []
 
         for i in range(len(tsp_order) - 1):
-            shortest_path = nx.shortest_path(self.graph, tsp_order[i], tsp_order[i + 1], weight="weight")
+            shortest_path = nx.shortest_path(self.graph, cleaned_order[i], cleaned_order[i + 1], weight="weight")
             if i > 0:
                 # Exclude first node in path to avoid duplication
                 shortest_path = shortest_path[1:]
@@ -671,6 +675,35 @@ class WarehouseGraph:
         plt.legend(scatterpoints=1, loc="upper right")
         plt.axis("off")
         plt.show()
+    
+
+    def build_collection_with_quantities_from_tsp(self,tsp_order, pallet_collection):
+        """
+        Build step-by-step path from tsp_order and pallet packing result.
+
+        Goal: adding to path PALLET:DROP and PALLET:TAKE nodes to correctly present finish of pallet collection
+        """
+        result = []
+        
+        for pallet_idx, pallet in enumerate(pallet_collection):
+            result.append("PALLET:TAKE")
+
+            # count quantities per package id in this pallet
+            pallet_counts = {}
+            for pkg_id in pallet:
+                pallet_counts[pkg_id] = pallet_counts.get(pkg_id, 0) + 1
+
+            # follow tsp_order and insert only those that exist in this pallet
+            for node in tsp_order:
+                if node in pallet_counts:
+                    result.append(node)
+
+            result.append("PALLET:DROP")
+        
+        return result
+
+
+
         
 warehouse_config = settings.WAREHOUSE_CONFIG
 warehouse_graph = WarehouseGraph(warehouse_config)
