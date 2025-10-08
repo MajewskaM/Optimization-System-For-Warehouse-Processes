@@ -392,7 +392,12 @@ def collect_package(request, order_id):
         except Exception as e:
             return _fallback_collection_error(e)
 
-    all_order_packages = OrderPackage.objects.filter(id__in=order.collection_path).select_related("package")
+    package_ids = []
+    for step in order.collection_path:
+        if not step.startswith("PALLET:"): # Do not take account drop/take just packages
+            package_ids.append(step)
+
+    all_order_packages = OrderPackage.objects.filter(id__in=package_ids).select_related("package")
     
     # Get next item (OrderPackage object) to collect based on saved current_collecting_index
     drop_take_pallet = False # Flag to indicate pallet drop/take action
@@ -415,6 +420,21 @@ def collect_package(request, order_id):
         if not step.startswith("PALLET:"): # Do not take account drop/take just packages
             package_ids.append(step)
     all_order_packages = OrderPackage.objects.filter(id__in=package_ids).select_related("package")
+
+    if not next_item:
+        # get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
+        with transaction.atomic():
+            for item in all_order_packages:
+                package = item.package
+                package.quantity -= item.quantity
+                package.reserved_quantity -= item.quantity
+                package.save(user=request.user)
+            order.status = 'collected'
+            order.collected_by = request.user
+            order.collected_at = timezone.now()
+            order.save(user=request.user)
+        messages.info(request, "Order fully collected.")
+        return redirect('orders:order_detail', order_id=order.order_id)
     
     # determine if we should show path segement or package pallet packing to the user for this package
     arrived_at_location = request.session.get(f"arrived_{order_id}", False)
@@ -488,21 +508,6 @@ def collect_package(request, order_id):
                 current_graph_segment = []
                 _fallback_collection_error(e)
     else:
-        # All items from a list has been collected and user arrived at pallet:drop
-        if not next_item:
-            # get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
-            with transaction.atomic():
-                for item in all_order_packages:
-                    package = item.package
-                    package.quantity -= item.quantity
-                    package.reserved_quantity -= item.quantity
-                    package.save(user=request.user)
-                order.status = 'collected'
-                order.collected_by = request.user
-                order.collected_at = timezone.now()
-                order.save(user=request.user)
-            messages.info(request, "Order fully collected.")
-            return redirect('orders:order_detail', order_id=order.order_id)
         
         collected_map = {str(op.id): op.collected_quantity for op in all_order_packages}
         next_rendered = False
