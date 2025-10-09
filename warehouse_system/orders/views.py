@@ -542,8 +542,6 @@ def collect_package(request, order_id):
                 remaining_qty = max(0, box_qty - total_collected)
                 pallet_summary[pkg_id] = pallet_summary.get(pkg_id, 0) + remaining_qty
 
-                order_pck = OrderPackage.objects.select_related("package").get(id=pkg_id)
-
                 # render boxes for UI
                 if total_collected > 0:
                     boxes_to_render.append({
