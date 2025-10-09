@@ -120,6 +120,7 @@ class Order(models.Model):
                 # reset colection flag
                 item.is_collected = False
                 item.collected_quantity = 0
+                item.collected_qty_drop = 0
                 item.save(user=request_user)
             self.status = 'pending'
             self.current_collecting_index = 0
@@ -251,6 +252,7 @@ class OrderPackage(models.Model):
     quantity = models.PositiveIntegerField(default=1)
     is_collected = models.BooleanField(default=False)
     collected_quantity = models.PositiveIntegerField(default=0)
+    collected_qty_drop = models.PositiveIntegerField(default=0) # supporting value in a situation where a package is divided into multiple pallets
     
     # to ensure that this combination is unique
     class Meta:

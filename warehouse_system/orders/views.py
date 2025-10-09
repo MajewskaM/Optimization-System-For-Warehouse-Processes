@@ -441,7 +441,6 @@ def collect_package(request, order_id):
 
     boxes_to_render = []
     current_graph_segment = []
-    boxes_to_render = []
     current_pallet_index = None
 
     current_step = order.collection_path[order.current_collecting_index]
@@ -494,13 +493,16 @@ def collect_package(request, order_id):
                 end_node_id = order.graph_path.index(next_graph_node)
                 if start_node == "PALLET:DROP" and next_graph_node == "PALLET:TAKE":
                     current_graph_segment = [start_node, next_graph_node]
+
+                    #saving state of package collection before drop
+                    for pkg in all_order_packages:
+                        pkg.collected_qty_drop = pkg.collected_quantity
+                        pkg.save(update_fields=["collected_qty_drop"])
                 else:
                     current_graph_segment = order.graph_path[start_node_id : end_node_id + 1]
                 print(current_graph_segment)
 
                 if current_graph_segment:
-                    # remove all except last node - to have only current path saved (prev path is fotgotten)
-                    # TODO or maybe just do it on copy??? but still have to save it somehow
                     order.graph_path = order.graph_path[len(current_graph_segment)-1:]
             
                 
@@ -509,7 +511,7 @@ def collect_package(request, order_id):
                 _fallback_collection_error(e)
     else:
         
-        collected_map = {str(op.id): op.collected_quantity for op in all_order_packages}
+        collected_map = {str(op.id): (op.collected_quantity - op.collected_qty_drop) for op in all_order_packages}
         next_rendered = False
         current_pkg_id = str(next_item.id) if isinstance(next_item, OrderPackage) else None
         
@@ -558,7 +560,6 @@ def collect_package(request, order_id):
                         "border": "1px solid #ff0000",
                     })
                     next_rendered = True
-                # print(f"pallet_summary", pallet_summary)
         
         request.session[f"pallet_summary_{order_id}"] = pallet_summary
         # Reset per-pallet counters (counts collected from this pallet so far)
