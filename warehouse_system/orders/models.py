@@ -70,9 +70,9 @@ class Order(models.Model):
     is_deleted = models.BooleanField(default=False)
 
     # stores tsp_order as list of package IDs
-    # TODO: this could be able to store multiple paths used to collect this specific order (cases when one order needs to be stored on multiple pallets)
     collection_path = models.JSONField(default=list, blank=True)
     graph_path = models.JSONField(default=list, blank=True)
+
     # keep index of currently collecting package in current collection order 
     current_collecting_index = models.PositiveIntegerField(default=0)
 
@@ -125,6 +125,7 @@ class Order(models.Model):
             self.status = 'pending'
             self.current_collecting_index = 0
             self.collection_path = []
+            self.graph_path = []
             self.placements = []
             self.save(user=request_user)
 
@@ -157,11 +158,14 @@ class Order(models.Model):
         # ensure to reset all collection related fields
         self.current_collecting_index = 0
         self.collection_path = []
+        self.graph_path = []
         self.save(user=request_user)
     
     def set_pallets(self, request_user, given_collection_path):
         pallet_dims = settings.PALLET_DIMS
         voxel_size = settings.VOXELS_SIZE
+        fill_threshold = settings.PALLETE_OPTIMAL_FILL
+        weight_tolerance_ratio = settings.WEIGHT_TOLERANCE
         boxes = []
 
         ordered_packages = []
@@ -180,13 +184,13 @@ class Order(models.Model):
                         order_package.package.length / 100,
                         order_package.package.width / 100,
                         order_package.package.height / 100,
+                        order_package.package.weight,
                         index=str(order_package.id),
                     )
                 )
 
         pallets = pallet_packing.pack_with_beam_max_fill(
-            pallet_dims, boxes, voxel_size,
-            beam_width=8, max_pos_per_orient=12, min_support=1.0,
+            pallet_dims, boxes, voxel_size, fill_threshold, weight_tolerance_ratio
         )
 
         placements_dict = []

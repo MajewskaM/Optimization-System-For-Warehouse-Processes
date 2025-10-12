@@ -2,9 +2,10 @@ import numpy as np
 from typing import List, Tuple
 
 class Box:
-    def __init__(self, length: float, width: float, height: float, index: int = None):
+    def __init__(self, length: float, width: float, height: float, weight: float, index: int = None):
         self.l, self.w, self.h = length, width, height
         self.index = index
+        self.weight = weight
 
     def orientations(self, min_base_ratio: float = 0.5, max_height: float = None) -> List[Tuple[float, float, float]]:
         """
@@ -183,12 +184,13 @@ def place_box_on_occupancy(occupancy: np.ndarray, pos: Tuple[int, int, int], box
     return new_occ
 
 
-def score_state(pallets: List[Tuple[np.ndarray, List[Placement]]]) -> Tuple[int, float]:
+def score_state(pallets: List[Tuple[np.ndarray, List[Placement]]],
+                pallet_vox: Tuple[int, int, int]) -> Tuple[int, float, float]:
     """
-    Score a pallet state by number of pallets and maximum height used
-    Args:
-        pallets: Pallet states
-    Returns: (num_pallets, max_height)
+    Extended scoring:
+    - Prefer fewer pallets
+    - Prefer lower max height
+    # - Penalize underfilled pallets
     """
     num_p = len(pallets)
     maxh = 0.0
@@ -200,10 +202,35 @@ def score_state(pallets: List[Tuple[np.ndarray, List[Placement]]]) -> Tuple[int,
     return (num_p, maxh)
 
 
-def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[Box],voxel_size: float,beam_width: int = 8,
-    max_pos_per_orient: int = 12,min_support: float = 1.0,min_base_ratio: float = 0.5,max_stack_height: float = None) -> List[List[Placement]]:
+def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, int, int], box_vox: np.ndarray, voxel_size: float, weight_tolerance_ratio: float = 2.0) -> bool:
     """
-    Perform 3D bin packing using beam search heuristic
+    Check whether placing box at given position causes weight violation
+    (box on top heavier than boxes beneath).
+    """
+    px, py, pz = pos
+    nx, ny, nz = box_vox.shape
+    new_bottom = pz
+    new_top = pz + nz
+
+    for pl in placements:
+        pl_x, pl_y, pl_z = (np.array(pl.position) / voxel_size).astype(int)
+        pl_nx, pl_ny, pl_nz = (np.array(pl.orientation) / voxel_size).astype(int)
+        overlap_x = not (px + nx <= pl_x or pl_x + pl_nx <= px)
+        overlap_y = not (py + ny <= pl_y or pl_y + pl_ny <= py)
+        stacked = (pl_z + pl_nz == new_bottom) and overlap_x and overlap_y
+
+        # check for violation
+        if stacked and new_box.weight > weight_tolerance_ratio * pl.box.weight:
+            return True
+    return False
+
+
+def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[Box],voxel_size: float, fill_threshold: float = 0.85, 
+                            weight_tolerance_ratio: float = 2.0, beam_width: int = 12, weight_violation_penalty: float = 0.5,
+                            max_pos_per_orient: int = 20,min_support: float = 1.0,min_base_ratio: float = 0.5,
+                            max_stack_height: float = None) -> List[List[Placement]]:
+    """
+    3D bin packing with beam search and deferred-box-first pallet strategy.
     Args:
         pallet_dims : Dimensions of pallet (m)
         boxes: Boxes to pack
@@ -213,21 +240,42 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         min_support: Minimum support ratio required
     Returns: Each pallet → list of Placement objects
     """
+
+    #TODO: exclude completly not fitting packages
     if max_stack_height is None:
         max_stack_height = pallet_dims[2]
 
     pallet_vox = tuple(int(np.round(s / voxel_size)) for s in pallet_dims)
-
     all_pallets: List[List[Placement]] = []  # finalized pallets
     # start with one empty pallet state
     beam = [[(np.zeros(pallet_vox, dtype=np.uint8), [])]]
+    deferred_boxes = []  # boxes that didn’t fit and must be retried later
+    processing_queue = boxes.copy()
 
-    for box in boxes:
+    def _pallet_fill(occ):
+        """Helper function to calculate current pallete fill"""
+        return np.count_nonzero(occ) / np.prod(pallet_vox)
+    
+    def _start_new_pallet(best_placements):
+        """Helper function to finalize pallet - reset beam and current processing queue"""
+        all_pallets.append(best_placements)
+        remaining = processing_queue[idx + 1:]
+        # put deffered boxes alwayas first
+        new_queue = deferred_boxes + remaining
+        deferred_boxes.clear()
+        return [[(np.zeros(pallet_vox, dtype=np.uint8), [])]], new_queue
+    
+    idx = 0
+    while processing_queue and idx < len(processing_queue):
+        box = processing_queue[idx]
         new_beam_candidates = []
 
         # try to place box in current pallet
+        any_nonviolating = False
         for state in beam:
             occ, placements = state[-1]  # only the last pallet is "open"
+
+            has_nonviolating = False
             for orient in box.orientations(min_base_ratio=min_base_ratio, max_height=max_stack_height):
                 box_vox = box.voxelize(orient, voxel_size)
                 pos_list = find_feasible_positions_corners(
@@ -235,47 +283,87 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
                     voxel_size, max_positions=max_pos_per_orient, min_support=min_support
                 )
                 for (pos, _) in pos_list:
+                    violates_weight = weight_violation(placements, box, pos, box_vox, voxel_size, weight_tolerance_ratio)
+                    if violates_weight:
+                        # add penalty for this placement, penalize later
+                        penalty = weight_violation_penalty
+                    else:
+                        penalty = 0.0
+                        has_nonviolating = True
+
                     occ_new = place_box_on_occupancy(occ, pos, box_vox)
                     pos_m = tuple(np.array(pos) * voxel_size)
                     size_m = tuple(np.array(box_vox.shape) * voxel_size)
                     placement = Placement(box, pos_m, size_m)
                     # keep all previous pallets as-is, replace last with updated
                     new_state = state[:-1] + [(occ_new, placements + [placement])]
-                    new_beam_candidates.append(new_state)
 
-        if not new_beam_candidates:
-            best_state = min(beam, key=lambda s: score_state(s))[0]
-            all_pallets.append(best_state[1])
-            # start fresh pallet with this box
-            empty_occ = np.zeros(pallet_vox, dtype=np.uint8)
-            placed = False
-            for orient in box.orientations(min_base_ratio=min_base_ratio, max_height=max_stack_height):
-                box_vox = box.voxelize(orient, voxel_size)
-                pos_list = find_feasible_positions_corners(
-                    pallet_vox, empty_occ, [], box_vox,
-                    voxel_size, max_positions=1, min_support=min_support
-                )
-                if pos_list:
-                    pos, _ = pos_list[0]
-                    occ_new = place_box_on_occupancy(empty_occ, pos, box_vox)
-                    pos_m = tuple(np.array(pos) * voxel_size)
-                    size_m = tuple(np.array(box_vox.shape) * voxel_size)
-                    placement = Placement(box, pos_m, size_m)
-                    beam = [[(occ_new, [placement])]]
-                    placed = True
-                    break
-            if not placed:
-                continue
-                # skip box, continue with beam unchanged
+                    # attach penalty by adding new attribute
+                    setattr(new_state[-1][1][-1], "penalty", penalty)
+                    new_beam_candidates.append(new_state)
+            if has_nonviolating:
+                any_nonviolating = True
+
+        # if we cannot fit current box or all placements violate weight rule - defer this box
+        if not new_beam_candidates or not any_nonviolating :
+            deferred_boxes.append(box)
+            
         else:
-            # beam prune
-            scored = [(score_state(cand), cand) for cand in new_beam_candidates]
+            
+            def _state_penalty(state):
+                # Sum penalties stored on placements (weight violations)
+                penalty = 0.0
+                for _, palletes in state:
+                    for placement in palletes:
+                        penalty += getattr(placement, "penalty", 0.0)
+                return penalty
+
+            scored = [((*score_state(cand,pallet_vox=pallet_vox), _state_penalty(cand)), cand) for cand in new_beam_candidates]
+
+            # sort and prune
             scored.sort(key=lambda t: t[0])
             beam = [cand for (_, cand) in scored[:beam_width]]
+        
+        best_occ, best_placements = min(
+            beam,
+            key=lambda s: score_state(
+                s,
+                pallet_vox=pallet_vox,
+            )
+        )[-1]
+        # fill_ratio = _pallet_fill(best_occ)
+        # print("Fill ratio: ", fill_ratio)
 
-    # finalize last open pallet
+        # check if we already filled the hreshold for the optimal pallete - just start new packing on new pallete
+        if _pallet_fill(best_occ) >= fill_threshold:
+            beam, processing_queue = _start_new_pallet(best_placements)
+            idx = 0
+            continue
+        
+        # if there are any boxes left try to pack them preserving original in order onto this pallete
+        if idx + 1 < len(processing_queue):
+            idx += 1
+        # there are no boxes left in current processing queue
+        else:
+            
+            # check if we still have any deffered boxes not placed, if so put them on new pallete
+            if deferred_boxes:
+                beam, processing_queue = _start_new_pallet(best_placements)
+                idx = 0
+            else:
+                # finish packing
+                all_pallets.append(best_placements)
+                beam = [[(np.zeros(pallet_vox, dtype=np.uint8), [])]]
+                break
+        
+
+    # finalize last open pallet (if still not processed)
     if beam:
-        best_state = min(beam, key=lambda s: score_state(s))[0]
-        all_pallets.append(best_state[1])
+        best_occ, best_placements = min(beam, key=lambda s: score_state(s, pallet_vox=pallet_vox))[-1]
+
+        # only append if at least one box was placed
+        if best_placements:
+            all_pallets.append(best_placements)
+
 
     return all_pallets
