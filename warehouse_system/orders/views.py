@@ -497,7 +497,6 @@ def collect_package(request, order_id):
                         pkg.save(update_fields=["collected_qty_drop"])
                 else:
                     current_graph_segment = order.graph_path[start_node_id : end_node_id + 1]
-                print(current_graph_segment)
 
                 if current_graph_segment:
                     order.graph_path = order.graph_path[len(current_graph_segment)-1:]

@@ -130,7 +130,7 @@ def place_remaining_slots(request):
 
         # maximum number of slots per aisle
         max_slot_num = settings.WAREHOUSE_MAX_POSITIONS
-        print(max_slot_num)
+        
         # use saved_mapping to get x/y coordinates of first and last slot node
         # keep these nodes informations for each aisle
         aisles = {}

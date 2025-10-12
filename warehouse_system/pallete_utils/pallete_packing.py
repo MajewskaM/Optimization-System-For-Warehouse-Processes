@@ -202,8 +202,7 @@ def score_state(pallets: List[Tuple[np.ndarray, List[Placement]]],
     return (num_p, maxh)
 
 
-
-def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, int, int], box_vox: np.ndarray, voxel_size: float) -> bool:
+def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, int, int], box_vox: np.ndarray, voxel_size: float, weight_tolerance_ratio: float = 2.0) -> bool:
     """
     Check whether placing box at given position causes weight violation
     (box on top heavier than boxes beneath).
@@ -221,13 +220,15 @@ def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, 
         stacked = (pl_z + pl_nz == new_bottom) and overlap_x and overlap_y
 
         # check for violation
-        if stacked and new_box.weight > 2 * pl.box.weight:
+        if stacked and new_box.weight > weight_tolerance_ratio * pl.box.weight:
             return True
     return False
 
 
-def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[Box],voxel_size: float, fill_threshold: float = 0.85, beam_width: int = 12,
-    max_pos_per_orient: int = 20,min_support: float = 1.0,min_base_ratio: float = 0.5,max_stack_height: float = None) -> List[List[Placement]]:
+def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[Box],voxel_size: float, fill_threshold: float = 0.85, 
+                            weight_tolerance_ratio: float = 2.0, beam_width: int = 12, weight_violation_penalty: float = 0.5,
+                            max_pos_per_orient: int = 20,min_support: float = 1.0,min_base_ratio: float = 0.5,
+                            max_stack_height: float = None) -> List[List[Placement]]:
     """
     3D bin packing with beam search and deferred-box-first pallet strategy.
     Args:
@@ -249,8 +250,6 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
     # start with one empty pallet state
     beam = [[(np.zeros(pallet_vox, dtype=np.uint8), [])]]
     deferred_boxes = []  # boxes that didn’t fit and must be retried later
-    violations = []      # track packing violations (when lighter box needed)
-    deferred_boxes = []
     processing_queue = boxes.copy()
 
     def _pallet_fill(occ):
@@ -284,11 +283,10 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
                     voxel_size, max_positions=max_pos_per_orient, min_support=min_support
                 )
                 for (pos, _) in pos_list:
-                    violates_weight = weight_violation(placements, box, pos, box_vox, voxel_size)
+                    violates_weight = weight_violation(placements, box, pos, box_vox, voxel_size, weight_tolerance_ratio)
                     if violates_weight:
-                        print("weight violated")
-                        # still record it, but penalize later
-                        penalty = 0.5  # add small penalty in score
+                        # add penalty for this placement, penalize later
+                        penalty = weight_violation_penalty
                     else:
                         penalty = 0.0
                         has_nonviolating = True
@@ -314,11 +312,11 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
             
             def _state_penalty(state):
                 # Sum penalties stored on placements (weight violations)
-                pen = 0.0
-                for _, pls in state:
-                    for p in pls:
-                        pen += getattr(p, "penalty", 0.0)
-                return pen
+                penalty = 0.0
+                for _, palletes in state:
+                    for placement in palletes:
+                        penalty += getattr(placement, "penalty", 0.0)
+                return penalty
 
             scored = [((*score_state(cand,pallet_vox=pallet_vox), _state_penalty(cand)), cand) for cand in new_beam_candidates]
 

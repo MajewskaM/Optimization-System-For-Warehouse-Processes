@@ -165,6 +165,7 @@ class Order(models.Model):
         pallet_dims = settings.PALLET_DIMS
         voxel_size = settings.VOXELS_SIZE
         fill_threshold = settings.PALLETE_OPTIMAL_FILL
+        weight_tolerance_ratio = settings.WEIGHT_TOLERANCE
         boxes = []
 
         ordered_packages = []
@@ -189,7 +190,7 @@ class Order(models.Model):
                 )
 
         pallets = pallet_packing.pack_with_beam_max_fill(
-            pallet_dims, boxes, voxel_size, fill_threshold,
+            pallet_dims, boxes, voxel_size, fill_threshold, weight_tolerance_ratio
         )
 
         placements_dict = []
