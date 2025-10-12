@@ -228,7 +228,7 @@ def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, 
 def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[Box],voxel_size: float, fill_threshold: float = 0.85, 
                             weight_tolerance_ratio: float = 2.0, beam_width: int = 12, weight_violation_penalty: float = 0.5,
                             max_pos_per_orient: int = 20,min_support: float = 1.0,min_base_ratio: float = 0.5,
-                            max_stack_height: float = None) -> List[List[Placement]]:
+                            max_stack_height: float = None, balance_tolerance: float = 0.15) -> List[List[Placement]]:
     """
     3D bin packing with beam search and deferred-box-first pallet strategy.
     Args:
@@ -251,7 +251,6 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
     beam = [[(np.zeros(pallet_vox, dtype=np.uint8), [])]]
     deferred_boxes = []  # boxes that didn’t fit and must be retried later
     processing_queue = boxes.copy()
-    omit_threshold = False
 
     def _pallet_fill(occ):
         """Helper function to calculate current pallete fill"""
@@ -261,23 +260,27 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         """Helper function to finalize pallet - reset beam and current processing queue"""
         all_pallets.append(best_placements)
         remaining = processing_queue[idx + 1:]
-        # put deffered boxes alwayas first
+        # put deffered boxes always first
         new_queue = deferred_boxes + remaining
         deferred_boxes.clear()
         return [[(np.zeros(pallet_vox, dtype=np.uint8), [])]], new_queue
     
 
-    def _can_fit_remaining_packages(current_occ, placed_boxes, remaining_boxes):
+    def _can_fit_remaining_packages(remaining_boxes, empty_pallet_check: bool, current_occ = None, placed_boxes = None):
         """
-        Helper function to simulate greedy placement of all remaining boxes on the current pallet
+        Helper function to simulate greedy placement of all remaining boxes on the current pallet or an empty pallet
+        Also used to check if next pallete will be the last one in collection process (if so we can devide the fill between last two pallets)
         
         Returns:
-            True if ALL remaining boxes can be placed
-            Otherwise False
+            Tuple: (True/False, greedy_pallet_fill) - whether all boxes were placed and the resulting fill of the simulated pallet
         """
 
-        occ = current_occ.copy()
-        placed_temp = placed_boxes.copy()
+        if empty_pallet_check:
+            occ = np.zeros(pallet_vox, dtype=np.uint8)
+            placed_temp = []
+        else:
+            occ = current_occ.copy()
+            placed_temp = placed_boxes.copy()
 
         for box in remaining_boxes:
             placed = False
@@ -287,7 +290,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
                 box_vox = box.voxelize(orient, voxel_size)
                 pos_list = find_feasible_positions_corners(
                     pallet_vox, occ, placed_temp, box_vox,
-                    voxel_size, max_positions=6, min_support=min_support
+                    voxel_size, max_positions=20, min_support=min_support
                 )
                 if not pos_list:
                     continue
@@ -306,11 +309,11 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
             # all boxes needs to be placed to mark the pallete fit (and then ommit exceeded pallete fill threshold)
             if not placed:
                 # cannot fit this box
-                return False
+                return False, 0.0
 
+        greedy_pallet_fill = _pallet_fill(occ)
         # all boxes were placed
-        return True
-
+        return True, greedy_pallet_fill
 
     idx = 0
     while processing_queue and idx < len(processing_queue):
@@ -321,8 +324,8 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         any_nonviolating = False
         for state in beam:
             occ, placements = state[-1]  # only the last pallet is "open"
-
             has_nonviolating = False
+
             for orient in box.orientations(min_base_ratio=min_base_ratio, max_height=max_stack_height):
                 box_vox = box.voxelize(orient, voxel_size)
                 pos_list = find_feasible_positions_corners(
@@ -352,7 +355,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
                 any_nonviolating = True
 
         # if we cannot fit current box or all placements violate weight rule - defer this box
-        if not new_beam_candidates or not any_nonviolating :
+        if not new_beam_candidates or not any_nonviolating:
             deferred_boxes.append(box)
             
         else:
@@ -371,19 +374,40 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
             scored.sort(key=lambda t: t[0])
             beam = [cand for (_, cand) in scored[:beam_width]]
         
+        # pick best current beam state (last pallet in state)
         best_occ, best_placements = min(beam, key=lambda s: score_state(s, pallet_vox=pallet_vox))[-1]
         fill_ratio = _pallet_fill(best_occ)
-        omit_threshold = False
         remaining_boxes = processing_queue[idx + 1:] + deferred_boxes
+        # on new pallete we should start with all deffered boxes
+        remaining_boxes_empty = deferred_boxes + processing_queue[idx + 1:]
 
+        # compute whether remaining boxes fit on an empty pallet and the resulting greedy fill
+        can_fit_empty, fill_empty = (False, 0.0)
+        if remaining_boxes:
+            can_fit_empty, fill_empty = _can_fit_remaining_packages(remaining_boxes_empty, empty_pallet_check=True)
+            can_fit_current, _ = _can_fit_remaining_packages(remaining_boxes, empty_pallet_check=False, current_occ=best_occ, placed_boxes=best_placements)
+            
         # checks if we already filled the threshold for optimal pallete
         # 1. check if we are able to (greedly) put all remaining boxes on this pallete (minimizing the number of total pallets)
+        omit_threshold = False
         if fill_ratio >= fill_threshold:
-            if _can_fit_remaining_packages(best_occ, best_placements, remaining_boxes):
-                print("omit_threshold: TRUE")
+            if can_fit_current:
                 omit_threshold = True
 
-        # 2. we are not able to put remaining boxes - just start new packing on new pallete
+        # 2. only consider if current pallet is NOT yet at threshold 
+        # - and we haven't already checked empty pallet for this open pallet
+        # - and remaining boxes do NOT fit on current pallet but DO fit on an empty pallet.
+        # check if all remaining boxes fit perfectly on next empty pallet
+        elif can_fit_empty:
+            if (not can_fit_current):
+                # ensure resulting fills of current and next pallet should be similar
+                if (abs(fill_ratio - fill_empty) <= balance_tolerance):
+                    # finalize current pallet early and start new one
+                    beam, processing_queue = _start_new_pallet(best_placements)
+                    idx = 0
+                    continue
+
+        # 3. we are not able to put remaining boxes - just start new packing on new pallete
         if fill_ratio >= fill_threshold and not omit_threshold:
             beam, processing_queue = _start_new_pallet(best_placements)
             idx = 0
