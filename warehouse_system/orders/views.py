@@ -350,21 +350,18 @@ def collect_package(request, order_id):
     node_order_package_dict = warehouse_graph.map_graph_nodes_to_orderpackage(order_packages)
  
     # Only compute TSP path if it hasn't been computed yet
-    # TODO: this should be able to store multiple paths used to collect this order (this includes cases when one order needs to be stored on multiple pallets)
     if not order.collection_path:
         try:
-
             tsp_order = warehouse_graph.find_shortest_collection_path(list(node_order_package_dict.keys()))
 
             # Map graph nodes from tsp_order to OrderPackage ids
             temp_path_of_ids = [str(node_order_package_dict[node].id) for node in tsp_order if node in node_order_package_dict]
-            
+
+            # establish how packages are split into separate pallets
             pallet_collection = order.set_pallets(request.user, temp_path_of_ids)
-            pkg_quantities = {str(op.id): op.quantity for op in order_packages}
             
             # Build collection path including pallet steps
             path_with_drop_pallet= warehouse_graph.build_collection_with_quantities_from_tsp(temp_path_of_ids, pallet_collection)
-
             order.collection_path = path_with_drop_pallet
             
             # Turn back to node id format (not package id)

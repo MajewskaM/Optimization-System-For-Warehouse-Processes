@@ -164,6 +164,7 @@ class Order(models.Model):
     def set_pallets(self, request_user, given_collection_path):
         pallet_dims = settings.PALLET_DIMS
         voxel_size = settings.VOXELS_SIZE
+        fill_threshold = settings.PALLETE_OPTIMAL_FILL
         boxes = []
 
         ordered_packages = []
@@ -188,8 +189,7 @@ class Order(models.Model):
                 )
 
         pallets = pallet_packing.pack_with_beam_max_fill(
-            pallet_dims, boxes, voxel_size,
-            beam_width=8, max_pos_per_orient=12, min_support=1.0,
+            pallet_dims, boxes, voxel_size, fill_threshold,
         )
 
         placements_dict = []
