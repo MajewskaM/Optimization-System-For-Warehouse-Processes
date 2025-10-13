@@ -26,8 +26,10 @@ class CreateOrder(forms.ModelForm):
             due_date = due_date.date()
 
         self.hide_confirm = False
+        self.fields['confirm_past_due'].required = True
         if due_date and due_date >= timezone.now().date():
             self.hide_confirm = True
+            self.fields['confirm_past_due'].required = False
 
     # add validation for form, check the confirmation to save order with due_date in past
     def clean(self):
