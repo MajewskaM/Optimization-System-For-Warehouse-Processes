@@ -1,9 +1,7 @@
 
     {
         "NUM_SHELVES": 26,
-        "SHELF_DEPTH": 200,
         "SLOTS_PER_SHELF": 14,
-        "SLOT_WIDTH": 100,
         "PACKAGES_PER_SHELF_SLOT": 3,
         "FLOOR_LEVELS": [100, 200, 300, 400, 500],
 
