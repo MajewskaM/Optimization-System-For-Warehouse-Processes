@@ -274,16 +274,20 @@ def order_new(request):
                 'due_date': due_date,
                 'notes': cloned_data.get('notes', '')
             })
-            formset_class = forms.get_order_package_formset()
             
-            # add packages to form manually
+            cloned_packages = cloned_data.get('packages', [])
+
+            # creating formset with as many empty forms as packages we're cloning
+            formset_class = forms.get_order_package_formset(extra=len(cloned_packages))
+
             formset = formset_class(
+                queryset=OrderPackage.objects.none(),
                 initial=[
                     {
-                        'package': Package.objects.get(package_id=UUID(p['package'])),
-                        'quantity': p['quantity']
+                        'package': Package.objects.get(package_id=UUID(pkg['package'])),
+                        'quantity': pkg['quantity']
                     }
-                    for p in cloned_data.get('packages', [])
+                    for pkg in cloned_packages
                 ]
             )
 
