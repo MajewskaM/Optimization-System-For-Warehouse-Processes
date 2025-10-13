@@ -235,13 +235,18 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         pallet_dims : Dimensions of pallet (m)
         boxes: Boxes to pack
         voxel_size: Size of voxel cube (m)
+        fill_threshold: minimum fill ratio before a pallet is considered "sufficiently full"
+        weight_tolerance_ratio: maximum allowed weight ratio between stacked boxes (top heavier than bottom).
         beam_width: Beam width (breadth of search)
+        weight_violation_penalty: penalty applied when a weight constraint is violated.
         max_pos_per_orient: Max candidate positions per orientation
         min_support: Minimum support ratio required
+        min_base_ratio: minimum ratio of the smaller to larger side of the box
+        max_stack_height: constraint to limit total stacking height on a pallet
+        balance_tolerance: acceptable difference between the fill ratios of the last two pallets
     Returns: Each pallet → list of Placement objects
     """
 
-    #TODO: exclude completly not fitting packages
     if max_stack_height is None:
         max_stack_height = pallet_dims[2]
 
@@ -315,6 +320,15 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         # all boxes were placed
         return True, greedy_pallet_fill
 
+    def _state_penalty(state):
+        """Helper function to sum penalties stored on placements (weight violations)"""
+        
+        penalty = 0.0
+        for _, palletes in state:
+            for placement in palletes:
+                penalty += getattr(placement, "penalty", 0.0)
+        return penalty
+
     idx = 0
     while processing_queue and idx < len(processing_queue):
         box = processing_queue[idx]
@@ -359,14 +373,6 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
             deferred_boxes.append(box)
             
         else:
-            
-            def _state_penalty(state):
-                # Sum penalties stored on placements (weight violations)
-                penalty = 0.0
-                for _, palletes in state:
-                    for placement in palletes:
-                        penalty += getattr(placement, "penalty", 0.0)
-                return penalty
 
             scored = [((*score_state(cand,pallet_vox=pallet_vox), _state_penalty(cand)), cand) for cand in new_beam_candidates]
 
