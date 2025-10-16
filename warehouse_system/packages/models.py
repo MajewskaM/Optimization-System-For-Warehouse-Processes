@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.conf import settings
+from pallete_utils.pallete_packing import can_fit_on_pallet, Box
 
 import re
 
@@ -35,6 +36,8 @@ class Package(models.Model):
     width = models.FloatField()
     height = models.FloatField()
     stock_limit = models.PositiveIntegerField(default=0)
+    fits_on_standard_pallet = models.BooleanField(default=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     author = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, null=True, related_name='created_packages')
 
@@ -106,6 +109,10 @@ class Package(models.Model):
         if user:
             self.last_updated_by = user
             self.last_updated_at = timezone.now()
+        pallet_dims = settings.PALLET_DIMS
+        box = Box(self.length, self.width, self.height, self.weight)
+        self.fits_on_standard_pallet = can_fit_on_pallet(pallet_dims, box)
+
         super().save(*args, **kwargs)
 
     def delete(self, request_user=None,  hard_delete=False, using=None, keep_parents=False):

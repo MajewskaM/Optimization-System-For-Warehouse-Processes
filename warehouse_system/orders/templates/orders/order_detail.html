@@ -96,12 +96,47 @@
                         </span>
                         ),
                         Location: {{ item.package.location }}
+                        {% if not item.package.fits_on_standard_pallet %}
+                            <span class="warning-font">
+                                | Does not fit on standard pallet (requires separate confirmation)
+                            </span>
+
+                            {% if not item.is_collected %}
+                                <form method="post">
+                                    {% csrf_token %}
+                                    <button type="submit" name="confirm_package_collection" value="{{ item.id }}">
+                                        Confirm Collected
+                                    </button>
+                                </form>
+                            {% else %}
+                                <span class="package-sufficient">Mark Collected</span>
+                            {% endif %}
+                        {% endif %}
+
+
                     {% else %}
                         ),
-                        
                         Location: {{ item.package.location }}
+
                         {% if order.status == 'pending' %}
                             | 
+                            {% if not item.package.fits_on_standard_pallet %}
+                                <span class="warning-font">
+                                    Does not fit on standard pallet (requires separate confirmation) |
+                                </span>
+
+                                {% if not item.is_collected %}
+                                    <form method="post">
+                                        {% csrf_token %}
+                                        <button type="submit" name="confirm_package_collection" value="{{ item.id }}">
+                                            Confirm Collected
+                                        </button>
+                                    </form>
+                                {% else %}
+                                    <span class="package-sufficient">Collected</span>
+                                {% endif %}
+                                |
+                            {% endif %}
                             {% if item.can_be_completed %}
                                 <span class="package-sufficient"> In stock</span>
                             {% else %}
@@ -109,6 +144,7 @@
                             {% endif %}
                         {% endif %}
                     {% endif %}
+                    
                     
                     {% if item.reserved_elsewhere %}
                         <p class="warning-font">

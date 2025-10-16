@@ -79,7 +79,7 @@ def order_detail(request, order_id):
             
             return redirect('orders:order_detail', order_id=order.order_id)
         
-        if 'start_collecting' in request.POST:
+        elif 'start_collecting' in request.POST:
             # proceed with collection only if all weights are set
             if warehouse_graph.all_edges_have_weights():
                 if order.status == 'processing':
@@ -104,7 +104,14 @@ def order_detail(request, order_id):
                         return redirect('orders:order_detail', order_id=order.order_id)
 
                     with transaction.atomic():
+
                         if order.status == 'pending':
+                            # check if there are packages that needs special handling (not fitting standard pallete dimensions)
+                            order_packages = list(OrderPackage.objects.filter(order=order, package__fits_on_standard_pallet=True).select_related('package'))
+                            
+                            if not order_packages: 
+                                messages.error(request, f"All packages needs to handled separately (they don't fit the pallete standard dimensions)")
+                                return redirect('orders:order_detail', order_id=order.order_id)
                             for item in packages:
                                 package = item.package
                                 package.reserved_quantity += item.quantity
@@ -123,13 +130,13 @@ def order_detail(request, order_id):
                 messages.error(request, f"Cannot start collection process: warehouse schema is invalid. Contact system administrator.")
                 return redirect('orders:order_detail', order_id=order.order_id)
 
-        if 'cancel_collection' in request.POST:
+        elif 'cancel_collection' in request.POST:
             with transaction.atomic():
                 order.cancel_collection(request.user)
             messages.success(request, "Collection cancelled. Reservations cleared, items returned to stock.")
             return redirect('orders:order_detail', order_id=order.order_id)
         
-        if 'complete_order' in request.POST:
+        elif 'complete_order' in request.POST:
             with transaction.atomic():
                 order.status = 'completed'
                 order.closed_by = request.user
@@ -138,11 +145,11 @@ def order_detail(request, order_id):
             messages.success(request, "Moved to closed orders.")
             return redirect('orders:order_detail', order_id=order.order_id)
         
-        if 'edit_order' in request.POST:
+        elif 'edit_order' in request.POST:
             # permissions are checked at view level
             return redirect("orders:order_edit", order_id=order_id)
             
-        if 'reopen_order' in request.POST:
+        elif 'reopen_order' in request.POST:
             with transaction.atomic():
                 if order.status == 'completed':
                     order.status = 'collected'
@@ -154,7 +161,7 @@ def order_detail(request, order_id):
             messages.success(request, "Moved to open orders.")
             return redirect('orders:order_detail', order_id=order.order_id)
         
-        if 'delete_order' in request.POST:
+        elif 'delete_order' in request.POST:
             # check if user has adequate permissions
             if not request.user.has_perm("orders.delete_order_soft"):
                 messages.error(request, "You do not have permission to delete orders.")
@@ -167,7 +174,7 @@ def order_detail(request, order_id):
                 return redirect(next_url)
             return redirect('main_dashboard')
         
-        if 'restore_order' in request.POST:
+        elif 'restore_order' in request.POST:
             # check if user has adequate permissions
             if not request.user.has_perm("orders.restore_order"):
                 messages.error(request, "You do not have permission to restore orders.")
@@ -178,7 +185,7 @@ def order_detail(request, order_id):
             messages.success(request, "Order restored.")
             form = forms.OrderStatusForm(instance=order)
         
-        if 'delete_order_permanently' in request.POST:
+        elif 'delete_order_permanently' in request.POST:
             # check if user has adequate permissions
             if not request.user.has_perm("orders.delete_order_permanently"):
                 messages.error(request, "You do not have permission to permanently delete orders.")
@@ -191,7 +198,7 @@ def order_detail(request, order_id):
                 return redirect(next_url)
             return redirect("bin:deleted_items")
         
-        if 'assign_user' in request.POST:
+        elif 'assign_user' in request.POST:
             # check if user has adequate permissions
             if not request.user.has_perm("orders.assign_order"):
                 messages.error(request, "You do not have permission to assign or unassign orders.")
@@ -208,7 +215,7 @@ def order_detail(request, order_id):
                 except ValidationError as e:
                     messages.error(request, str(e))
 
-        if 'assign_me' in request.POST:
+        elif 'assign_me' in request.POST:
             # check if user has adequate permissions
             if not request.user.has_perm("orders.assign_order"):
                 messages.error(request, "You do not have permission to assign or unassign orders.")
@@ -222,7 +229,7 @@ def order_detail(request, order_id):
             except ValidationError as e:
                     messages.error(request, str(e))
 
-        if 'unassign' in request.POST:
+        elif 'unassign' in request.POST:
             # check if user has adequate permissions
             if not request.user.has_perm("orders.assign_order"):
                 messages.error(request, "You do not have permission to assign or unassign orders.")
@@ -234,6 +241,28 @@ def order_detail(request, order_id):
                 order.save(user=request.user)
             messages.success(request, f"User: {user} has been unassigned from this order.")
             return redirect('orders:order_detail', order_id=order.order_id)
+
+        if 'confirm_package_collection' in request.POST:
+            package_id = request.POST.get('confirm_package_collection')
+            package = get_object_or_404(OrderPackage, id=package_id, order=order)
+
+            with transaction.atomic():
+                package.is_collected = True
+                package.save(user=request.user)
+
+                # Check if all packages are collected for this order
+                if all(order_package.is_collected for order_package in OrderPackage.objects.filter(order=order)):
+                    order.status = 'collected'
+                    order.collected_by = request.user
+                    order.collected_at = timezone.now()
+                    order.save(user=request.user)
+                    messages.success(request, "All packages collected. Order marked as collected.")
+                else:
+                    messages.success(request, f"Package '{package.package.name}' marked as collected.")
+
+            return redirect('orders:order_detail', order_id=order.order_id)
+
+
 
     else:
         form = forms.OrderStatusForm(instance=order)
@@ -341,8 +370,13 @@ def collect_package(request, order_id):
         return redirect('orders:order_detail', order_id=order.order_id)
 
     order = get_object_or_404(Order, order_id=order_id)
-    order_packages = list(OrderPackage.objects.filter(order=order).select_related('package'))
+    # include only packages fitting into the pallete, every other needs to be handled separately
+    order_packages = list(OrderPackage.objects.filter(order=order, package__fits_on_standard_pallet=True).select_related('package'))
     
+    if not order_packages: 
+        messages.error(request, f"All packages needs to handled separately (they don't fit the pallete standard dimensions)")
+        return redirect('orders:order_detail', order_id=order.order_id)
+
     if order.status == 'pending':
         order.start_collecting(request.user)
     
@@ -394,7 +428,7 @@ def collect_package(request, order_id):
         if not step.startswith("PALLET:"): # Do not take account drop/take just packages
             package_ids.append(step)
 
-    all_order_packages = OrderPackage.objects.filter(id__in=package_ids).select_related("package")
+    all_order_packages = OrderPackage.objects.filter(order=order, id__in=package_ids).select_related("package")
     
     # Get next item (OrderPackage object) to collect based on saved current_collecting_index
     drop_take_pallet = False # Flag to indicate pallet drop/take action
@@ -402,7 +436,7 @@ def collect_package(request, order_id):
         next_step = order.collection_path[order.current_collecting_index]
         if  not next_step.startswith("PALLET:"):
             try:
-                next_item = OrderPackage.objects.select_related("package").get(id=next_step)
+                next_item = OrderPackage.objects.filter(order=order).select_related("package").get(id=next_step)
                 drop_take_pallet = False
             except OrderPackage.DoesNotExist:
                 next_item = None
@@ -416,7 +450,6 @@ def collect_package(request, order_id):
     for step in order.collection_path:
         if not step.startswith("PALLET:"): # Do not take account drop/take just packages
             package_ids.append(step)
-    all_order_packages = OrderPackage.objects.filter(id__in=package_ids).select_related("package")
 
     if not next_item:
         # get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
@@ -426,11 +459,18 @@ def collect_package(request, order_id):
                 package.quantity -= item.quantity
                 package.reserved_quantity -= item.quantity
                 package.save(user=request.user)
-            order.status = 'collected'
-            order.collected_by = request.user
-            order.collected_at = timezone.now()
-            order.save(user=request.user)
-        messages.info(request, "Order fully collected.")
+                item.is_collected = item.package.fits_on_standard_pallet  # only auto-mark pallet-fit ones
+                item.save(user=request.user)
+
+            # Mark order as collected only if all packages confirmed
+            if all(package.is_collected for package in OrderPackage.objects.filter(order=order)):
+                order.status = 'collected'
+                order.collected_by = request.user
+                order.collected_at = timezone.now()
+                order.save(user=request.user)
+                messages.info(request, "Order collected.")
+            else:
+                messages.warning(request, "Some oversized packages require manual confirmation before marking this order as collected.")
         return redirect('orders:order_detail', order_id=order.order_id)
     
     # determine if we should show path segement or package pallet packing to the user for this package
