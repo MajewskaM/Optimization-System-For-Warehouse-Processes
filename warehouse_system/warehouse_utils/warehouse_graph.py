@@ -455,7 +455,7 @@ class WarehouseGraph:
             caching results into the distance matrix to avoid recomputation.
 
             [References]
-            - - https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.shortest_paths.generic.shortest_path_length.html#networkx.algorithms.shortest_paths.generic.shortest_path_length
+            - https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.shortest_paths.generic.shortest_path_length.html#networkx.algorithms.shortest_paths.generic.shortest_path_length
             
             """
             if node_a not in self._distance_matrix_cache:
