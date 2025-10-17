@@ -551,62 +551,7 @@ class WarehouseGraph:
             full_path.extend(shortest_path)
         
         return full_path
-    
-    # TODO: implement to support packing algorithm 
-    def generate_aisles_permutations(self, tsp_order: List[str]) -> Tuple[List[List[str]], int]:
-        """
-        Explore all possible permutations of package nodes in the same aisles in given path to check if multiple paths yield the same length.
 
-        Args:
-            tsp_order (List[str]): base path returned by TSP huristics
-
-        Reutrns:
-            List[List[str]]: list of all paths that yield the same lenth.
-            int: common path length of all returned paths.
-
-        """
-        def _path_length(order):
-            """Compute total weight of a full path."""
-            total = 0
-            for i in range(len(order) - 1):
-                total += nx.shortest_path_length(self.graph, order[i], order[i + 1], weight="weight")
-            return total
-
-        # Group packages by aisle while preserving order of aisles
-        aisle_groups = []
-        aisle_to_nodes = {}
-
-        # Skip start end nodes
-        for node in tsp_order[1:-1]:
-            aisle = self.graph.nodes[node]["aisle"]
-            if aisle not in aisle_to_nodes:
-                aisle_to_nodes[aisle] = []
-                aisle_groups.append(aisle)
-            aisle_to_nodes[aisle].append(node)
-
-        # Prepare permutations for aisles (only >1 node)
-        aisle_perms = []
-        for aisle in aisle_groups:
-            nodes = aisle_to_nodes[aisle]
-            if len(nodes) > 1:
-                aisle_perms.append(list(permutations(nodes)))
-            else:
-                aisle_perms.append([tuple(nodes)])
-
-        start_node = tsp_order[0]
-        end_node = tsp_order[-1]
-        best_distance = _path_length(tsp_order)
-
-        all_paths = []
-
-        # Generate combinations across aisles using product (lazy execution)
-        for combined in product(*aisle_perms):
-            candidate = [start_node] + [node for tuple in combined for node in tuple] + [end_node]
-            if _path_length(candidate) == best_distance:
-                all_paths.append(candidate)
-
-        return all_paths, best_distance
-    
 
     def apply_default_edges(self) -> None:
         """
