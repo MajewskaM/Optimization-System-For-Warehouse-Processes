@@ -97,11 +97,10 @@
                         ),
                         Location: {{ item.package.location }}
                         {% if not item.package.fits_on_standard_pallet %}
-                            <span class="warning-font">
-                                | Does not fit on standard pallet (requires separate confirmation)
-                            </span>
-
                             {% if not item.is_collected %}
+                                <span class="warning-font">
+                                    | Does not fit on standard pallet (requires separate confirmation)
+                                </span>
                                 <form method="post">
                                     {% csrf_token %}
                                     <button type="submit" name="confirm_package_collection" value="{{ item.id }}">
@@ -109,7 +108,7 @@
                                     </button>
                                 </form>
                             {% else %}
-                                <span class="package-sufficient">Mark Collected</span>
+                                <span class="package-sufficient">Collected</span>
                             {% endif %}
                         {% endif %}
 
@@ -209,9 +208,15 @@
                     {% endif %}
                 {% elif order.status == 'processing' %}
                     {% if order.assigned_to == request.user %}
-                        <button type="submit" name="start_collecting">
-                            Continue Collecting
-                        </button>
+                        {% if any_package_fits %}
+                            <button type="submit" name="start_collecting" disabled title="You are not assigned to the order">
+                                Continue Collecting
+                            </button>
+                        {% else %}
+                            <button type="submit" name="start_collecting">
+                                Continue Collecting
+                            </button>
+                        {% endif %}
                     {% else %}
                         <button type="submit" name="start_collecting" disabled title="You are not assigned to the order">
                             Continue Collecting

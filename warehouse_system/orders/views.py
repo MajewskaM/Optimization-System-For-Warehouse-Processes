@@ -116,7 +116,8 @@ def order_detail(request, order_id):
                                 package = item.package
                                 package.reserved_quantity += item.quantity
                                 package.save(user=request.user)
-                                item.is_collected = False
+                                if item.package.fits_on_standard_pallet:
+                                    item.is_collected = False
                                 item.save(user=request.user)
                                 
                             order.collected_by = request.user
@@ -267,7 +268,9 @@ def order_detail(request, order_id):
     else:
         form = forms.OrderStatusForm(instance=order)
 
-    return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages_with_stock, 'stock_info' : order.items_stock_info(), 'status_form': form, 'assign_form': assign_form})
+    any_package_fits = packages.filter(package__fits_on_standard_pallet=True).exists()
+
+    return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages_with_stock, 'stock_info' : order.items_stock_info(), 'status_form': form, 'assign_form': assign_form, 'any_package_fits': any_package_fits})
 
 @login_required(login_url="/users/login/")
 @permission_required_message("orders.add_order", redirect_url="main_dashboard")
