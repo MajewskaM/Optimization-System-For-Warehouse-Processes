@@ -376,7 +376,6 @@ def collect_package(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
     # include only packages fitting into the pallete, every other needs to be handled separately
     order_packages = list(OrderPackage.objects.filter(order=order, package__fits_on_standard_pallet=True).select_related('package'))
-    
     if not order_packages: 
         messages.error(request, f"All packages needs to handled separately (they don't fit the pallete standard dimensions)")
         return redirect('orders:order_detail', order_id=order.order_id)
@@ -385,16 +384,16 @@ def collect_package(request, order_id):
         order.start_collecting(request.user)
     
     # Get the list of packages for this order
-    node_order_package_dict = warehouse_graph.map_graph_nodes_to_orderpackage(order_packages)
- 
+    node_order_package_list = warehouse_graph.graph_nodes_to_orderpackages(order_packages)
+
     # Only compute TSP path if it hasn't been computed yet
     if not order.collection_path:
         try:
-            tsp_order = warehouse_graph.find_shortest_collection_path(list(node_order_package_dict.keys()))
+            tsp_node_order, tsp_package_order = warehouse_graph.find_shortest_collection_path(node_to_packages=node_order_package_list, weight_factor=0.1, volume_factor=0.05)
 
             # Map graph nodes from tsp_order to OrderPackage ids
-            temp_path_of_ids = [str(node_order_package_dict[node].id) for node in tsp_order if node in node_order_package_dict]
-
+            temp_path_of_ids = tsp_package_order
+            
             # establish how packages are split into separate pallets
             pallet_collection = order.set_pallets(request.user, temp_path_of_ids)
             
@@ -403,7 +402,7 @@ def collect_package(request, order_id):
             order.collection_path = path_with_drop_pallet
             
             # Turn back to node id format (not package id)
-            id_to_node = {str(op.id): node for node, op in node_order_package_dict.items()}
+            id_to_node = {str(op.id): node for node, op in node_order_package_list}
             full_graph_path_input = []
             for x in path_with_drop_pallet:
                 if isinstance(x, str) and x.startswith("PALLET:"):
@@ -416,7 +415,7 @@ def collect_package(request, order_id):
 
             # Delete first TAKE and last DROP
             path_with_drop_pallet.pop(0)
-            path_with_drop_pallet.pop(-1)   
+            path_with_drop_pallet.pop(-1)
 
             # Reset current_collecting_index if the path has changed
             order.current_collecting_index = 0
@@ -450,11 +449,6 @@ def collect_package(request, order_id):
     except (IndexError, OrderPackage.DoesNotExist):
         next_item = None
 
-    package_ids = []
-    for step in order.collection_path:
-        if not step.startswith("PALLET:"): # Do not take account drop/take just packages
-            package_ids.append(step)
-
     if not next_item:
         # get all OrderPackages objects for all IDs stored current collection_path, this excludes pallet drop, take nodes
         with transaction.atomic():
@@ -484,16 +478,7 @@ def collect_package(request, order_id):
     current_graph_segment = []
     current_pallet_index = None
 
-    current_step = order.collection_path[order.current_collecting_index]
-    if not current_step.startswith("PALLET:"):
-        # normal package step → show pallet if needed
-        show_pallet = request.session.get(f"arrived_{order_id}", False)
-    else:
-        # pallet DROP or TAKE → skip pallet UI
-        show_pallet = False
-
-    pallet_summary = {}
-    # if not show_pallet:
+    pallet_summary = {}    
     if not arrived_at_location:
         # extract graph path segment from full path stored in collection_path (last collected node to the next package, displayed for user)
         if order.graph_path and order.collection_path:
@@ -505,7 +490,7 @@ def collect_package(request, order_id):
                 if not node.startswith("PALLET:"):
                     # regular package ID, look up the corresponding graph node
                     next_graph_node = next(
-                        n for n, order_package in node_order_package_dict.items()
+                        n for n, order_package in node_order_package_list
                         if str(order_package.id) == node
                     )
                 else:
@@ -520,7 +505,7 @@ def collect_package(request, order_id):
                     if not prev_node.startswith("PALLET:"):
                         # package node, look up the corresponding graph node
                         prev_graph_node = next(
-                            n for n, order_package in node_order_package_dict.items()
+                            n for n, order_package in node_order_package_list
                             if str(order_package.id) == prev_node
                         )
                     else:
@@ -626,8 +611,9 @@ def collect_package(request, order_id):
 
                     pkg_key = str(next_item.id)
                     pallet_collected[pkg_key] = pallet_collected.get(pkg_key, 0) + 1
-                    request.session[f"pallet_collected_{order_id}"] = pallet_collected
-
+                    request.session[f"pallet_collected_{order_id}"] = pallet_collected 
+                    
+                    # if location stays the same
                     if pallet_collected.get(pkg_key, 0) >= pallet_summary.get(pkg_key, 0):
                         # if whole-order is fully collected, mark is_collected too
                         if next_item.collected_quantity >= next_item.quantity:
@@ -635,8 +621,25 @@ def collect_package(request, order_id):
                             next_item.save(user=request.user)
 
                         # advance to next step
+                        prev_node = order.collection_path[order.current_collecting_index]
                         order.current_collecting_index += 1
                         request.session[f"arrived_{order_id}"] = False
+                        prev_graph_node = None
+                        next_graph_node = None
+
+                        # look what are/were previous and next nodes in a graph
+                        if not prev_node.startswith("PALLET:") and order.current_collecting_index < len(order.collection_path):
+                            # from order_package id get relative package’s graph nodes (prev/next)
+                            next_node = order.collection_path[order.current_collecting_index]
+                            if not next_node.startswith("PALLET:"):
+                                for n, order_package in node_order_package_list:
+                                    if str(order_package.id) == prev_node:
+                                        prev_graph_node = n
+                                    elif str(order_package.id) == next_node:
+                                        next_graph_node = n
+                                # if packages locations are the same - mark it as 'already arrived'
+                                if prev_graph_node == next_graph_node:
+                                    request.session[f"arrived_{order_id}"] = True
 
                         # cleanup per-pallet - information aboubt packages on pallet
                         request.session.pop(f"pallet_summary_{order_id}", None)
