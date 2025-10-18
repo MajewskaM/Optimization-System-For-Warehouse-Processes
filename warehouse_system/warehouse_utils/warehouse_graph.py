@@ -377,7 +377,7 @@ class WarehouseGraph:
         # if some edges/nodes not exist (in case of any error) - weights won't be loaded
         _add_saved_weights() 
 
-    def map_graph_nodes_to_orderpackage(self, order_packages: List[OrderPackage]) -> Dict[str, OrderPackage]:
+    def graph_nodes_to_orderpackages(self, order_packages: List[OrderPackage]) -> List[Tuple[str, OrderPackage]]:
         """
         Map warehouse graph nodes to Django OrderPackage.
 
@@ -393,7 +393,7 @@ class WarehouseGraph:
 
         packages_per_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
 
-        nodes_to_orderpackage = {}
+        nodes_to_orderpackage = []
         for op in order_packages:
             package_node = self._package_node(
                 op.package.location_shelf_number,
@@ -403,14 +403,21 @@ class WarehouseGraph:
             )
             if package_node not in self.graph:
                 raise ValueError(f"Package node {package_node} not found in warehouse graph.")
-            nodes_to_orderpackage[package_node] = op
+            nodes_to_orderpackage.append((package_node, op))
         return nodes_to_orderpackage
 
 
-    def find_shortest_collection_path(self, packages_nodes: List[str], start_node="PALLET:TAKE", end_node="PALLET:DROP") -> List[str]:
+    def find_shortest_collection_path(self,
+                                      node_to_packages: List[Tuple[str, OrderPackage]],
+                                      start_node="PALLET:TAKE", 
+                                      end_node="PALLET:DROP",
+                                      weight_factor: float = 0.1,
+                                      volume_factor: float = 0.05
+                                      ) -> List[str]:
         """
         Compute shortest (optimal) route that visits every package node exactly once, starting at 'start_node' and ending at 'end_node'.
         It assumes that all given packages can be collected in a single trip (one pallet) and that the graph is connected.
+        If multiple packages are on the same node, they are scored individually, but travel between them has zero cost (since they share position).
 
         Main steps involve:
         1. Build a full distance matrix of shortest path lengths between all nodes of interest (start, all package nodes, and end) using 
@@ -436,7 +443,9 @@ class WarehouseGraph:
             end_node   (str): Ending node ID. Defaults to "PALLET:DROP".
 
         Returns:
-            tsp_order (List[str]): Ordered list of node IDs giving the computed route.
+            Tuple(tsp_node_order, tsp_package_id_order) (List[str], List[str]): 
+            - Ordered list of node IDs giving the computed route
+            - Ordered list of packages IDs related to graph nodes/computed route.
 
         Raises:
             ValueError: If some of the packages (nodes) are unreachable, meaning the node is a leaf.
@@ -481,6 +490,40 @@ class WarehouseGraph:
             
             return distance
 
+        def _package_score(node: str, package_id: str, current: str):
+            """
+            Scoring heuristics: Weighted score combining distance, weight, and volume (moving from current to node). 
+            If there are multiple packages to be taken from the same node we calculate the average
+            It works as follows:
+            - Shorter distances are always preferred
+            - But if two nodes have similar distance, the heavier/larger box is slightly favored
+            """
+            distance = distance_matrix[current][node]
+            package = next(p for p in packages_data if p[0] == package_id)
+            _, _, weight, volume = package
+
+            # Subtract weight and volume bonuses (prefer heavier/larger)
+            score = distance - (weight_factor * weight) - (volume_factor * volume)
+            return score
+
+        # Expand package list with node info
+        # Each entry = (package_id, node, weight, volume)
+        packages_data = [
+            (
+                str(op.id),
+                node,
+                op.package.weight,
+                op.package.length * op.package.width * op.package.height,
+            )
+            for node, op in node_to_packages
+        ]
+
+        # Build node set and group packages by node
+        packages_nodes = list(set(node for node, _ in node_to_packages))
+        grouped = {}
+        for node, op in node_to_packages:
+            grouped.setdefault(node, []).append(str(op.id))
+        
         # Include start and end for distance calculations
         all_nodes = [start_node] + packages_nodes + [end_node]
 
@@ -491,37 +534,55 @@ class WarehouseGraph:
         # Small number of packages: heuristic cutoff '7' - based on the factorial growth of permutations
         # Brute-Force Traveling Salesman Path (Hamiltonian Path)
         if len(packages_nodes) <= 7:
-            best_path = None
-            best_distance = float("inf")
+            best_score = float("inf")
+            best_order = None
             
             # Exact TSP using permutations
             for order in permutations(packages_nodes):
-                # Total distance: start + first package + ... + last package + end
-                distance = distance_matrix[start_node][order[0]]
-                for i in range(len(order) - 1):
-                    distance += distance_matrix[order[i]][order[i + 1]]
-                distance += distance_matrix[order[-1]][end_node]
-                if distance < best_distance:
-                    best_distance = distance
-                    best_path = order
-            tsp_order = [start_node] + list(best_path) + [end_node]
+                # Each element in `order` is a tuple (pkg_id, node, weight, volume)
+                total_cost = 0
+                current = start_node
+                
+                # grouped[node] = list of package_ids
+                for node in order:
+                    for package_id in grouped[node]:
+                        # calculate cost based on distance, weight and volume of package
+                        total_cost += _package_score(node, package_id, current)
+                        current = node
+                total_cost += distance_matrix[current][end_node]
+
+                if total_cost < best_score:
+                    best_score = total_cost
+                    best_order = order
+
+            tsp_node_order = [start_node] + [node for node in best_order] + [end_node]
+            tsp_package_order = [package_id for node in best_order for package_id in grouped[node]]
 
         # Larger number of packages
         # Greedy/Nearest Neighbor Heuristic - fast, not always optimal
         else:
-            tsp_order = [start_node]
-            remaining = set(packages_nodes)
-            current = start_node
+            tsp_node_order = [start_node]
+            tsp_package_order = []
+
+            remaining = packages_data.copy()
+            current_node = start_node
 
             # Pick nearest remaining package until all nodes have been visited
             while remaining:
-                next_node = min(remaining, key=lambda x: distance_matrix[current][x])
-                tsp_order.append(next_node)
-                remaining.remove(next_node)
-                current = next_node
-            tsp_order.append(end_node)
+                next_package = min(
+                    remaining,
+                    key=lambda package: _package_score(package[1], package[0], current_node),
+                )
+                id, node, _, _ = next_package
 
-        return tsp_order
+                tsp_node_order.append(node)
+                tsp_package_order.append(id)
+
+                current_node = node
+                remaining.remove(next_package)
+            tsp_node_order.append(end_node)
+
+        return tsp_node_order, tsp_package_order
 
 
     def get_full_graph_path(self, tsp_order: List[str]) -> List[str]:
@@ -551,62 +612,7 @@ class WarehouseGraph:
             full_path.extend(shortest_path)
         
         return full_path
-    
-    # TODO: implement to support packing algorithm 
-    def generate_aisles_permutations(self, tsp_order: List[str]) -> Tuple[List[List[str]], int]:
-        """
-        Explore all possible permutations of package nodes in the same aisles in given path to check if multiple paths yield the same length.
 
-        Args:
-            tsp_order (List[str]): base path returned by TSP huristics
-
-        Reutrns:
-            List[List[str]]: list of all paths that yield the same lenth.
-            int: common path length of all returned paths.
-
-        """
-        def _path_length(order):
-            """Compute total weight of a full path."""
-            total = 0
-            for i in range(len(order) - 1):
-                total += nx.shortest_path_length(self.graph, order[i], order[i + 1], weight="weight")
-            return total
-
-        # Group packages by aisle while preserving order of aisles
-        aisle_groups = []
-        aisle_to_nodes = {}
-
-        # Skip start end nodes
-        for node in tsp_order[1:-1]:
-            aisle = self.graph.nodes[node]["aisle"]
-            if aisle not in aisle_to_nodes:
-                aisle_to_nodes[aisle] = []
-                aisle_groups.append(aisle)
-            aisle_to_nodes[aisle].append(node)
-
-        # Prepare permutations for aisles (only >1 node)
-        aisle_perms = []
-        for aisle in aisle_groups:
-            nodes = aisle_to_nodes[aisle]
-            if len(nodes) > 1:
-                aisle_perms.append(list(permutations(nodes)))
-            else:
-                aisle_perms.append([tuple(nodes)])
-
-        start_node = tsp_order[0]
-        end_node = tsp_order[-1]
-        best_distance = _path_length(tsp_order)
-
-        all_paths = []
-
-        # Generate combinations across aisles using product (lazy execution)
-        for combined in product(*aisle_perms):
-            candidate = [start_node] + [node for tuple in combined for node in tuple] + [end_node]
-            if _path_length(candidate) == best_distance:
-                all_paths.append(candidate)
-
-        return all_paths, best_distance
-    
 
     def apply_default_edges(self) -> None:
         """

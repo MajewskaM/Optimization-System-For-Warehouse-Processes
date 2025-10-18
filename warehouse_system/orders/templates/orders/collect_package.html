@@ -18,7 +18,6 @@
                 {% if package.package.location %}
                     <h3>Go to package location</h3>
                     <p>Location: {{ package.package.location }}</p>
-                    <p>Weight: {{ package.package.weight }}</p>
                 {% else %}
                     <h3>Go to PALLET DROP location</h3>
                 {% endif %}
@@ -40,7 +39,8 @@
                 <h3>Pallet Placement</h3>
                 <p>Quantity: {{ package.quantity }}</p>
                 <p>Collected: {{ package.collected_quantity }}/{{ package.quantity }}</p>      
-                
+                <p>Location: {{ package.package.location }}</p>
+                <p>Weight: {{ package.package.weight }}</p>
                 <div id="pallet-view" 
                     data-boxes='{{ boxes_json|safe }}'
                     data-pallet-dims='{{ PALLET_DIMS|safe }}'>
