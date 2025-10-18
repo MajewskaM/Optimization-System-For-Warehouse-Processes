@@ -15,6 +15,10 @@
 </head>
 <body>
     <nav class="nav-bar">
+        <button type="button"
+            onclick="if (document.referrer) { window.history.back(); } else { window.location.href='{% url 'main_dashboard' %}'; }">
+            Back
+        </button>
         
         {% if user.is_authenticated %}
             <a href="{% url 'main_dashboard' %}">
