@@ -110,7 +110,12 @@ def package_detail(request, package_id):
         if 'edit_package' in request.POST:
             # permissions are checked at view level
             return redirect("packages:package_edit", package_id=package_id)
-            
+
+    # Check if this package is part of any active order (in progress)
+    active_orders = package.related_open_orders().filter(
+        order__status__in=["processing"]
+    ).distinct()
+
     package.available_quantity = package.quantity - package.reserved_quantity
     package.used_elsewhere = [
         {
@@ -127,7 +132,8 @@ def package_detail(request, package_id):
 
     return render(request, "packages/package_detail.html", {
         "package": package,
-        "stock_status": status_key
+        "stock_status": status_key,
+        "active_orders": active_orders
     })
 
 @login_required(login_url="/users/login/")
@@ -153,7 +159,7 @@ def package_new(request):
 @permission_required_message("packages.change_package", redirect_url="packages:package_list")
 def package_edit(request, package_id):
     package = get_object_or_404(Package, package_id=package_id)
-
+    
     if request.method == "POST":
         form = forms.CreatePackage(request.POST, instance=package)
         if form.is_valid():
@@ -167,4 +173,4 @@ def package_edit(request, package_id):
     else:
         form = forms.CreatePackage(instance=package)
 
-    return render(request, 'packages/package_edit.html', { 'form': form, 'package': package })
+    return render(request, 'packages/package_edit.html', { 'form': form, 'package': package})

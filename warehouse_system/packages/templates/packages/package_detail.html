@@ -54,10 +54,14 @@
         {% endif %}
         
         {% if perms.packages.change_package %}
-            <form method="post">
-                {% csrf_token %}
-                <button type="submit" name="edit_package">Edit Package</button>
-            </form>
+            {% if active_orders %}
+                <button disabled title="Cannot edit: package used in active order">Edit</button>
+            {% else %}
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" name="edit_package">Edit Package</button>
+                </form>
+            {% endif %}
         {% endif %}
         
         {% if package.is_deleted %}
