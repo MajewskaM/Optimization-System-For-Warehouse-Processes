@@ -1,6 +1,9 @@
 import numpy as np
 from typing import List, Tuple
 
+# Config utils
+from django.conf import settings
+
 class Box:
     def __init__(self, length: float, width: float, height: float, weight: float, index: int = None):
         self.l, self.w, self.h = length, width, height
@@ -211,31 +214,100 @@ def score_state(pallets: List[Tuple[np.ndarray, List[Placement]]],
     return (num_p, maxh)
 
 
-def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, int, int], box_vox: np.ndarray, voxel_size: float, weight_tolerance_ratio: float = 2.0) -> bool:
+def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, int, int], box_vox: np.ndarray, voxel_size: float, weight_tolerance_ratio: float = 2.5) -> float:
     """
-    Check whether placing box at given position causes weight violation
-    (box on top heavier than boxes beneath).
+    Return overload_amount (>0) if placing new_box at pos causes supporting boxes to be overloaded. 
+    Return 0.0 if no violation
+    Only enforce stack rule for boxes heavier than MIN_STACK_WEIGHT
     """
+    MIN_STACK_WEIGHT = getattr(settings, "STACK_WEIGHT_THRESHOLD_KG", 10)
+
+    if new_box.weight < MIN_STACK_WEIGHT:
+        return 0.0  # light boxes can go anywhere
+    
     px, py, pz = pos
     nx, ny, nz = box_vox.shape
     new_bottom = pz
     new_top = pz + nz
 
+    # Convert placements positions to voxel coordinates
+    voxel_positions = []
+    voxel_positions = []
     for pl in placements:
         pl_x, pl_y, pl_z = (np.array(pl.position) / voxel_size).astype(int)
         pl_nx, pl_ny, pl_nz = (np.array(pl.orientation) / voxel_size).astype(int)
-        overlap_x = not (px + nx <= pl_x or pl_x + pl_nx <= px)
-        overlap_y = not (py + ny <= pl_y or pl_y + pl_ny <= py)
-        stacked = (pl_z + pl_nz == new_bottom) and overlap_x and overlap_y
+        voxel_positions.append({
+            "pl": pl,
+            "x0": pl_x, "x1": pl_x + pl_nx,
+            "y0": pl_y, "y1": pl_y + pl_ny,
+            "z0": pl_z, "z1": pl_z + pl_nz,
+        })
 
-        # check for violation
-        if stacked and new_box.weight > weight_tolerance_ratio * pl.box.weight:
-            return True
-    return False
+    # For each candidate supporting box that horizontally overlaps new_box
+    for vp in voxel_positions:
+        pl = vp["pl"]
+        x0, x1 = vp["x0"], vp["x1"]
+        y0, y1 = vp["y0"], vp["y1"]
+        z1 = vp["z1"]
 
+        # horizontal overlap?
+        overlap_x = not (px + nx <= x0 or x1 <= px)
+        overlap_y = not (py + ny <= y0 or y1 <= py)
+        if not (overlap_x and overlap_y):
+            continue
+
+        # ensure new box sits at or above support's top
+        if new_bottom < z1:
+            # new box would intersect/supporting box — that's not a "stack on top", skip
+            continue
+
+        # sum weights of boxes already above this support (boxes with z0 >= support.z1 and overlapping horizontally)
+        weight_on_top = 0.0
+        for other_vp in voxel_positions:
+            other_pl = other_vp["pl"]
+            ox0, ox1 = other_vp["x0"], other_vp["x1"]
+            oy0, oy1 = other_vp["y0"], other_vp["y1"]
+            oz0 = other_vp["z0"]
+
+            horizontal_overlap = not (ox1 <= x0 or ox0 >= x1 or oy1 <= y0 or oy0 >= y1)
+            # is other box entirely above support (stacked starting at or above support.z1)?
+            vertical_stack = (oz0 >= z1)
+            if horizontal_overlap and vertical_stack:
+                weight_on_top += other_pl.box.weight
+
+        # add weight of new box
+        weight_on_top += new_box.weight
+
+        # allowed support capacity
+        allowed = pl.box.weight * weight_tolerance_ratio
+
+        if weight_on_top > allowed:
+            # return amount by which rule was violated (kg)
+            return weight_on_top - allowed
+
+    return 0.0
+
+
+def calculate_total_score(state: List[Tuple[np.ndarray, List[Placement]]],
+                          pallet_vox: Tuple[int, int, int]) -> Tuple[int, float, float]:
+    """Combine the state metrics and penalties into a sortable tuple."""
+    num_p, maxh = score_state(state, pallet_vox)
+    penalty = state_penalty(state)
+    return (num_p, maxh, penalty)
+    # return num_p + maxh + penalty
+
+
+def state_penalty(state):
+    """Function to sum penalties stored on placements (weight violations)"""
+    
+    penalty = 0.0
+    for _, palletes in state:
+        for placement in palletes:
+            penalty += getattr(placement, "penalty", 0.0)
+    return penalty
 
 def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[Box],voxel_size: float, fill_threshold: float = 0.85, 
-                            weight_tolerance_ratio: float = 2.0, beam_width: int = 12, weight_violation_penalty: float = 0.5,
+                            weight_tolerance_ratio: float = 2.0, beam_width: int = 12, weight_violation_penalty_weight: float = 0.1,
                             max_pos_per_orient: int = 20,min_support: float = 1.0,min_base_ratio: float = 0.5,
                             max_stack_height: float = None, balance_tolerance: float = 0.15) -> List[List[Placement]]:
     """
@@ -329,15 +401,6 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         # all boxes were placed
         return True, greedy_pallet_fill
 
-    def _state_penalty(state):
-        """Helper function to sum penalties stored on placements (weight violations)"""
-        
-        penalty = 0.0
-        for _, palletes in state:
-            for placement in palletes:
-                penalty += getattr(placement, "penalty", 0.0)
-        return penalty
-
     idx = 0
     while processing_queue and idx < len(processing_queue):
         box = processing_queue[idx]
@@ -356,10 +419,9 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
                     voxel_size, max_positions=max_pos_per_orient, min_support=min_support
                 )
                 for (pos, _) in pos_list:
-                    violates_weight = weight_violation(placements, box, pos, box_vox, voxel_size, weight_tolerance_ratio)
-                    if violates_weight:
-                        # add penalty for this placement, penalize later
-                        penalty = weight_violation_penalty
+                    overload = weight_violation(placements, box, pos, box_vox, voxel_size, weight_tolerance_ratio)
+                    if overload > 0:
+                        penalty = overload * weight_violation_penalty_weight  # scaled penalty
                     else:
                         penalty = 0.0
                         has_nonviolating = True
@@ -382,15 +444,22 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
             deferred_boxes.append(box)
             
         else:
-
-            scored = [((*score_state(cand,pallet_vox=pallet_vox), _state_penalty(cand)), cand) for cand in new_beam_candidates]
-
-            # sort and prune
+            
+            scored = [(calculate_total_score(cand, pallet_vox), cand) for cand in new_beam_candidates]
             scored.sort(key=lambda t: t[0])
+            # debug: show top few candidates' scores and penalties
+            # for score, cand in scored[:min(5, len(scored))]:
+            #     print("DEBUG candidate score:", score)
+            #     print(" DEBUG penalty:", state_penalty(cand))
+            #     # optionally show placements penalties
+            #     last_occ, last_placements = cand[-1]
+            #     print(" last placements penalties:", [getattr(p, "penalty", 0) for p in last_placements])
+
             beam = [cand for (_, cand) in scored[:beam_width]]
         
         # pick best current beam state (last pallet in state)
-        best_occ, best_placements = min(beam, key=lambda s: score_state(s, pallet_vox=pallet_vox))[-1]
+        best_occ, best_placements = min(beam, key=lambda s: calculate_total_score(s, pallet_vox=pallet_vox))[-1]
+
         fill_ratio = _pallet_fill(best_occ)
         remaining_boxes = processing_queue[idx + 1:] + deferred_boxes
         # on new pallete we should start with all deffered boxes
