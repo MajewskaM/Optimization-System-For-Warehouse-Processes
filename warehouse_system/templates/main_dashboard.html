@@ -8,7 +8,8 @@
     {% block content %}
 
         <div class="dashboard-content-card-wrap">
-            <h1 class="window-title">Warehouse Dashboard</h1>
+            <!-- <h1 class="window-title">Warehouse Dashboard</h1> -->
+            <h1 class="window-title"> </h1><br><br>
             <div class="dashboard-content-card">
                 <div class="order-tabs-container">
                     <a href="?order_status=my_assigned{% if query %}&q={{ query }}{% endif %}" 
@@ -141,81 +142,101 @@
                 </div>
                 
                 <div id="filterModal" class="modal-bcg">
-                    <div class="modal-content">
-                        <button onclick="closeModal()" class="modal-x-button">X</button>
+                    <div class="filter-container">
                         <form method="get" action="">
                             <input type="hidden" name="tab" value="{{ tab }}">
                             <input type="hidden" name="order_status" value="{{ order_status }}">
 
+                            <h2>
+                                Filter with:
+                                <button onclick="closeModal()" class="modal-x-button">X</button>
+                            </h2>
 
-                            <label>Filter with:</label><br>
-
-                            <label>Author:</label>
-                            <select name="author">
-                                <option value="">All</option>
-                                {% for user in users %}
-                                    <option value="{{ user.username }}" {% if author == user.username %}selected{% endif %}>
-                                        {{ user.username }}
-                                    </option>
-                                {% endfor %}
-                            </select><br>
-                            
-                            <label>Collected By:</label>
-                            <select name="collected_by">
-                                <option value="">All</option>
-                                {% for user in users %}
-                                    <option value="{{ user.username }}" {% if collected_by == user.username %}selected{% endif %}>
-                                        {{ user.username }}
-                                    </option>
-                                {% endfor %}
-                            </select><br>
-
-                            {% if order_status == 'closed' %}
-                                <label>Closed By:</label>
-                                <select name="closed_by">
+                            <div class="filter-row">
+                                <label>Author:</label>
+                                <select name="author">
                                     <option value="">All</option>
                                     {% for user in users %}
-                                        <option value="{{ user.username }}" {% if closed_by == user.username %}selected{% endif %}>
+                                        <option value="{{ user.username }}" {% if author == user.username %}selected{% endif %}>
                                             {{ user.username }}
                                         </option>
                                     {% endfor %}
-                                </select><br>
-                            {% endif %}
-                            _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                            <input type="text" name="company" placeholder="Company name" value="{{ company }}"><br>
-                            <label>Status:</label>
-                            <select name="status">
-                                <option value="">All</option>
-                                {% if order_status == 'open' or order_status == 'my_assigned'%}
-                                    {% for key, value in open_order_status_choices %}
-                                        <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
+                                </select>
+                            </div>
+                            
+                            <div class="filter-row">
+                                <label>Collected By:</label>
+                                <select name="collected_by">
+                                    <option value="">All</option>
+                                    {% for user in users %}
+                                        <option value="{{ user.username }}" {% if collected_by == user.username %}selected{% endif %}>
+                                            {{ user.username }}
+                                        </option>
                                     {% endfor %}
-                                {% elif order_status == 'closed' %}
-                                    {% for key, value in closed_order_status_choices %}
-                                        <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
-                                    {% endfor %}
-                                {% endif %}
-                            </select><br>
+                                </select>
+                            </div>
+                            
 
-                            <label>Created From:</label>
-                            <input type="date" name="start_date" value="{{ start_date }}">
-                            <label>To:</label>
-                            <input type="date" name="end_date" value="{{ end_date }}"><br>
+                            {% if order_status == 'closed' %}
+                                <div class="filter-row">
+                                    <label>Closed By:</label>
+                                    <select name="closed_by">
+                                        <option value="">All</option>
+                                        {% for user in users %}
+                                            <option value="{{ user.username }}" {% if closed_by == user.username %}selected{% endif %}>
+                                                {{ user.username }}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            {% endif %}
+
+                            <div class="filter-row">
+                                <label>Company:</label>
+                                <input type="text" name="company" placeholder="Company name" value="{{ company }}">
+                            </div>
+                            
+                            <div class="filter-row">
+                                <label>Status:</label>
+                                <select name="status">
+                                    <option value="">All</option>
+                                    {% if order_status == 'open' or order_status == 'my_assigned'%}
+                                        {% for key, value in open_order_status_choices %}
+                                            <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
+                                        {% endfor %}
+                                    {% elif order_status == 'closed' %}
+                                        {% for key, value in closed_order_status_choices %}
+                                            <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
+                                        {% endfor %}
+                                    {% endif %}
+                                </select>
+                            </div>
+                            
+                            <div class="filter-row">
+                                <label>Created From:</label>
+                                <input type="date" name="start_date" value="{{ start_date }}">
+                                <label>To:</label>
+                                <input type="date" name="end_date" value="{{ end_date }}">
+                            </div>
                 
-                            <label>Due From:</label>
-                            <input type="date" name="due_start_date" value="{{ due_start_date }}">
-                            <label>To:</label>
-                            <input type="date" name="due_end_date" value="{{ due_end_date }}"><br>
-                            _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                            <label for="sort_by">Sort by:</label><br>
-                            <select name="sort_by" id="sort_by">
-                                <option value="">-- Select --</option>
-                                <option value="created_at" {% if sort_by == 'created_at' %}selected{% endif %}>Creation Date</option>
-                                <option value="company" {% if sort_by == 'company' %}selected{% endif %}>Company Name</option>
-                                <option value="status" {% if sort_by == 'status' %}selected{% endif %}>Status</option>
-                            </select>
-                            <br><br>
-                            <button type="submit">Apply Filters</button>
+                            <div class="filter-row">
+                                <label>Due From:</label>
+                                <input type="date" name="due_start_date" value="{{ due_start_date }}">
+                                <label>To:</label>
+                                <input type="date" name="due_end_date" value="{{ due_end_date }}">
+                            </div>
+                            
+                            <div class="filter-row">
+                                <label for="sort_by">Sort by:</label><br>
+                                <select name="sort_by" id="sort_by">
+                                    <option value="">-- Select --</option>
+                                    <option value="created_at" {% if sort_by == 'created_at' %}selected{% endif %}>Creation Date</option>
+                                    <option value="company" {% if sort_by == 'company' %}selected{% endif %}>Company Name</option>
+                                    <option value="status" {% if sort_by == 'status' %}selected{% endif %}>Status</option>
+                                </select>
+                            </div>
+                            
+                            <button type="submit" class="submit-btn-filter">Apply Filters</button>
 
                             <a href="?order_status={{ order_status }}" class="button-link">Clear Filters</a>
                         </form>

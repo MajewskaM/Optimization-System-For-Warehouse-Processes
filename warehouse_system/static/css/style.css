@@ -139,33 +139,6 @@ input[type=checkbox][name$="-DELETE"] {
     font-size: 16px;
 }
 
-/* UI windows */
-.modal-bcg{
-    display:none; 
-    position:fixed; 
-    top:0; 
-    left:0; 
-    width:100%; 
-    height:100%; 
-    background:rgb(0,0,0,0.5); 
-    z-index:1000;
-}
-
-.modal-content{
-    background:white;
-    margin:10% auto;
-    padding:20px; 
-    width:400px; 
-    position:relative;
-    line-height: 2;
-}
-
-.modal-x-button{
-    position:absolute; 
-    top:10px; 
-    right:10px;
-}
-
 #pallet-view{
     width: 800px; 
     height: 600px; 
@@ -223,7 +196,6 @@ input[type=checkbox][name$="-DELETE"] {
     opacity: 0.9;
 }
 
-
 .auth-links {
     margin-top: 1.5rem;
     font-size: 0.95rem;
@@ -255,6 +227,7 @@ input[type=checkbox][name$="-DELETE"] {
 .login-container input[type="text"],
 .login-container input[type="password"] {
     padding: 0.6rem;
+    font-family: 'Playfair Display', serif;
     border: 1px solid #ccc;
     border-radius: 0.4rem;
     font-size: 1rem;
@@ -403,6 +376,7 @@ body {
     height: 40px;
 }
 .search-bar-wrapper input[type="text"] {
+    font-family: 'Playfair Display', serif;
     border: none;
     background: transparent;
     padding: 0 10px;
@@ -419,8 +393,125 @@ body {
     height: auto;
 }
 
+/* --------------- filter box -------------------- */
 
+.modal-bcg {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+}
 
+#filterModal {
+    display: none;
+}
+#filterModal:target {
+    display: flex;
+}
+
+.filter-container{
+    font-family: 'Playfair Display', serif;
+    background: rgba(255, 255, 255, 0.9);
+    padding: 2rem 3rem;
+    border-radius: 1rem;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    text-align: left;
+
+    width: 40%;
+    height: auto;
+    margin-top: 1rem;
+    margin: 1rem auto 0 auto;
+    transition: transform 0.2s ease, opacity 0.3s ease;
+}
+
+.filter-container form {
+    width: 100%;
+}
+
+.filter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.8rem;
+    gap: 1rem;
+}
+
+.filter-row label {
+    flex: 0 0 20%;
+    font-weight: 500;
+    color: rgba(83, 82, 82, 0.85);
+}
+
+.filter-row select,
+.filter-row input[type="text"],
+.filter-row input[type="date"] {
+    flex: 1;
+    font-family: 'Playfair Display', serif;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #ccc;
+    border-radius: 0.4rem;
+    font-size: 1rem;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+}
+
+.filter-row input[type="date"] {
+    min-width: 20%;
+}
+
+.filter-row select:focus,
+.filter-row input:focus {
+    border-color: #ff6f00;
+}
+
+.submit-btn-filter,
+.button-link {
+    font-family: 'Playfair Display', serif;
+    display: inline-block;
+    margin-top: 1rem;
+    margin-right: 0.5rem;
+    background-color: transparent;
+    border: 3px solid #ff9933;
+    color: #000000;
+    padding: 5px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    text-decoration: none;
+}
+
+.submit-btn-filter:hover,
+.button-link:hover{
+    transform: scale(1.05);
+}
+
+.filter-container h2 {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.modal-x-button {
+    background: transparent;
+    border: none;
+    color: #444;
+    font-size: 1.4rem;
+    cursor: pointer;
+    transition: color 0.2s ease;
+    margin: 0; /* reset margins */
+}
+
+.modal-x-button:hover {
+    color: #ff6f00;
+}
 
 /* ------------ main box ------------------------------------------*/
 main {
