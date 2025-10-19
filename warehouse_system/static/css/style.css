@@ -8,17 +8,6 @@ h1 {
     color: rgb(134, 174, 255);
 }
 
-/* orders */
-h2 .order-completed {
-    color: green;
-    font-weight: bold;
-}
-
-h2 .order-cancelled {
-    color: red;
-    font-weight: bold;
-}
-
 /* packages */
 .package-sufficient {
     color: green;
@@ -533,22 +522,23 @@ main.dashboard-layout-main {
 }
 
 .dashboard-content-card-wrap {
-    width: 90%; 
-    padding: 20px;
+    width: 85%;
+    height: calc(100vh - 100px);
+    margin: 20px auto;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
     box-sizing: border-box;
-    margin: 0 auto;
-    border-radius: 20px; 
 }
 
 .dashboard-content-card {
-    max-width: auto;
     background: white;
     box-shadow: 0 0 10px rgba(0,0,0,0.1);
-    box-sizing: border-box;
-    padding: 20px;
-    margin-left: auto;
-    margin-right: 2%;
-    border-radius: 20px; 
+    border-radius: 20px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 .window-title {
@@ -564,6 +554,7 @@ main.dashboard-layout-main {
 /* -----------------select tab (for order list)------------------------ */
 
 .order-tabs-container {
+    margin-top: 20px;
     display: flex;
     justify-content:center;
     gap: 250px;
@@ -610,11 +601,9 @@ main.dashboard-layout-main {
 
 /* ------------- order details (order list) ----------------------- */
 .order-list-wrapper {
-    max-height: calc(100vh - 340px);
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding-right: 10px;
-    scrollbar-width: thin;
+    flex: 1; /* takes remaining space */
+    overflow-y: auto; /* scroll only when needed */
+    padding: 10px;
 }
 
 .order-list-wrapper::-webkit-scrollbar {
@@ -746,4 +735,76 @@ main.dashboard-layout-main {
 .clone-button:hover {
     background-color: #ff9933;
     color: white;
+}
+
+/* -------------------order details-------------------- */
+/* orders */
+h2 .order-completed {
+    color: green;
+    font-weight: bold;
+}
+
+h2 .order-cancelled {
+    color: red;
+    font-weight: bold;
+}
+.assigned-info {
+    font-size: 1.4em;
+    color: #555;
+    margin: 10px 0;
+}
+.assigned-info span {
+    font-weight: bold;
+}
+
+.dashboard-content-card p {
+    margin: 8px 0;
+    font-size: 1.4em;
+    color: #555;
+}
+
+.dashboard-content-card ul.package-list {
+    list-style: decimal inside;
+    padding-left: 0;
+    margin-top: 10px;
+}
+
+.dashboard-content-card ul.package-list li {
+    margin-bottom: 10px;
+    line-height: 1.5em;
+}
+
+.dashboard-content-card ul.package-list a {
+    text-decoration: none;
+    color: #333;
+    font-weight: 500;
+}
+
+.dashboard-content-card ul.package-list a:hover {
+    color: #ff9933;
+    text-decoration: underline;
+}
+
+.dashboard-content-card button {
+    border: 1px solid #ff9933;
+    border-radius: 5px;
+    background: transparent;
+    color: #ff9933;
+    font-size: 1em;
+    padding: 6px 12px;
+    margin-top: 5px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.dashboard-content-card button:hover {
+    background-color: #ff9933;
+    color: white;
+}
+
+.dashboard-content-card p:last-child {
+    font-size: 1.2em;
+    color: #777;
+    margin-top: 20px;
+    font-style: italic;
 }
