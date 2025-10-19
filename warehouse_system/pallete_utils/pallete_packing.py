@@ -18,15 +18,6 @@ class Box:
             (y, x, z), (y, z, x),
             (z, x, y), (z, y, x),
         ]
-
-        # filtered = []
-        # for lx, ly, lz in all_orients:
-        #     base_min = min(lx, ly) / max(lx, ly)
-        #     if base_min < min_base_ratio:
-        #         continue
-        #     if max_height is not None and lz > max_height:
-        #         continue
-        #     filtered.append((lx, ly, lz))
         return all_orients
 
     def voxelize(self, orientation: Tuple[float, float, float], voxel_size: float) -> np.ndarray:
@@ -55,6 +46,24 @@ class Placement:
             "width": self.orientation[1],
             "height": self.orientation[2],
         }
+
+
+def can_fit_on_pallet(pallet_dims: Tuple[float, float, float], box: Box) -> bool:
+    """
+    Check whether a box (in any orientation) can physically fit on the pallet.
+    Args:
+        pallet_dims: (L, W, H) pallet dimensions in meters
+        box: Box object
+    Returns:
+        bool: True if box fits in at least one orientation, else False
+    """
+    for orient in box.orientations():
+        # convert cm to m
+        l, w, h = tuple(dim / 100 for dim in orient)
+        print()
+        if (l <= pallet_dims[0] and w <= pallet_dims[1] and h <= pallet_dims[2]):
+            return True
+    return False
 
 
 def support_ratio(occupancy_grid: np.ndarray, position: Tuple[int, int, int], box_voxels: np.ndarray) -> float:
