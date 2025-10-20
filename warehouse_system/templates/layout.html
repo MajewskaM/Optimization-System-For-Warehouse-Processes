@@ -73,10 +73,11 @@
                     <input type="text" name="order_id" placeholder="Search orders" value="{{ order_id }}">
                     <button type="submit" style="display:none;">Search</button>
                 </form>
-                <div class="filter-icon" onclick="openModal()">
-                    <!-- <span class="icon-placeholder">Y</span> -->
-                    <img type="image" src="{% static 'images/filter.png' %}" class="icon-placeholder icon-placeholder-filter">
-                </div>
+                {% if request.resolver_match.url_name != "package_list" %}
+                    <div class="filter-icon" onclick="openModal()">
+                        <img type="image" src="{% static 'images/filter.png' %}" class="icon-placeholder icon-placeholder-filter">
+                    </div>
+                {% endif %}
             </div>
         {%endif%}
 
@@ -89,7 +90,7 @@
             </div>
         {% endif %}
 
-        <main class="{% if user.is_authenticated and not request.resolver_match.url_name == "login" %}dashboard-layout{% endif %}">
+        <main class="{% if user.is_authenticated and not request.resolver_match.url_name == 'login' %}dashboard-layout{% endif %}">
             {% block content %} 
     
             {% endblock %}
