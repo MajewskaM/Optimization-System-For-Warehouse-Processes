@@ -826,3 +826,37 @@ h2 .order-cancelled {
     color: #333;
     margin-right: 5px;
 }
+
+/* ------------deleted items list ------------- */
+.dashboard-content-card table {
+    width: 100%;
+    border-collapse: collapse;
+    border-radius: 10px;
+    overflow: hidden;
+    background-color: #fff;
+    margin-top: 15px;
+    font-size: 1.3em;
+}
+
+.dashboard-content-card th,
+.dashboard-content-card td {
+    padding: 10px 15px;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+}
+
+.dashboard-content-card th {
+    background-color: #ffb56c;
+    color: #fff;
+    font-weight: 600;
+}
+
+.dashboard-content-card tr:hover {
+    background-color: #fff6e6;
+}
+
+.dashboard-content-card td button {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.8em;
+    margin-right: 6px;
+}
