@@ -3,6 +3,7 @@ import networkx as nx
 import matplotlib.pyplot as plt
 from itertools import permutations, product
 import math
+import numpy as np
 
 # Loading saved file
 import os
@@ -12,7 +13,7 @@ import json
 from typing import Dict, List, Tuple, Any
 
 # Django imports
-from orders.models import OrderPackage
+# from orders.models import OrderPackage
 
 # Config utils
 from django.conf import settings
@@ -50,7 +51,7 @@ class WarehouseGraph:
 
     """
 
-    def __init__(self, config: Dict[str, Any]) -> None:
+    def __init__(self, config: Dict[str, Any], mapping_path: str) -> None:
         """
         Initialize a directional warehouse graph from config.
         Additionaly create a dict to cache distances between nodes during shortest path computations.
@@ -62,6 +63,7 @@ class WarehouseGraph:
         self.graph = nx.DiGraph()
         self.config = config
         self.default_edges = []
+        self.mapping_path = mapping_path
 
         self.build_graph()
 
@@ -195,13 +197,12 @@ class WarehouseGraph:
             and currently have weight=None.
             """
 
-            mapping_path = settings.MAPPING_PATH
-            if not os.path.isfile(mapping_path):
+            if not os.path.isfile(self.mapping_path):
                 print(f"No saved weights added.")
                 return 
 
             try:
-                with open(mapping_path, "r") as f:
+                with open(self.mapping_path, "r") as f:
                     saved_mapping = json.load(f)
             except Exception as error:
                 print(f"No saved weights added. Error with mapping file: {error}")
@@ -377,7 +378,7 @@ class WarehouseGraph:
         # if some edges/nodes not exist (in case of any error) - weights won't be loaded
         _add_saved_weights() 
 
-    def graph_nodes_to_orderpackages(self, order_packages: List[OrderPackage]) -> List[Tuple[str, OrderPackage]]:
+    def graph_nodes_to_orderpackages(self, order_packages: List["OrderPackage"]) -> List[Tuple[str, "OrderPackage"]]:
         """
         Map warehouse graph nodes to Django OrderPackage.
 
@@ -408,12 +409,12 @@ class WarehouseGraph:
 
 
     def find_shortest_collection_path(self,
-                                      node_to_packages: List[Tuple[str, OrderPackage]],
+                                      node_to_packages: List[Tuple[str, "OrderPackage"]],
                                       start_node="PALLET:TAKE", 
                                       end_node="PALLET:DROP",
                                       weight_factor: float = 0.1,
                                       volume_factor: float = 0.05
-                                      ) -> List[str]:
+                                      ) -> Tuple[List[Any], List[Any], Dict[str, Any]]:
         """
         Compute shortest (optimal) route that visits every package node exactly once, starting at 'start_node' and ending at 'end_node'.
         It assumes that all given packages can be collected in a single trip (one pallet) and that the graph is connected.
@@ -457,7 +458,7 @@ class WarehouseGraph:
           
           https://www.researchgate.net/profile/Evans-Baidoo/publication/309224559
         """
-
+        
         def _get_distance(node_a: str, node_b: str) -> float:
             """
             Get the shortest path length between two nodes (using nx.shortest_path_length function with 'dijkstra' algorithm), 
@@ -504,8 +505,22 @@ class WarehouseGraph:
 
             # Subtract weight and volume bonuses (prefer heavier/larger)
             score = distance - (weight_factor * weight) - (volume_factor * volume)
-            return score
 
+            if distance > avg_distance and weight > avg_weight:
+                performance_metrics["weight_preference_over_distance"] += 1
+            return score, distance, weight
+
+        performance_metrics = {
+            "total_distance_traveled": 0.0,
+            "weight_vs_distance_tradeoffs": 0,
+            "avg_distance_between_picks": 0.0,
+            "avg_weight_selected": 0.0,
+            "weight_preference_over_distance": 0,
+            "avg_distance": 0.0,
+            "avg_weight": 0.0,
+            "distance_efficiency": 0.0,
+        }
+            
         # Expand package list with node info
         # Each entry = (package_id, node, weight, volume)
         packages_data = [
@@ -530,6 +545,18 @@ class WarehouseGraph:
         # Compute shortest paths between all pairs (distance matrix)
         distance_matrix = {x: {y: _get_distance(x, y) for y in all_nodes} for x in all_nodes}
 
+        # Compute average inter-node distance (excluding start/end self-loops)
+        all_distances = []
+        for a in distance_matrix:
+            for b in distance_matrix[a]:
+                if a != b:
+                    all_distances.append(distance_matrix[a][b])
+        avg_distance = sum(all_distances) / len(all_distances) if all_distances else 1.0
+
+        avg_weight = sum(p[2] for p in packages_data) / len(packages_data)
+        performance_metrics["avg_distance"] = avg_distance
+        performance_metrics["avg_weight"] = avg_weight
+
         ### Optimization of path search algorithm
         # Small number of packages: heuristic cutoff '7' - based on the factorial growth of permutations
         # Brute-Force Traveling Salesman Path (Hamiltonian Path)
@@ -542,18 +569,31 @@ class WarehouseGraph:
                 # Each element in `order` is a tuple (pkg_id, node, weight, volume)
                 total_cost = 0
                 current = start_node
+                total_distance = 0
+                tradeoff_count = 0
+                weights = []
                 
                 # grouped[node] = list of package_ids
                 for node in order:
                     for package_id in grouped[node]:
                         # calculate cost based on distance, weight and volume of package
-                        total_cost += _package_score(node, package_id, current)
+                        score, dist, weight = _package_score(node, package_id, current)
+                        total_cost += score
                         current = node
+                        total_distance += dist
+                        weights.append(weight)
+                        # Tradeoff: heavier but farther package was chosen
+                        if weight_factor * weight > dist * 0.5:
+                            tradeoff_count += 1
                 total_cost += distance_matrix[current][end_node]
 
                 if total_cost < best_score:
                     best_score = total_cost
                     best_order = order
+                    performance_metrics["total_distance_traveled"] = total_distance
+                    performance_metrics["weight_vs_distance_tradeoffs"] = tradeoff_count
+                    performance_metrics["avg_distance_between_picks"] = total_distance / max(len(order), 1)
+                    performance_metrics["avg_weight_selected"] = np.mean(weights) if weights else 0
 
             tsp_node_order = [start_node] + [node for node in best_order] + [end_node]
             tsp_package_order = [package_id for node in best_order for package_id in grouped[node]]
@@ -567,13 +607,23 @@ class WarehouseGraph:
             remaining = packages_data.copy()
             current_node = start_node
 
+            total_distance = 0
+            tradeoff_count = 0
+            weights = []
+
             # Pick nearest remaining package until all nodes have been visited
             while remaining:
                 next_package = min(
                     remaining,
-                    key=lambda package: _package_score(package[1], package[0], current_node),
+                    key=lambda package: _package_score(package[1], package[0], current_node)[0],
                 )
-                id, node, _, _ = next_package
+                id, node, weight, _ = next_package
+                _, dist, _ = _package_score(node, id, current_node)
+
+                total_distance += dist
+                weights.append(weight)
+                if weight_factor * weight > dist * 0.5:
+                    tradeoff_count += 1
 
                 tsp_node_order.append(node)
                 tsp_package_order.append(id)
@@ -582,7 +632,25 @@ class WarehouseGraph:
                 remaining.remove(next_package)
             tsp_node_order.append(end_node)
 
-        return tsp_node_order, tsp_package_order
+            performance_metrics["total_distance_traveled"] = total_distance
+            performance_metrics["weight_vs_distance_tradeoffs"] = tradeoff_count
+            performance_metrics["avg_distance_between_picks"] = total_distance / max(len(tsp_package_order), 1)
+            performance_metrics["avg_weight_selected"] = np.mean(weights) if weights else 0
+
+        # Total travel distance along final path
+        performance_metrics["total_distance"] = sum(
+            distance_matrix[tsp_node_order[i]][tsp_node_order[i + 1]]
+            for i in range(len(tsp_node_order) - 1)
+        )
+
+        # Efficiency ratio (1.0 = optimal straight line)
+        direct = distance_matrix[start_node][end_node]
+        performance_metrics["distance_efficiency"] = (
+            direct / performance_metrics["total_distance"]
+            if performance_metrics["total_distance"] > 0 else 0
+        )
+
+        return tsp_node_order, tsp_package_order, performance_metrics
 
 
     def get_full_graph_path(self, tsp_order: List[str]) -> List[str]:
@@ -708,11 +776,9 @@ class WarehouseGraph:
         
         return result
 
-
-
-        
-warehouse_config = settings.WAREHOUSE_CONFIG
-warehouse_graph = WarehouseGraph(warehouse_config)
+# warehouse_config = settings.WAREHOUSE_CONFIG
+# mapping_path = settings.MAPPING_PATH
+# warehouse_graph = WarehouseGraph(warehouse_config, mapping_path)
 
 ### TESTING GRAPH
 # if __name__ == "__main__":

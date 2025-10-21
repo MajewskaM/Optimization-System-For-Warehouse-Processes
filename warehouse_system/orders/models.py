@@ -6,7 +6,7 @@ from packages.models import Package
 from django.db import transaction
 from django.core.exceptions import ValidationError
 from django.conf import settings
-import pallete_utils.pallete_packing as pallet_packing
+import warehouse_utils.pallete_utils.pallete_packing as pallet_packing
 import json
 
 class Order(models.Model):
@@ -166,6 +166,7 @@ class Order(models.Model):
         voxel_size = settings.VOXELS_SIZE
         fill_threshold = settings.PALLETE_OPTIMAL_FILL
         weight_tolerance_ratio = settings.WEIGHT_TOLERANCE
+        min_stack_weight = settings.STACK_WEIGHT_THRESHOLD_KG
         boxes = []
 
         ordered_packages = []
@@ -190,7 +191,7 @@ class Order(models.Model):
                 )
 
         pallets = pallet_packing.pack_with_beam_max_fill(
-            pallet_dims, boxes, voxel_size, fill_threshold, weight_tolerance_ratio
+            pallet_dims, boxes, voxel_size, fill_threshold, weight_tolerance_ratio, min_stack_weight=min_stack_weight
         )
 
         placements_dict = []

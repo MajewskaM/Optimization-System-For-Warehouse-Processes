@@ -1,8 +1,6 @@
 import numpy as np
 from typing import List, Tuple
 
-# Config utils
-from django.conf import settings
 
 class Box:
     def __init__(self, length: float, width: float, height: float, weight: float, index: int = None):
@@ -214,15 +212,14 @@ def score_state(pallets: List[Tuple[np.ndarray, List[Placement]]],
     return (num_p, maxh)
 
 
-def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, int, int], box_vox: np.ndarray, voxel_size: float, weight_tolerance_ratio: float = 2.5) -> float:
+def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, int, int], box_vox: np.ndarray, voxel_size: float, weight_tolerance_ratio: float = 2.5, min_stack_weight: float = 10) -> float:
     """
     Return overload_amount (>0) if placing new_box at pos causes supporting boxes to be overloaded. 
     Return 0.0 if no violation
     Only enforce stack rule for boxes heavier than MIN_STACK_WEIGHT
     """
-    MIN_STACK_WEIGHT = getattr(settings, "STACK_WEIGHT_THRESHOLD_KG", 10)
 
-    if new_box.weight < MIN_STACK_WEIGHT:
+    if new_box.weight < min_stack_weight:
         return 0.0  # light boxes can go anywhere
     
     px, py, pz = pos
@@ -309,7 +306,7 @@ def state_penalty(state):
 def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[Box],voxel_size: float, fill_threshold: float = 0.85, 
                             weight_tolerance_ratio: float = 2.0, beam_width: int = 12, weight_violation_penalty_weight: float = 0.1,
                             max_pos_per_orient: int = 20,min_support: float = 1.0,min_base_ratio: float = 0.5,
-                            max_stack_height: float = None, balance_tolerance: float = 0.15) -> List[List[Placement]]:
+                            max_stack_height: float = None, balance_tolerance: float = 0.15, min_stack_weight: float = 10) -> List[List[Placement]]:
     """
     3D bin packing with beam search and deferred-box-first pallet strategy.
     Args:
@@ -325,8 +322,22 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         min_base_ratio: minimum ratio of the smaller to larger side of the box
         max_stack_height: constraint to limit total stacking height on a pallet
         balance_tolerance: acceptable difference between the fill ratios of the last two pallets
+        min_stack_weight: minimum weight for which we can calculate the weight violation
     Returns: Each pallet → list of Placement objects
     """
+
+    performance_metrics = {
+        "num_pallets": 0,
+        "avg_pallet_fill_ratio": 0.0,
+        f"having_{fill_threshold}%_fill_threshold": 0,
+        f"below_{fill_threshold}%_fill_threshold": 0,
+        "total_weight_violations_kg": 0.0,
+        "max_fill_ratio": 0.0,
+        "min_fill_ratio": 0.0,
+        "theoretical_pallets": 0.0,
+        "pallet_usage_efficiency": 0.0,
+        "avg_violation_per_pallet": 0.0
+    }
 
     if max_stack_height is None:
         max_stack_height = pallet_dims[2]
@@ -338,13 +349,20 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
     deferred_boxes = []  # boxes that didn’t fit and must be retried later
     processing_queue = boxes.copy()
 
+    pallet_fills = []
+
     def _pallet_fill(occ):
         """Helper function to calculate current pallete fill"""
         return np.count_nonzero(occ) / np.prod(pallet_vox)
     
-    def _start_new_pallet(best_placements):
+    def _start_new_pallet(best_placements, fill_ratio):
         """Helper function to finalize pallet - reset beam and current processing queue"""
         all_pallets.append(best_placements)
+        pallet_fills.append(fill_ratio)
+        if fill_ratio >= fill_threshold:
+                performance_metrics[f"having_{fill_threshold}%_fill_threshold"] += 1
+        else:
+            performance_metrics[f"below_{fill_threshold}%_fill_threshold"] += 1
         remaining = processing_queue[idx + 1:]
         # put deffered boxes always first
         new_queue = deferred_boxes + remaining
@@ -402,6 +420,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         return True, greedy_pallet_fill
 
     idx = 0
+    
     while processing_queue and idx < len(processing_queue):
         box = processing_queue[idx]
         new_beam_candidates = []
@@ -419,9 +438,10 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
                     voxel_size, max_positions=max_pos_per_orient, min_support=min_support
                 )
                 for (pos, _) in pos_list:
-                    overload = weight_violation(placements, box, pos, box_vox, voxel_size, weight_tolerance_ratio)
+                    overload = weight_violation(placements, box, pos, box_vox, voxel_size, weight_tolerance_ratio, min_stack_weight)
                     if overload > 0:
                         penalty = overload * weight_violation_penalty_weight  # scaled penalty
+                        performance_metrics["total_weight_violations_kg"] += overload
                     else:
                         penalty = 0.0
                         has_nonviolating = True
@@ -461,6 +481,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         best_occ, best_placements = min(beam, key=lambda s: calculate_total_score(s, pallet_vox=pallet_vox))[-1]
 
         fill_ratio = _pallet_fill(best_occ)
+        print(fill_ratio)
         remaining_boxes = processing_queue[idx + 1:] + deferred_boxes
         # on new pallete we should start with all deffered boxes
         remaining_boxes_empty = deferred_boxes + processing_queue[idx + 1:]
@@ -487,13 +508,13 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
                 # ensure resulting fills of current and next pallet should be similar
                 if (abs(fill_ratio - fill_empty) <= balance_tolerance):
                     # finalize current pallet early and start new one
-                    beam, processing_queue = _start_new_pallet(best_placements)
+                    beam, processing_queue = _start_new_pallet(best_placements, fill_ratio)
                     idx = 0
                     continue
 
         # 3. we are not able to put remaining boxes - just start new packing on new pallete
         if fill_ratio >= fill_threshold and not omit_threshold:
-            beam, processing_queue = _start_new_pallet(best_placements)
+            beam, processing_queue = _start_new_pallet(best_placements, fill_ratio)
             idx = 0
             continue
         
@@ -505,7 +526,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
             
             # check if we still have any deffered boxes not placed, if so put them on new pallete
             if deferred_boxes:
-                beam, processing_queue = _start_new_pallet(best_placements)
+                beam, processing_queue = _start_new_pallet(best_placements, fill_ratio)
                 idx = 0
             else:
                 # finish packing
@@ -522,5 +543,46 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         if best_placements:
             all_pallets.append(best_placements)
 
+        fill_ratio = _pallet_fill(best_occ)
+        pallet_fills.append(fill_ratio)
+        if fill_ratio >= fill_threshold:
+                performance_metrics[f"having_{fill_threshold}%_fill_threshold"] += 1
+        else:
+            performance_metrics[f"below_{fill_threshold}%_fill_threshold"] += 1
+    print(pallet_fills)
+    if pallet_fills:
+        performance_metrics["num_pallets"] = len(pallet_fills)
+        performance_metrics["avg_pallet_fill_ratio"] = float(np.mean(pallet_fills))
+        performance_metrics["max_fill_ratio"] = float(np.max(pallet_fills))
+        performance_metrics["min_fill_ratio"] = float(np.min(pallet_fills))
+        total_package_volume = sum(
+            getattr(p.box, "volume", p.box.l * p.box.w * p.box.h)
+            for pallet in all_pallets for p in pallet
+        )
+        print(total_package_volume)
+        theoretical_pallets = total_package_volume / (pallet_dims[0] * pallet_dims[1] * pallet_dims[2])
+        performance_metrics["theoretical_pallets"] = theoretical_pallets
+        performance_metrics["pallet_usage_efficiency"] = theoretical_pallets / len(all_pallets)
+        performance_metrics["heavy_on_light_count"] = 0
+        for pallet in all_pallets:
+            for placement in pallet:
+                for lower in pallet:
+                    if (
+                        placement.position[2] > lower.position[2]  # stacked above
+                        and placement.box.weight > lower.box.weight
+                    ):
+                        performance_metrics["heavy_on_light_count"] += 1
 
-    return all_pallets
+        pallet_weight_util = []
+        for pallet in all_pallets:
+            total_weight = sum(p.box.weight for p in pallet)
+            pallet_weight_util.append(total_weight / 1200)
+        performance_metrics["avg_weight_utilization"] = float(np.mean(pallet_weight_util))
+        performance_metrics["max_weight_utilization"] = float(np.max(pallet_weight_util))
+        performance_metrics["avg_idle_space_ratio"] = 1 - performance_metrics["avg_pallet_fill_ratio"]
+        performance_metrics["optimal_pallets_count"] = sum(
+            1 for fill in pallet_fills if fill >= fill_threshold
+        )
+
+
+    return all_pallets, performance_metrics

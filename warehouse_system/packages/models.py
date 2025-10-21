@@ -4,7 +4,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.conf import settings
-from pallete_utils.pallete_packing import can_fit_on_pallet, Box
+from warehouse_utils.pallete_utils.pallete_packing import can_fit_on_pallet, Box
 
 import re
 
