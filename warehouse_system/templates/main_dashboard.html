@@ -1,217 +1,250 @@
-{% extends 'layout.html' %}
-{% load static %}
+    {% extends 'layout.html' %}
+    {% load static %}
 
-{% block title %}
-    Warehouse Dashboard
-{% endblock %}
+    {% block title %}
+        Warehouse Dashboard
+    {% endblock %}
 
-{% block content %}
-    <h1>Warehouse Dashboard</h1>
-    {% if perms.orders.add_order %}
-        <a href="{% url 'orders:order_new' %}">
-            <h2>Create new order</h2>
-        </a>
-    {% endif %}
-    <br>
+    {% block content %}
 
-    <form method="get" action="">
-        <input type="hidden" name="tab" value="{{ tab }}">
-        <input type="text" name="order_id" placeholder="Search orders" value="{{ order_id }}">
-        <button type="submit">Search</button>
-    </form>
-    <button onclick="openModal()">Filter list</button><br><br>
-
-    <a href="?order_status=my_assigned{% if query %}&q={{ query }}{% endif %}"> <span>My Assigned Orders</span> </a> |
-    <a href="?order_status=open{% if query %}&q={{ query }}{% endif %}"> <span>Open Orders</span> </a> |
-    <a href="?order_status=closed{% if query %}&q={{ query }}{% endif %}"> <span>Closed Orders</span> </a>
-
-    {% if order_status == 'my_assigned' %}
-        <section>
-            <h1>My Assigned Orders</h1>
-            {% for order in assigned_orders %}
-                <article>
-                    -------------------------------------------------------
-                    <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}">
-                        <h2>{{ order.company }}_{{ order.due_date }}</h2>
-                    </a>
-                    {% if order.is_overdue %}
-                        <p class="warning-font">
-                            Overdue by {{ order.overdue_days }} day{% if order.overdue_days > 1 %}s{% endif %}.
-                        </p>
-                    {% endif %}
-                    <p>Status: {{ order.status }}</p>
-                    <p>Created by: {{ order.author }}</p>
-                    <p>
-                        {% if order.stock_info.can_be_completed %}
-                            <span class="package-sufficient">
-                                Ready to complete: {{ order.stock_info.sufficient_items }}/{{ order.stock_info.total_items }} positions in stock
-                            </span>
-                        {% else %}
-                            <span class="{% if order.stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}">
-                                Cannot be completed: {{ order.stock_info.sufficient_items }}/{{ order.stock_info.total_items }} positions in stock
-                            </span>
-                        {% endif %}
-                    </p>
-                </article>
-            {% empty %}
-                <p>You have no assigned orders.</p>
-            {% endfor %}
-        </section>
-    {% elif order_status == 'open' %}
-        <section>
-            <h1>Open Orders</h1>
-
-            {% for item in open_orders %}
-                {% with order=item.order %}
-                    <article> 
-                        -------------------------------------------------------
-                        <a href="{% url "orders:order_detail" order_id=order.order_id %}?next={{ request.get_full_path }}">
-                            <h2>{{ order.company }}_{{ order.due_date }}</h2>
-                            {% if order.is_overdue %}
-                                <p class="warning-font">
-                                    Overdue by {{ order.overdue_days }} day{% if order.overdue_days > 1 %}s{% endif %}.
-                                </p>
-                            {% endif %}
-
+        <div class="dashboard-content-card-wrap">
+            <!-- <h1 class="window-title">Warehouse Dashboard</h1> -->
+            <h1 class="window-title"> </h1><br><br>
+            <div class="dashboard-content-card">
+                <div class="order-tabs-container">
+                    <a href="?order_status=my_assigned{% if query %}&q={{ query }}{% endif %}" 
+                    class="{% if order_status == 'my_assigned' or not order_status %}active-tab{% endif %}"> <span>My Assigned Orders</span> </a>
+                    <a href="?order_status=open{% if query %}&q={{ query }}{% endif %}"
+                    class="{% if order_status == 'open' %}active-tab{% endif %}"> <span>Open Orders</span> </a>
+                    <a href="?order_status=closed{% if query %}&q={{ query }}{% endif %}"
+                    class="{% if order_status == 'closed' %}active-tab{% endif %}"> <span>Closed Orders</span> </a>
+                    {% if perms.orders.add_order %}
+                        <a href="{% url 'orders:order_new' %}" class="order-creation">
+                            <span>Create new order</span>
                         </a>
-                        <h1>{{ order.status }}</h1>
-                        <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
-
-                        {% if order.status == 'pending' %}
-
-                            {% if item.stock_info.can_be_completed %}
-                                <p class="package-sufficient">
-                                    Ready to complete: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} positions in stock
-                                </p>
-                            {% else %}
-                                <p class='{% if item.stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}'>
-                                    Cannot be completed: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} positions in stock
-                                </p>
-                            {% endif %}
-                        {% endif %}
-                         {% if perms.orders.clone_order %}
-                            <form method="post" action="{% url 'orders:clone_order' order_id=order.order_id %}">
-                                {% csrf_token %}
-                                <button type="submit" name="clone_order" title="Creates new order with the same attributes and 'pending' status">Clone Order</button>
-                            </form>
-                        {% endif %}
-
-                    </article>
-                {% endwith %}
-            {% empty %}
-                <p>No open orders.</p>
-            {% endfor %}
-        </section>
-    {% elif order_status == 'closed' %}
-
-        <section>
-            <h1>Closed Orders</h1>
-            {% for order in closed_orders %}
-                <article>
-                    -------------------------------------------------------
-                    <a href="{% url "orders:order_detail" order_id=order.order_id %}?next={{ request.get_full_path }}">
-                        <h2>{{ order.company }}_{{ order.due_date }}</h2>
-                    </a>
-                    {% if order.status == 'completed' %}
-                        <h1 class="order-completed">
-                            {{ order.status }}
-                        </h1>
-                    {% elif order.status == 'cancelled' %}
-                        <h1 class="order-cancelled">
-                            {{ order.status }}
-                        </h1>
                     {% endif %}
-                    <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
-                    <p><strong>Closed at:</strong> {{ order.closed_at }} by {{ order.closed_by }}</p>
-                </article>
-            {% empty %}
-                <p>No closed orders yet.</p>
-            {% endfor %}
+                </div>
+                <br>
 
-        </section>
-    {% endif %}   
+                <div class="order-list-wrapper">
+                    {% if order_status == 'my_assigned' %}
+                        <section>
+                            {% for order in assigned_orders %}
+                            <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}" class="order-card-link">
+                                <div class="order-card">
+                                    <div class="order-card-inner">
+                                        <div class="order-desc">
+                                            
+                                            <h2 class="order-name">{{ order.company }}_{{ order.due_date }}</h2>
+                                            
+                                            {% if order.is_overdue %}
+                                                <p class="overdue-text">
+                                                    Overdue by {{ order.overdue_days }} day{% if order.overdue_days > 1 %}s{% endif %}.
+                                                </p>
+                                            {% endif %}
+                                            <p class="create-info">Create date: {{ order.created_at }} by {{ order.author }}</p>
+                                            <p>
+                                                {% if order.stock_info.can_be_completed %}
+                                                    <span class="package-sufficient">
+                                                        Ready to complete: {{ order.stock_info.sufficient_items }}/{{ order.stock_info.total_items }} positions in stock
+                                                    </span>
+                                                {% else %}
+                                                    <span class="{% if order.stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}">
+                                                        Cannot be completed: {{ order.stock_info.sufficient_items }}/{{ order.stock_info.total_items }} positions in stock
+                                                    </span>
+                                                {% endif %}
+                                            </p>
+                                        </div>
 
-    <div id="filterModal" class="modal-bcg">
-        <div class="modal-content">
-            <button onclick="closeModal()" class="modal-x-button">X</button>
-            <form method="get" action="">
-                <input type="hidden" name="tab" value="{{ tab }}">
-                <input type="hidden" name="order_status" value="{{ order_status }}">
+                                        <div class="order-status-container">
+                                            <span class="order-status-type">{{ order.status }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </a>
+                            {% empty %}
+                                <p>You have no assigned orders.</p>
+                            {% endfor %}
+                        </section>
+                    {% elif order_status == 'open' %}
+                        <section>
+                            {% for item in open_orders %}
+                                {% with order=item.order %}
+                                <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}" class="order-card-link">    
+                                    <div class="order-card">
+                                        <div class="order-card-inner">
+                                            <div class="order-desc">
+                                                <h2 class="order-name">{{ order.company }}_{{ order.due_date }}</h2>
+                                            
+                                                {% if order.is_overdue %}
+                                                    <p class="overdue-text">
+                                                        Overdue by {{ order.overdue_days }} day{% if order.overdue_days > 1 %}s{% endif %}.
+                                                    </p>
+                                                {% endif %}
+                                                <p class="create-info">Create date: {{ order.created_at }} by {{ order.author }}</p>
+                                                {% if order.status == 'pending' %}
 
+                                                    {% if item.stock_info.can_be_completed %}
+                                                        <p class="package-sufficient">
+                                                            Ready to complete: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} positions in stock
+                                                        </p>
+                                                    {% else %}
+                                                        <p class='{% if item.stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}'>
+                                                            Cannot be completed: {{ item.stock_info.sufficient_items|default:"0" }}/{{ item.stock_info.total_items|default:"0" }} positions in stock
+                                                        </p>
+                                                    {% endif %}
+                                                {% endif %}
 
-                <label>Filter with:</label><br>
+                                                {% if perms.orders.clone_order %}
+                                                    <form method="post" action="{% url 'orders:clone_order' order_id=order.order_id %}">
+                                                        {% csrf_token %}
+                                                        <button type="submit" name="clone_order" class="clone-button" title="Creates new order with the same attributes and 'pending' status">Clone Order</button>
+                                                    </form>
+                                                {% endif %}
+                                            </div>
 
-                <label>Author:</label>
-                <select name="author">
-                    <option value="">All</option>
-                    {% for user in users %}
-                        <option value="{{ user.username }}" {% if author == user.username %}selected{% endif %}>
-                            {{ user.username }}
-                        </option>
-                    {% endfor %}
-                </select><br>
-                
-                <label>Collected By:</label>
-                <select name="collected_by">
-                    <option value="">All</option>
-                    {% for user in users %}
-                        <option value="{{ user.username }}" {% if collected_by == user.username %}selected{% endif %}>
-                            {{ user.username }}
-                        </option>
-                    {% endfor %}
-                </select><br>
-
-                {% if order_status == 'closed' %}
-                    <label>Closed By:</label>
-                    <select name="closed_by">
-                        <option value="">All</option>
-                        {% for user in users %}
-                            <option value="{{ user.username }}" {% if closed_by == user.username %}selected{% endif %}>
-                                {{ user.username }}
-                            </option>
-                        {% endfor %}
-                    </select><br>
-                {% endif %}
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                <input type="text" name="company" placeholder="Company name" value="{{ company }}"><br>
-                <label>Status:</label>
-                <select name="status">
-                    <option value="">All</option>
-                    {% if order_status == 'open' or order_status == 'my_assigned'%}
-                        {% for key, value in open_order_status_choices %}
-                            <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
-                        {% endfor %}
+                                            <div class="order-status-container">
+                                                <span class="order-status-type">{{ order.status }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </a>
+                                {% endwith %}
+                            {% empty %}
+                                <p>No open orders.</p>
+                            {% endfor %}
+                        </section>
                     {% elif order_status == 'closed' %}
-                        {% for key, value in closed_order_status_choices %}
-                            <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
-                        {% endfor %}
-                    {% endif %}
-                </select><br>
+                        <section>
+                            {% for order in closed_orders %}
+                                <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}" class="order-card-link">
+                                    <div class="order-card">
+                                        <div class="order-card-inner">
+                                            <div class="order-desc">
+                                                <h2 class="order-name">{{ order.company }}_{{ order.due_date }}</h2>
+                                            
+                                                <p class="create-info">Create date: {{ order.created_at }} by {{ order.author }}</p>
+                                                <p class="closed-info"><strong>Closed at:</strong> {{ order.closed_at }} by {{ order.closed_by }}</p>
+                                            </div>
 
-                <label>Created From:</label>
-                <input type="date" name="start_date" value="{{ start_date }}">
-                <label>To:</label>
-                <input type="date" name="end_date" value="{{ end_date }}"><br>
-    
-                <label>Due From:</label>
-                <input type="date" name="due_start_date" value="{{ due_start_date }}">
-                <label>To:</label>
-                <input type="date" name="due_end_date" value="{{ due_end_date }}"><br>
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                <label for="sort_by">Sort by:</label><br>
-                <select name="sort_by" id="sort_by">
-                    <option value="">-- Select --</option>
-                    <option value="created_at" {% if sort_by == 'created_at' %}selected{% endif %}>Creation Date</option>
-                    <option value="company" {% if sort_by == 'company' %}selected{% endif %}>Company Name</option>
-                    <option value="status" {% if sort_by == 'status' %}selected{% endif %}>Status</option>
-                </select>
-                <br><br>
-                <button type="submit">Apply Filters</button>
+                                            <div class="order-status-container">
+                                                <span class="order-status-type">{{ order.status }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </a>
+                            {% empty %}
+                                <p>No closed orders yet.</p>
+                            {% endfor %}
 
-                <a href="?order_status={{ order_status }}" class="button-link">Clear Filters</a>
-            </form>
+                        </section>
+                    {% endif %}   
+                </div>
+                
+                <div id="filterModal" class="modal-bcg">
+                    <div class="filter-container">
+                        <form method="get" action="">
+                            <input type="hidden" name="tab" value="{{ tab }}">
+                            <input type="hidden" name="order_status" value="{{ order_status }}">
+
+                            <h2>
+                                Filter with:
+                                <button onclick="closeModal()" class="modal-x-button">X</button>
+                            </h2>
+
+                            <div class="filter-row">
+                                <label>Author:</label>
+                                <select name="author">
+                                    <option value="">All</option>
+                                    {% for user in users %}
+                                        <option value="{{ user.username }}" {% if author == user.username %}selected{% endif %}>
+                                            {{ user.username }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            
+                            <div class="filter-row">
+                                <label>Collected By:</label>
+                                <select name="collected_by">
+                                    <option value="">All</option>
+                                    {% for user in users %}
+                                        <option value="{{ user.username }}" {% if collected_by == user.username %}selected{% endif %}>
+                                            {{ user.username }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            
+
+                            {% if order_status == 'closed' %}
+                                <div class="filter-row">
+                                    <label>Closed By:</label>
+                                    <select name="closed_by">
+                                        <option value="">All</option>
+                                        {% for user in users %}
+                                            <option value="{{ user.username }}" {% if closed_by == user.username %}selected{% endif %}>
+                                                {{ user.username }}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            {% endif %}
+
+                            <div class="filter-row">
+                                <label>Company:</label>
+                                <input type="text" name="company" placeholder="Company name" value="{{ company }}">
+                            </div>
+                            
+                            <div class="filter-row">
+                                <label>Status:</label>
+                                <select name="status">
+                                    <option value="">All</option>
+                                    {% if order_status == 'open' or order_status == 'my_assigned'%}
+                                        {% for key, value in open_order_status_choices %}
+                                            <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
+                                        {% endfor %}
+                                    {% elif order_status == 'closed' %}
+                                        {% for key, value in closed_order_status_choices %}
+                                            <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>{{ value }}</option>
+                                        {% endfor %}
+                                    {% endif %}
+                                </select>
+                            </div>
+                            
+                            <div class="filter-row">
+                                <label>Created From:</label>
+                                <input type="date" name="start_date" value="{{ start_date }}">
+                                <label>To:</label>
+                                <input type="date" name="end_date" value="{{ end_date }}">
+                            </div>
+                
+                            <div class="filter-row">
+                                <label>Due From:</label>
+                                <input type="date" name="due_start_date" value="{{ due_start_date }}">
+                                <label>To:</label>
+                                <input type="date" name="due_end_date" value="{{ due_end_date }}">
+                            </div>
+                            
+                            <div class="filter-row">
+                                <label for="sort_by">Sort by:</label><br>
+                                <select name="sort_by" id="sort_by">
+                                    <option value="">-- Select --</option>
+                                    <option value="created_at" {% if sort_by == 'created_at' %}selected{% endif %}>Creation Date</option>
+                                    <option value="company" {% if sort_by == 'company' %}selected{% endif %}>Company Name</option>
+                                    <option value="status" {% if sort_by == 'status' %}selected{% endif %}>Status</option>
+                                </select>
+                            </div>
+                            
+                            <button type="submit" class="submit-btn-filter">Apply Filters</button>
+
+                            <a href="?order_status={{ order_status }}" class="button-link">Clear Filters</a>
+                        </form>
+                    </div>
+                </div>
+            </div>
         </div>
-    </div>
-    
-    <script src="{% static 'js/pop_up.js' %}"></script> 
-{% endblock %}
+        
+        <script src="{% static 'js/side-menu.js' %}"></script> 
+        <script src="{% static 'js/pop_up.js' %}"></script> 
+    {% endblock %}

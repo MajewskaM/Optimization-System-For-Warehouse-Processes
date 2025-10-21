@@ -8,17 +8,6 @@ h1 {
     color: rgb(134, 174, 255);
 }
 
-/* orders */
-h2 .order-completed {
-    color: green;
-    font-weight: bold;
-}
-
-h2 .order-cancelled {
-    color: red;
-    font-weight: bold;
-}
-
 /* packages */
 .package-sufficient {
     color: green;
@@ -139,33 +128,6 @@ input[type=checkbox][name$="-DELETE"] {
     font-size: 16px;
 }
 
-/* UI windows */
-.modal-bcg{
-    display:none; 
-    position:fixed; 
-    top:0; 
-    left:0; 
-    width:100%; 
-    height:100%; 
-    background:rgb(0,0,0,0.5); 
-    z-index:1000;
-}
-
-.modal-content{
-    background:white;
-    margin:10% auto;
-    padding:20px; 
-    width:400px; 
-    position:relative;
-    line-height: 2;
-}
-
-.modal-x-button{
-    position:absolute; 
-    top:10px; 
-    right:10px;
-}
-
 #pallet-view{
     width: 800px; 
     height: 600px; 
@@ -223,7 +185,6 @@ input[type=checkbox][name$="-DELETE"] {
     opacity: 0.9;
 }
 
-
 .auth-links {
     margin-top: 1.5rem;
     font-size: 0.95rem;
@@ -255,6 +216,7 @@ input[type=checkbox][name$="-DELETE"] {
 .login-container input[type="text"],
 .login-container input[type="password"] {
     padding: 0.6rem;
+    font-family: 'Playfair Display', serif;
     border: 1px solid #ccc;
     border-radius: 0.4rem;
     font-size: 1rem;
@@ -286,4 +248,563 @@ input[type=checkbox][name$="-DELETE"] {
     font-size: 0.7rem;
     color: #777;
     line-height: 1.3;
+}
+
+
+/* --------------------------------------------------------- */
+body {
+    margin: 0;
+    background-color: #f7f7f7;
+}
+
+
+/* ------------------slide menu -------------------------------- */
+.side-menu {
+    font-family: 'Playfair Display', serif;
+    height: 100%;
+    width: 250px; 
+    position: fixed;
+    z-index: 100;
+    top: 0;
+    left: -250px;
+    background-color: #111;
+    overflow-x: hidden;
+    transition: left 0.5s;
+    padding-top: 60px;
+}
+
+#menu-overlay {
+    position: fixed;
+    height: 100%;
+    width: 100%;
+    top: 0;
+    left: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 90;
+    display: none;
+    cursor: pointer;
+}
+
+.side-menu a{
+    padding: 8px 8px 8px 32px;
+    text-decoration: none;
+    font-size: 25px;
+    color: #818181;
+    display: block;
+    transition: 0.3s;
+}
+
+.side-menu a:hover {
+    color: #dfdfdf;
+}
+.side-menu .closebtn {
+    position: absolute;
+    top: 0;
+    right: 25px;
+    font-size: 36px;
+    margin-left: 50px;
+}
+.side-menu .logout {
+    margin-top: 20px;
+    padding: 8px 8px 8px 32px;
+}
+.side-menu .logout-button {
+    font-family: 'Playfair Display', serif;
+    background: none;
+    border: none;
+    color: #818181;
+    font-size: 25px;
+    cursor: pointer;
+}
+
+.side-menu .logout-button:hover {
+    color: #dfdfdf;
+}
+
+
+/* --------------top bar-----------------*/
+.header-bar {
+    display: flex;
+    align-items: center;
+    width: 90%; 
+    max-width: 1000px;
+    margin-top: 20px;
+    margin-bottom: 20px;
+    padding-left: 2%;
+}
+
+/* --------------top bar------------ menu*/
+.menu-icon, .filter-icon {
+    height: 40px;
+    width: 40px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 50%;
+    cursor: pointer;
+    background-color: #ff9933;
+    color: white;
+    font-size: 20px;
+}
+.menu-icon {
+    margin-right: 20px;
+}
+
+/* --------------top bar------------ filter, search*/
+.filter-icon {
+    margin-left: 20px;
+}
+
+.icon-placeholder-filter {
+    width: 50%;
+    height: auto;
+}
+
+.search-bar-wrapper {
+    flex-grow: 1;
+    display: flex;
+    align-items: center;
+    background-color: #ff9933;
+    border-radius: 20px;
+    overflow: hidden;
+    padding: 0 10px;
+    height: 40px;
+}
+.search-bar-wrapper input[type="text"] {
+    font-family: 'Playfair Display', serif;
+    border: none;
+    background: transparent;
+    padding: 0 10px;
+    width: 100%;
+    color: white;
+    outline: none;
+    font-size: 16px;
+}
+.search-bar-wrapper input[type="text"]::placeholder {
+    color: rgba(255, 255, 255, 0.8);
+}
+.icon-placeholder-search {
+    width: 3%;
+    height: auto;
+}
+
+/* --------------- filter box -------------------- */
+
+.modal-bcg {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+}
+
+#filterModal {
+    display: none;
+}
+#filterModal:target {
+    display: flex;
+}
+
+.filter-container{
+    font-family: 'Playfair Display', serif;
+    background: rgba(255, 255, 255, 0.9);
+    padding: 2rem 3rem;
+    border-radius: 1rem;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    text-align: left;
+
+    width: 40%;
+    height: auto;
+    margin-top: 1rem;
+    margin: 1rem auto 0 auto;
+    transition: transform 0.2s ease, opacity 0.3s ease;
+}
+
+.filter-container form {
+    width: 100%;
+}
+
+.filter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.8rem;
+    gap: 1rem;
+}
+
+.filter-row label {
+    flex: 0 0 20%;
+    font-weight: 500;
+    color: rgba(83, 82, 82, 0.85);
+}
+
+.filter-row select,
+.filter-row input[type="text"],
+.filter-row input[type="date"] {
+    flex: 1;
+    font-family: 'Playfair Display', serif;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #ccc;
+    border-radius: 0.4rem;
+    font-size: 1rem;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+}
+
+.filter-row input[type="date"] {
+    min-width: 20%;
+}
+
+.filter-row select:focus,
+.filter-row input:focus {
+    border-color: #ff6f00;
+}
+
+.submit-btn-filter,
+.button-link {
+    font-family: 'Playfair Display', serif;
+    display: inline-block;
+    margin-top: 1rem;
+    margin-right: 0.5rem;
+    background-color: transparent;
+    border: 3px solid #ff9933;
+    color: #000000;
+    padding: 5px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    text-decoration: none;
+}
+
+.submit-btn-filter:hover,
+.button-link:hover{
+    transform: scale(1.05);
+}
+
+.filter-container h2 {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.modal-x-button {
+    background: transparent;
+    border: none;
+    color: #444;
+    font-size: 1.4rem;
+    cursor: pointer;
+    transition: color 0.2s ease;
+    margin: 0; /* reset margins */
+}
+
+.modal-x-button:hover {
+    color: #ff6f00;
+}
+
+/* ------------ main box ------------------------------------------*/
+main {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+main.dashboard-layout-main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+}
+
+.dashboard-content-card-wrap {
+    width: 85%;
+    height: calc(100vh - 100px);
+    margin: 20px auto;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+}
+
+.dashboard-content-card {
+    background: white;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    border-radius: 20px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.window-title {
+    font-family: 'Playfair Display', serif;
+    font-weight: 300;
+    font-size: 2.5em;
+    color: #333;
+    margin-bottom: 30px;
+    text-align: left;
+}
+
+
+/* -----------------select tab (for order list)------------------------ */
+
+.order-tabs-container {
+    margin-top: 20px;
+    display: flex;
+    justify-content:center;
+    gap: 250px;
+    margin-bottom: 20px;
+    padding-left: 15px;
+}
+.order-tabs-container a {
+    text-decoration: none;
+    color: #999;
+    font-size: 1.6em;
+    padding-bottom: 5px;
+    position: relative;
+    transition: color 0.3s;
+}
+.order-tabs-container .active-tab {
+    color: #ff9933;
+    font-weight: 500;
+}
+.order-tabs-container .active-tab::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 3px;
+    background-color: #ff9933;
+}
+
+/* ------------new order button ---------------------- */
+.order-tabs-container .order-creation {
+    background-color: #ff9933;
+    color: white !important;
+    font-weight: bold;
+    border-radius: 30px;
+    padding: 8px 16px;
+    font-size: 1.2em !important;
+    transition: background-color 0.3s, transform 0.2s;
+}
+
+.order-creation:hover {
+    transform: scale(1.05);
+}
+
+
+/* ------------- order details (order list) ----------------------- */
+.order-list-wrapper {
+    flex: 1; /* takes remaining space */
+    overflow-y: auto; /* scroll only when needed */
+    padding: 10px;
+}
+
+.order-list-wrapper::-webkit-scrollbar {
+    width: 8px;
+}
+
+.order-list-wrapper::-webkit-scrollbar-thumb {
+    background-color: rgba(0, 0, 0, 0.2);
+    border-radius: 4px;
+}
+
+.order-list-wrapper::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(0, 0, 0, 0.3);
+}
+
+.order-list-wrapper section > h1 {
+    position: sticky;
+    top: 0;
+    background: white;
+    z-index: 2;
+    padding: 10px 0;
+}
+
+.order-card-link {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+}
+
+.order-card-link:hover .order-card {
+    background-color: #ffc99d;
+    box-shadow: 0 0 8px rgba(0,0,0,0.15);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    border-radius: 5px;
+}
+
+.order-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8em;
+    font-weight: bold;
+    color: #333;
+    display: inline-block;
+    margin-right: 10px;
+}
+
+.order-card {
+    padding: 15px;
+    margin-bottom: 15px;
+}
+
+.order-card a {
+    text-decoration: none;
+}
+
+.order-card-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.order-desc {
+    flex: 1;
+}
+
+.overdue-text {
+    color: #cc0000;
+    font-weight: bold;
+    margin: 5px 0;
+}
+
+.create-info {
+    color: #555;
+    margin: 5px 0;
+}
+
+.closed-info {
+    color: #555;
+    margin: 5px 0;
+}
+
+.overdue-text,
+.create-info,
+.closed-info,
+.package-sufficient,
+.package-insufficient,
+.some-package-sufficient {
+    font-size: 1.4em;
+}
+
+.clone-button {
+    background-color: transparent;
+    border: 1px solid #ff9933;
+    color: #ff9933;
+    padding: 5px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    margin-top: 10px;
+}
+
+.order-status-container {
+    text-align: right;
+    min-width: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.order-status-type {
+    font-size: 1.6em;
+    color: #666;
+}
+
+.clone-button {
+    display: inline-block;
+    margin-top: 1.2em;
+    border: 1px solid #ff9933;
+    border-radius: 5px;
+    background: transparent;
+    color: #ff9933;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 1em;
+    transition: all 0.2s ease;
+    position: relative;
+    z-index: 3;
+}
+
+.clone-button:hover {
+    background-color: #ff9933;
+    color: white;
+}
+
+/* -------------------order details-------------------- */
+/* orders */
+h2 .order-completed {
+    color: green;
+    font-weight: bold;
+}
+
+h2 .order-cancelled {
+    color: red;
+    font-weight: bold;
+}
+.assigned-info {
+    font-size: 1.4em;
+    color: #555;
+    margin: 10px 0;
+}
+.assigned-info span {
+    font-weight: bold;
+}
+
+.dashboard-content-card p {
+    margin: 8px 0;
+    font-size: 1.4em;
+    color: #555;
+}
+
+.dashboard-content-card ul.package-list {
+    list-style: decimal inside;
+    padding-left: 0;
+    margin-top: 10px;
+}
+
+.dashboard-content-card ul.package-list li {
+    margin-bottom: 10px;
+    line-height: 1.5em;
+}
+
+.dashboard-content-card ul.package-list a {
+    text-decoration: none;
+    color: #333;
+    font-weight: 500;
+}
+
+.dashboard-content-card ul.package-list a:hover {
+    color: #ff9933;
+    text-decoration: underline;
+}
+
+.dashboard-content-card button {
+    border: 1px solid #ff9933;
+    border-radius: 5px;
+    background: transparent;
+    color: #ff9933;
+    font-size: 1em;
+    padding: 6px 12px;
+    margin-top: 5px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.dashboard-content-card button:hover {
+    background-color: #ff9933;
+    color: white;
+}
+
+.dashboard-content-card p:last-child {
+    font-size: 1.2em;
+    color: #777;
+    margin-top: 20px;
+    font-style: italic;
 }
