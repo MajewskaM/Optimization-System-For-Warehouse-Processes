@@ -212,76 +212,33 @@ def score_state(pallets: List[Tuple[np.ndarray, List[Placement]]],
     return (num_p, maxh)
 
 
-def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, int, int], box_vox: np.ndarray, voxel_size: float, weight_tolerance_ratio: float = 2.5, min_stack_weight: float = 10) -> float:
+def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, int, int], box_vox: np.ndarray, voxel_size: float, weight_tolerance_ratio: float = 2.5, min_stack_weight: float = 30) -> float:
     """
-    Return overload_amount (>0) if placing new_box at pos causes supporting boxes to be overloaded. 
-    Return 0.0 if no violation
-    Only enforce stack rule for boxes heavier than MIN_STACK_WEIGHT
+    Check whether placing box at given position causes weight violation
+    (box on top heavier than boxes beneath).
     """
 
     if new_box.weight < min_stack_weight:
-        return 0.0  # light boxes can go anywhere
-    
+        return 0.0
     px, py, pz = pos
     nx, ny, nz = box_vox.shape
     new_bottom = pz
     new_top = pz + nz
 
-    # Convert placements positions to voxel coordinates
-    voxel_positions = []
-    voxel_positions = []
     for pl in placements:
         pl_x, pl_y, pl_z = (np.array(pl.position) / voxel_size).astype(int)
         pl_nx, pl_ny, pl_nz = (np.array(pl.orientation) / voxel_size).astype(int)
-        voxel_positions.append({
-            "pl": pl,
-            "x0": pl_x, "x1": pl_x + pl_nx,
-            "y0": pl_y, "y1": pl_y + pl_ny,
-            "z0": pl_z, "z1": pl_z + pl_nz,
-        })
+        overlap_x = not (px + nx <= pl_x or pl_x + pl_nx <= px)
+        overlap_y = not (py + ny <= pl_y or pl_y + pl_ny <= py)
+        stacked = (pl_z + pl_nz == new_bottom) and overlap_x and overlap_y
 
-    # For each candidate supporting box that horizontally overlaps new_box
-    for vp in voxel_positions:
-        pl = vp["pl"]
-        x0, x1 = vp["x0"], vp["x1"]
-        y0, y1 = vp["y0"], vp["y1"]
-        z1 = vp["z1"]
-
-        # horizontal overlap?
-        overlap_x = not (px + nx <= x0 or x1 <= px)
-        overlap_y = not (py + ny <= y0 or y1 <= py)
-        if not (overlap_x and overlap_y):
-            continue
-
-        # ensure new box sits at or above support's top
-        if new_bottom < z1:
-            # new box would intersect/supporting box — that's not a "stack on top", skip
-            continue
-
-        # sum weights of boxes already above this support (boxes with z0 >= support.z1 and overlapping horizontally)
-        weight_on_top = 0.0
-        for other_vp in voxel_positions:
-            other_pl = other_vp["pl"]
-            ox0, ox1 = other_vp["x0"], other_vp["x1"]
-            oy0, oy1 = other_vp["y0"], other_vp["y1"]
-            oz0 = other_vp["z0"]
-
-            horizontal_overlap = not (ox1 <= x0 or ox0 >= x1 or oy1 <= y0 or oy0 >= y1)
-            # is other box entirely above support (stacked starting at or above support.z1)?
-            vertical_stack = (oz0 >= z1)
-            if horizontal_overlap and vertical_stack:
-                weight_on_top += other_pl.box.weight
-
-        # add weight of new box
-        weight_on_top += new_box.weight
-
-        # allowed support capacity
         allowed = pl.box.weight * weight_tolerance_ratio
 
-        if weight_on_top > allowed:
+        # check for violation
+        if stacked and new_box.weight > weight_tolerance_ratio * pl.box.weight:
+            # return True
             # return amount by which rule was violated (kg)
-            return weight_on_top - allowed
-
+            return new_box.weight - allowed
     return 0.0
 
 
@@ -306,7 +263,7 @@ def state_penalty(state):
 def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[Box],voxel_size: float, fill_threshold: float = 0.85, 
                             weight_tolerance_ratio: float = 2.0, beam_width: int = 12, weight_violation_penalty_weight: float = 0.1,
                             max_pos_per_orient: int = 20,min_support: float = 1.0,min_base_ratio: float = 0.5,
-                            max_stack_height: float = None, balance_tolerance: float = 0.15, min_stack_weight: float = 10) -> List[List[Placement]]:
+                            max_stack_height: float = None, balance_tolerance: float = 0.15, min_stack_weight: float = 30) -> List[List[Placement]]:
     """
     3D bin packing with beam search and deferred-box-first pallet strategy.
     Args:
@@ -465,7 +422,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
             
         else:
             
-            scored = [(calculate_total_score(cand, pallet_vox), cand) for cand in new_beam_candidates]
+            scored = [((*score_state(cand,pallet_vox=pallet_vox), state_penalty(cand)), cand) for cand in new_beam_candidates]
             scored.sort(key=lambda t: t[0])
             # debug: show top few candidates' scores and penalties
             # for score, cand in scored[:min(5, len(scored))]:
@@ -478,10 +435,11 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
             beam = [cand for (_, cand) in scored[:beam_width]]
         
         # pick best current beam state (last pallet in state)
-        best_occ, best_placements = min(beam, key=lambda s: calculate_total_score(s, pallet_vox=pallet_vox))[-1]
+        # best_occ, best_placements = min(beam, key=lambda s: calculate_total_score(s, pallet_vox=pallet_vox))[-1]
 
+        best_occ, best_placements = min(beam, key=lambda s: score_state(s, pallet_vox=pallet_vox))[-1]
         fill_ratio = _pallet_fill(best_occ)
-        print(fill_ratio)
+        # print(fill_ratio)
         remaining_boxes = processing_queue[idx + 1:] + deferred_boxes
         # on new pallete we should start with all deffered boxes
         remaining_boxes_empty = deferred_boxes + processing_queue[idx + 1:]
