@@ -18,7 +18,7 @@ class Order(models.Model):
             ("assign_order", "Can assign/unassign users to order"),
             ("restore_order", "Can restore order"),
             ("clone_order", "Can clone order"),
-            ("can_upload_orders_csv", "Can upload orders in csv"),
+            ("can_upload_orders_csv", "Can import/export orders data in csv"),
         ]
         
     ORDER_STATUS_CHOICES = [

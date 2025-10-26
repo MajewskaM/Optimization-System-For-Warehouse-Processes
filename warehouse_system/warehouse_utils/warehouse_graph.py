@@ -717,10 +717,7 @@ class WarehouseGraph:
             result.append("PALLET:DROP")
         
         return result
-
-warehouse_config = settings.WAREHOUSE_CONFIG
-mapping_path = settings.MAPPING_PATH
-warehouse_graph = WarehouseGraph(warehouse_config, mapping_path)
+    
 
 ### TESTING GRAPH
 # if __name__ == "__main__":

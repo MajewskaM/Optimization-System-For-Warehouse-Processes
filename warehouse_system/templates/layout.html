@@ -42,7 +42,7 @@
             <!-- make this option only available for managers/admins -->
             {% if perms.orders.can_upload_orders_csv and perms.orders.can_upload_packages_csv %}
                 | <a href="{% url 'upload_csv_data' %}">
-                    <span aria-label="Upload Data">Upload Data</span>
+                    <span aria-label="Import/Export Data">Import/Export Data</span>
                 </a>
             {% endif %}
 
