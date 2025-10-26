@@ -491,7 +491,7 @@ class WarehouseGraph:
             
             return distance
 
-        def _package_score(node: str, package_id: str, current: str):
+        def _package_score(node: str, package_id: str, current: str, include_weights: bool = True):
             """
             Scoring heuristics: Weighted score combining distance, weight, and volume (moving from current to node). 
             If there are multiple packages to be taken from the same node we calculate the average
@@ -506,20 +506,7 @@ class WarehouseGraph:
             # Subtract weight and volume bonuses (prefer heavier/larger)
             score = distance - (weight_factor * weight) - (volume_factor * volume)
 
-            if distance > avg_distance and weight > avg_weight:
-                performance_metrics["weight_preference_over_distance"] += 1
-            return score, distance, weight
-
-        performance_metrics = {
-            "total_distance_traveled": 0.0,
-            "weight_vs_distance_tradeoffs": 0,
-            "avg_distance_between_picks": 0.0,
-            "avg_weight_selected": 0.0,
-            "weight_preference_over_distance": 0,
-            "avg_distance": 0.0,
-            "avg_weight": 0.0,
-            "distance_efficiency": 0.0,
-        }
+            return score
             
         # Expand package list with node info
         # Each entry = (package_id, node, weight, volume)
@@ -551,11 +538,6 @@ class WarehouseGraph:
             for b in distance_matrix[a]:
                 if a != b:
                     all_distances.append(distance_matrix[a][b])
-        avg_distance = sum(all_distances) / len(all_distances) if all_distances else 1.0
-
-        avg_weight = sum(p[2] for p in packages_data) / len(packages_data)
-        performance_metrics["avg_distance"] = avg_distance
-        performance_metrics["avg_weight"] = avg_weight
 
         ### Optimization of path search algorithm
         # Small number of packages: heuristic cutoff '7' - based on the factorial growth of permutations
@@ -569,31 +551,19 @@ class WarehouseGraph:
                 # Each element in `order` is a tuple (pkg_id, node, weight, volume)
                 total_cost = 0
                 current = start_node
-                total_distance = 0
-                tradeoff_count = 0
-                weights = []
                 
                 # grouped[node] = list of package_ids
                 for node in order:
                     for package_id in grouped[node]:
                         # calculate cost based on distance, weight and volume of package
-                        score, dist, weight = _package_score(node, package_id, current)
+                        score = _package_score(node, package_id, current)
                         total_cost += score
                         current = node
-                        total_distance += dist
-                        weights.append(weight)
-                        # Tradeoff: heavier but farther package was chosen
-                        if weight_factor * weight > dist * 0.5:
-                            tradeoff_count += 1
                 total_cost += distance_matrix[current][end_node]
 
                 if total_cost < best_score:
                     best_score = total_cost
                     best_order = order
-                    performance_metrics["total_distance_traveled"] = total_distance
-                    performance_metrics["weight_vs_distance_tradeoffs"] = tradeoff_count
-                    performance_metrics["avg_distance_between_picks"] = total_distance / max(len(order), 1)
-                    performance_metrics["avg_weight_selected"] = np.mean(weights) if weights else 0
 
             tsp_node_order = [start_node] + [node for node in best_order] + [end_node]
             tsp_package_order = [package_id for node in best_order for package_id in grouped[node]]
@@ -607,23 +577,13 @@ class WarehouseGraph:
             remaining = packages_data.copy()
             current_node = start_node
 
-            total_distance = 0
-            tradeoff_count = 0
-            weights = []
-
             # Pick nearest remaining package until all nodes have been visited
             while remaining:
                 next_package = min(
                     remaining,
-                    key=lambda package: _package_score(package[1], package[0], current_node)[0],
+                    key=lambda package: _package_score(package[1], package[0], current_node),
                 )
                 id, node, weight, _ = next_package
-                _, dist, _ = _package_score(node, id, current_node)
-
-                total_distance += dist
-                weights.append(weight)
-                if weight_factor * weight > dist * 0.5:
-                    tradeoff_count += 1
 
                 tsp_node_order.append(node)
                 tsp_package_order.append(id)
@@ -632,25 +592,7 @@ class WarehouseGraph:
                 remaining.remove(next_package)
             tsp_node_order.append(end_node)
 
-            performance_metrics["total_distance_traveled"] = total_distance
-            performance_metrics["weight_vs_distance_tradeoffs"] = tradeoff_count
-            performance_metrics["avg_distance_between_picks"] = total_distance / max(len(tsp_package_order), 1)
-            performance_metrics["avg_weight_selected"] = np.mean(weights) if weights else 0
-
-        # Total travel distance along final path
-        performance_metrics["total_distance"] = sum(
-            distance_matrix[tsp_node_order[i]][tsp_node_order[i + 1]]
-            for i in range(len(tsp_node_order) - 1)
-        )
-
-        # Efficiency ratio (1.0 = optimal straight line)
-        direct = distance_matrix[start_node][end_node]
-        performance_metrics["distance_efficiency"] = (
-            direct / performance_metrics["total_distance"]
-            if performance_metrics["total_distance"] > 0 else 0
-        )
-
-        return tsp_node_order, tsp_package_order, performance_metrics
+        return tsp_node_order, tsp_package_order
 
 
     def get_full_graph_path(self, tsp_order: List[str]) -> List[str]:
@@ -776,9 +718,9 @@ class WarehouseGraph:
         
         return result
 
-# warehouse_config = settings.WAREHOUSE_CONFIG
-# mapping_path = settings.MAPPING_PATH
-# warehouse_graph = WarehouseGraph(warehouse_config, mapping_path)
+warehouse_config = settings.WAREHOUSE_CONFIG
+mapping_path = settings.MAPPING_PATH
+warehouse_graph = WarehouseGraph(warehouse_config, mapping_path)
 
 ### TESTING GRAPH
 # if __name__ == "__main__":
