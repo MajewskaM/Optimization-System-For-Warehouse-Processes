@@ -604,6 +604,9 @@ main.dashboard-layout-main {
     flex: 1;
     overflow-y: auto;
     padding: 10px;
+    min-height: 0;
+    max-height: calc(100vh - 280px);
+    box-sizing: border-box;
 }
 
 .list-wrapper::-webkit-scrollbar {
@@ -859,4 +862,263 @@ h2 .order-cancelled {
     font-family: 'Playfair Display', serif;
     font-size: 0.8em;
     margin-right: 6px;
+}
+
+
+/* ------------------user profile------------------ */
+.welcome_user{ 
+    font-family: 'Pacifico', cursive; 
+    font-size: 4rem; 
+    color: #ff6f00; 
+    margin-bottom: 1rem; 
+} 
+
+.two-column-layout { 
+    flex: 1;
+    display: flex; 
+    flex-direction: row;
+    overflow: hidden;
+    gap: 40px; 
+} 
+
+.profile-section {
+    font-family: 'Playfair Display', serif; 
+    flex: 0 0 300px; 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    background-color: #ff8d1b; 
+    padding: 20px; 
+    height: 100%; 
+    border-radius: 15px;
+    gap: 10px; 
+    overflow-y: auto;
+} 
+
+.profile-pic { 
+    width: 200px; 
+    height: 200px; 
+    border-radius: 50%; 
+    object-fit: cover; 
+    object-position: center; 
+    margin-bottom: 15px; 
+    box-shadow: 0 0 10px rgba(0,0,0,0.1); 
+} 
+
+.hidden-file-input { 
+    display: none; 
+} 
+
+.custom-file-label {
+    font-family: inherit;
+    display: inline-block;
+    color: #ffeadc;
+    padding: 10px 20px;
+    border: 2px solid #ffeadc;
+    border-radius: 8px;
+    cursor: pointer;
+    background-color: transparent;
+    transition: 0.3s ease;
+}
+.custom-file-label:hover {
+    background-color: white;
+    color: rgb(255, 140, 33);
+}
+
+.profile-form { 
+    text-align: center; 
+    margin-bottom: 15px; 
+} 
+
+.profile-form button, 
+.side-bar-button { 
+    font-family: inherit;
+    border: none; 
+    padding: 8px 15px;
+    cursor: pointer; 
+    margin-top: 10px; 
+    transition: 0.3s ease; 
+} 
+
+.orders-section { 
+    flex: 1; 
+    padding: 10px 20px; 
+    overflow-y: auto; 
+} 
+
+.hidden {
+    display: none;
+}
+
+.right-panel {
+    flex: 1;
+    padding: 20px;
+    background-color: transparent;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.profile-nav-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    margin-top: 15px;
+}
+
+.side-bar-button {
+    width: 100%;
+    border: none;
+    border-bottom: 2px solid #ffffff;
+    background-color: transparent;
+    color: #ffeadc;
+    padding: 10px 0;
+    font-size: 20px;
+    cursor: pointer;
+    text-align: center;
+    font-family: inherit;
+    text-decoration: none;
+    transition: 0.3s ease;
+}
+
+.side-bar-button:hover,
+.active-left-tab {
+    color: #ffffff;
+    font-weight: bold;
+}
+
+
+/* --------------------passwrd change--------------- */
+.password-section {
+    max-width: 500px;
+    margin: 0 auto;
+    text-align: left;
+}
+
+.password-section h2 {
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    color: #ff6f00;
+    margin-bottom: 25px;
+}
+
+.password-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.password-form .form-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.password-form label {
+    font-weight: bold;
+    margin-bottom: 5px;
+    color: #333;
+}
+
+.password-form input[type="password"],
+.password-form input[type="text"] {
+    padding: 10px;
+    border: 2px solid #ff9c42;
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+    transition: 0.3s ease;
+}
+
+.password-form input[type="password"]:focus {
+    border-color: #ff6f00;
+    box-shadow: 0 0 5px rgba(255, 111, 0, 0.4);
+}
+
+.password-form .helptext {
+    color: #888;
+    font-size: 0.9em;
+    margin-top: 3px;
+}
+
+.password-form .error {
+    color: red;
+    font-size: 0.9em;
+    margin-top: 3px;
+}
+
+.password-form .submit-btn {
+    display: block;
+    margin: 0 auto;
+    width: 150px;
+    cursor: pointer;
+}
+
+/* --------- orsers layout - user profile */
+
+.form-group {
+    font-size: 1.2rem;
+    color: rgba(83, 82, 82, 0.85);
+    font-weight: 500;
+}
+
+.two-col {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+}
+
+.form-half {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.form-half input,
+.form-half select,
+.form-half textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.three-col {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 15px;
+    margin-bottom: 10px;
+}
+
+.form-third {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.form-third input,
+.form-third select {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.remove-align {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+}
+
+.danger-btn {
+    background-color: #d9534f;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+}
+.danger-btn:hover {
+    background-color: #c9302c;
 }
