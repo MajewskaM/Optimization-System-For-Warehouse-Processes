@@ -73,7 +73,7 @@
                     <input type="text" name="order_id" placeholder="Search orders" value="{{ order_id }}">
                     <button type="submit" style="display:none;">Search</button>
                 </form>
-                {% if request.resolver_match.url_name != "package_list" %}
+                {% if request.resolver_match.url_name == "main_dashboard" or request.resolver_match.url_name == "deleted_items"%}
                     <div class="filter-icon" onclick="openModal()">
                         <img type="image" src="{% static 'images/filter.png' %}" class="icon-placeholder icon-placeholder-filter">
                     </div>
