@@ -21,31 +21,37 @@
         
             {% if user.is_authenticated %}
             <div id="mySideMenu" class="side-menu">
-                <a href="{% url 'main_dashboard' %}">
+                <a href="{% url 'main_dashboard' %}"
+                class="{% if request.resolver_match.url_name == 'main_dashboard' %}active{% endif %}">
                     <span aria-label="Warehouse Dashboard">Warehouse Dashboard</span>
                 </a> |
-                <a href="{% url 'packages:package_list' %}">
+                <a href="{% url 'packages:package_list' %}"
+                class="{% if request.resolver_match.url_name == 'package_list' %}active{% endif %}">
                     <span aria-label="Warehouse Stock">Stock</span>
                 </a> |
                 {% if perms.bin.can_use_bin %}
-                    <a href="{% url 'bin:deleted_items' %}">
+                    <a href="{% url 'bin:deleted_items' %}"
+                    class="{% if request.resolver_match.url_name == 'deleted_items' %}active{% endif %}">
                         <span aria-label="Deleted Orders Bin">Deleted Items</span>
                     </a> |
                 {% endif %}
-                <a href="{% url 'users:user_profile' %}">
+                <a href="{% url 'users:user_profile' %}"
+                class="{% if request.resolver_match.url_name == 'user_profile' %}active{% endif %}">
                     <span aria-label="User Profile">User Profile</span>
                 </a> 
 
                 <!-- make this option only available for admin/superusers -->
                 {% if user.is_staff %}
-                    | <a href="{% url 'graph_mapper:warehouse_mapper' %}">
+                    | <a href="{% url 'graph_mapper:warehouse_mapper' %}"
+                    class="{% if request.resolver_match.url_name == 'warehouse_mapper' %}active{% endif %}">
                         <span aria-label="Warehouse Mapper">Warehouse Mapper</span>
                     </a>
                 {% endif %}
 
                 <!-- make this option only available for managers/admins -->
                 {% if perms.orders.can_upload_orders_csv and perms.orders.can_upload_packages_csv %}
-                    | <a href="{% url 'upload_csv_data' %}">
+                    | <a href="{% url 'upload_csv_data' %}"
+                    class="{% if request.resolver_match.url_name == 'upload_csv_data' %}active{% endif %}">
                         <span aria-label="Upload Data">Upload Data</span>
                     </a>
                 {% endif %}

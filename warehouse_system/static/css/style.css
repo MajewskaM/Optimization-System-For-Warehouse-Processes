@@ -297,6 +297,11 @@ body {
 .side-menu a:hover {
     color: #dfdfdf;
 }
+
+.side-menu a.active {
+    color: #dfdfdf;
+}
+
 .side-menu .closebtn {
     position: absolute;
     top: 0;
@@ -881,7 +886,7 @@ h2 .order-cancelled {
     gap: 40px; 
 } 
 
-.profile-section {
+.profile-section{
     font-family: 'Playfair Display', serif; 
     flex: 0 0 300px; 
     display: flex; 
@@ -909,7 +914,7 @@ h2 .order-cancelled {
     display: none; 
 } 
 
-.custom-file-label {
+.custom-file-label{
     font-family: inherit;
     display: inline-block;
     color: #ffeadc;
@@ -931,7 +936,7 @@ h2 .order-cancelled {
 } 
 
 .profile-form button, 
-.side-bar-button { 
+.side-bar-button{ 
     font-family: inherit;
     border: none; 
     padding: 8px 15px;
@@ -1055,7 +1060,7 @@ h2 .order-cancelled {
     cursor: pointer;
 }
 
-/* --------- orsers layout - user profile */
+/* --------- new orders------------- */
 
 .form-group {
     font-size: 1.2rem;
@@ -1121,4 +1126,72 @@ h2 .order-cancelled {
 }
 .danger-btn:hover {
     background-color: #c9302c;
+}
+
+
+/* --------mapper graph----------- */
+
+.mapper-view {
+    flex: 1;
+    background-color: white;
+    border-radius: 15px;
+    position: relative;
+    overflow: auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 10px;
+}
+
+#warehouse {
+    position: relative;
+    display: inline-block;
+    transform-origin: center;
+}
+
+#warehouse-img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 10px;
+}
+
+#edges,
+#edge-labels {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.mapper-controls {
+    font-family: 'Playfair Display', serif; 
+    background-color: #ff8d1b;
+    padding: 20px;
+    border-radius: 15px 0 0 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    color: white;
+    height: 100%; 
+    overflow-y: auto;
+}   
+
+.two-column-layout .mapper-controls .mapper-btn {
+    font-family: 'Playfair Display', serif; 
+    border: none !important;
+    border-radius: 0 !important;
+    border-bottom: 2px solid #ffffff !important;
+    background-color: transparent !important;
+    color: white !important;
+    font-weight: 200;
+    padding: 10px 12px;
+    transition: 0.3s ease;
+    text-align: left;
+}
+
+.two-column-layout .mapper-controls .mapper-btn:hover {
+    color: #ffffff;
+    font-weight: bold;
 }
