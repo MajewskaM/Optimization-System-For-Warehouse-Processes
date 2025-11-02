@@ -392,8 +392,9 @@ def collect_package(request, order_id):
     # Only compute TSP path if it hasn't been computed yet
     if not order.collection_path:
         try:
-            tsp_node_order, tsp_package_order = settings.warehouse_graph.find_shortest_collection_path(node_to_packages=node_order_package_list, weight_factor=0.1, volume_factor=0.05)
-
+            tsp_node_order, tsp_package_order = settings.warehouse_graph.find_shortest_collection_path(
+                node_to_packages=node_order_package_list, weight_factor=settings.WEIGHT_FACTOR, 
+                volume_factor=settings.VOLUME_FACTOR, distance_factor=settings.DISTANCE_FACTOR)
             # Map graph nodes from tsp_order to OrderPackage ids
             temp_path_of_ids = tsp_package_order
             

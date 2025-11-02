@@ -175,7 +175,24 @@ MAPPING_PATH = os.path.join(BASE_DIR, "warehouse_utils", "warehouse_mapping.json
 
 # Set default values for pallets
 PALLET_DIMS = [1.2, 0.8, 1.23]
+PALLET_MAX_WEIGHT = 1200.0
 VOXELS_SIZE = 0.05
+BEAM_WIDTH = 12
+
+# Set default values for pallete packing
 PALLETE_OPTIMAL_FILL = 0.85
 WEIGHT_TOLERANCE = 2.0
-STACK_WEIGHT_THRESHOLD_KG = 10
+MAX_POS_PER_ORIENT = 20
+MIN_SUPPORT = 1.0
+MIN_BASE_RATIO = 0.5
+MIN_STACK_WEIGHT = 10
+BALANCE_TOLERANCE = 0.15
+PERFORMANCE_TRACKING = False
+
+# Set default weight/volume/distance scoring values (should be established ONLY BY SYSTEM ADMIN, based on warehouse analysis)
+WEIGHT_FACTOR = 0.3
+VOLUME_FACTOR = 0.1
+DISTANCE_FACTOR = 0.5
+
+
+
