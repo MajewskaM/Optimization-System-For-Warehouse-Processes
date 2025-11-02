@@ -95,7 +95,8 @@
                             Reserved for this order: {{ item.reserved_for_this_order }}
                         </span>
                         ),
-                        Location: {{ item.package.location }}
+                        Location: {{ item.package.location }} | 
+                        Weight: {{ item.package.weight }} 
                         {% if not item.package.fits_on_standard_pallet %}
                             {% if not item.is_collected %}
                                 <span class="warning-font">
@@ -115,7 +116,8 @@
 
                     {% else %}
                         ),
-                        Location: {{ item.package.location }}
+                        Location: {{ item.package.location }} | 
+                        Weight: {{ item.package.weight }}
 
                         {% if order.status == 'pending' %}
                             | 
