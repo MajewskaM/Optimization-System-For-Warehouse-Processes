@@ -29,8 +29,8 @@ urlpatterns = [
     path('orders/', include('orders.urls')),
     path('packages/', include('packages.urls')),
     path('graph_mapper/', include('graph_mapper.urls')),
-    path("export-orders-csv/", views.export_orders_csv, name="export_orders_csv"),
-    path("export-packages-csv/", views.export_packages_csv, name="export_packages_csv"),
+    path("export_orders_csv/", views.export_orders_csv, name="export_orders_csv"),
+    path("export_packages_csv/", views.export_packages_csv, name="export_packages_csv"),
 
 ]
 

@@ -272,7 +272,7 @@ def export_orders_csv(request):
             writer.writerow([
                 str(order.order_id),
                 order.company,
-                order.due_date.isoformat() if order.due_date else "",
+                order.due_date.isoformat(),
                 str(op.package.package_id),
                 op.quantity,
             ])
