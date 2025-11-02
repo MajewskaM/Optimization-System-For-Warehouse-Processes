@@ -19,7 +19,7 @@ ORDER_STATUS_CHOICES = [
     "cancelled",
 ]
 
-def generate_packages_csv(output_folder: str, package_count: int = 50) -> str:
+def generate_packages_csv(output_folder: str, package_count: int = 100) -> str:
     """
     Create a CSV file with random package data inside 'warehouse_data/'.
     """
@@ -55,7 +55,13 @@ def generate_packages_csv(output_folder: str, package_count: int = 50) -> str:
             name = f"Package-{i+1}-{fake.word().capitalize()}"
             quantity = random.randint(0, 200)
             stock_limit = random.randint(5, 50)
-            weight = round(random.uniform(0.5, 25.0), 2)
+            r = random.random()
+            if r < 0.5:
+                weight = round(random.uniform(0.5, 20.0), 2)
+            elif r < 0.85:
+                weight = round(random.uniform(20.0, 100.0), 2)
+            else:
+                weight = round(random.uniform(100.0, 300.0), 2)
             length = random.randint(5, 120)
             width = random.randint(5, 100)
             height = random.randint(5, 80)
@@ -75,7 +81,16 @@ def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int 
     """
 
     with open(packages_csv, newline="", encoding="utf-8") as package_file:
-        package_ids = [row["package_id"] for row in csv.DictReader(package_file)]
+        reader = csv.DictReader(package_file)
+        packages = [row for row in reader]
+
+    # Group packages by shelf (aisle)
+    shelf_groups = {}
+    for pkg in packages:
+        shelf = int(pkg["location_shelf_number"])
+        shelf_groups.setdefault(shelf, []).append(pkg)
+
+    package_ids = [pkg["package_id"] for pkg in packages]
 
     output_file = os.path.join(output_folder, "orders.csv")
     order_package_pairs = set()
@@ -88,7 +103,21 @@ def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int 
             company = f"{fake.word().capitalize()}-{i+1}"
             due_date = (datetime.now().date() + timedelta(days=random.randint(-10, 20))).isoformat()
 
-            chosen = random.sample(package_ids, k=random.randint(1, min(max_packages_per_order, len(package_ids))))
+            num_packages = random.randint(1, min(max_packages_per_order, len(package_ids)))
+            
+            base_shelf = random.choice(list(shelf_groups.keys()))
+            base_shelf_packages = shelf_groups[base_shelf]
+
+            chosen = []
+            # add probability to chose from the same aisle
+            for _ in range(num_packages):
+                if random.random() < 0.6 and base_shelf_packages:
+                    pkg = random.choice(base_shelf_packages)
+                else:
+                    pkg = random.choice(packages)
+                chosen.append(pkg["package_id"])
+            chosen = list(set(chosen))
+
             for pid in chosen:
                 pair = (order_id, pid)
                 # skip already added order package combination
