@@ -195,7 +195,6 @@ def upload_csv_data(request):
             data = io.StringIO(file.read().decode("utf-8"))
             reader = csv.DictReader(data)
             
-            
             with transaction.atomic():
                 try:
                     if model_type == "package":
