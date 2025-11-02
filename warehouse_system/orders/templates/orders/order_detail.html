@@ -210,7 +210,7 @@
                     {% endif %}
                 {% elif order.status == 'processing' %}
                     {% if order.assigned_to == request.user %}
-                        {% if any_package_fits %}
+                        {% if not any_package_fits %}
                             <button type="submit" name="start_collecting" disabled title="You are not assigned to the order">
                                 Continue Collecting
                             </button>
