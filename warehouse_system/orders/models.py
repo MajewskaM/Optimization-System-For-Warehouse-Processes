@@ -6,7 +6,7 @@ from packages.models import Package
 from django.db import transaction
 from django.core.exceptions import ValidationError
 from django.conf import settings
-import warehouse_utils.pallete_utils.pallete_packing as pallet_packing
+import warehouse_utils.pallete_packing as pallet_packing
 import json
 
 class Order(models.Model):
@@ -164,9 +164,15 @@ class Order(models.Model):
     def set_pallets(self, request_user, given_collection_path):
         pallet_dims = settings.PALLET_DIMS
         voxel_size = settings.VOXELS_SIZE
-        fill_threshold = settings.PALLETE_OPTIMAL_FILL
+        beam_width = settings.BEAM_WIDTH
+        max_pos_per_orient = settings.MAX_POS_PER_ORIENT
+        min_support = settings.MIN_SUPPORT
+        min_base_ratio = settings.MIN_BASE_RATIO
+        pallete_optimal_fill = settings.PALLETE_OPTIMAL_FILL
         weight_tolerance_ratio = settings.WEIGHT_TOLERANCE
-        min_stack_weight = settings.STACK_WEIGHT_THRESHOLD_KG
+        min_stack_weight = settings.MIN_STACK_WEIGHT
+        balance_tolerance = settings.BALANCE_TOLERANCE
+        performance_tracking = settings.PERFORMANCE_TRACKING
         boxes = []
 
         ordered_packages = []
@@ -190,10 +196,15 @@ class Order(models.Model):
                     )
                 )
 
-        pallets = pallet_packing.pack_with_beam_max_fill(
-            pallet_dims, boxes, voxel_size, fill_threshold, weight_tolerance_ratio, min_stack_weight=min_stack_weight
+        pallets, performance_metrics = pallet_packing.pack_with_beam_max_fill(
+            pallet_dims, boxes, voxel_size=voxel_size, fill_threshold=pallete_optimal_fill, 
+            weight_tolerance_ratio=weight_tolerance_ratio, beam_width=beam_width, max_pos_per_orient=max_pos_per_orient,
+            min_support=min_support, min_base_ratio=min_base_ratio, balance_tolerance=balance_tolerance, 
+            min_stack_weight=min_stack_weight, performance_tracking=performance_tracking
         )
-
+        if performance_tracking:
+            print("Pallet packing performance metrics: ", performance_metrics)
+            
         placements_dict = []
         pallet_collection = []
         box_counter = 0
