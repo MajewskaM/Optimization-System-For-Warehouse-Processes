@@ -325,7 +325,7 @@ def state_penalty(state: List[Tuple[np.ndarray, List[Placement]]]) -> float:
 def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[Box], voxel_size: float = 0.05, fill_threshold: float = 0.85, 
                             weight_tolerance_ratio: float = 2.0, beam_width: int = 12,
                             max_pos_per_orient: int = 20,min_support: float = 1.0,min_base_ratio: float = 0.5,
-                            balance_tolerance: float = 0.15, min_stack_weight: float = 10,
+                            balance_tolerance: float = 0.10, min_stack_weight: float = 10,
                             performance_tracking: bool = False) -> List[List[Placement]]:
     """
     3D bin packing of boxes onto pallets using beam search with deferred-box-first strategy
@@ -529,7 +529,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         if remaining_boxes:
             can_fit_empty, fill_empty = _can_fit_remaining_packages(remaining_boxes_empty, empty_pallet_check=True)
             can_fit_current, _ = _can_fit_remaining_packages(remaining_boxes, empty_pallet_check=False, current_occ=best_occ, placed_boxes=best_placements)
-            
+
         # checks if we already filled the threshold for optimal pallete
         # 1. check if we are able to (greedly) put all remaining boxes on this pallete (minimizing the number of total pallets)
         omit_threshold = False
@@ -631,9 +631,11 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
 
                     # check the weight condition
                     if upper.box.weight > 10:
-                        performance_metrics[f"heavier>{min_stack_weight}kg_above_light_count"] += 1
+                        
                         if upper.box.weight > lower.box.weight * weight_tolerance_ratio:
                             performance_metrics[f"{weight_tolerance_ratio}x_heavier_above_light_count"] += 1
+                        else:
+                            performance_metrics[f"heavier>{min_stack_weight}kg_above_light_count"] += 1
                     
                     performance_metrics["total_heavier_above_light_count"] += 1
         
