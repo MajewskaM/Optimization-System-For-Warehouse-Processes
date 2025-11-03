@@ -403,12 +403,10 @@ class WarehouseGraph:
 
 
     def find_shortest_collection_path(self,
-                                      pallet_dims: Tuple[float, float, float],
                                       node_to_packages: List[Tuple[str, "OrderPackage"]],
                                       weight_factor: float = 0.3,
                                       volume_factor: float = 0.1,
                                       distance_factor: float = 0.5,
-                                      max_pallet_weight: float = 1200.0,
                                       ) -> Tuple[List[Any], List[Any], Dict[str, Any]]:
         """
         Compute shortest (optimal) route that visits every package node exactly once, starting at 'PALLET:TAKE' and ending at 'PALLET:DROP'.
@@ -524,10 +522,9 @@ class WarehouseGraph:
             norm_volume = volume / max_pallet_volume
 
             travel_cost = distance_factor * norm_dist
-
             # Track progress of packages already collected in this aisle
             total_in_aisle = len(packages_per_aisle[node_to_aisle[node]])
-            progress_fraction = collected_in_aisle / (max(1, total_in_aisle) + 1)
+            progress_fraction = collected_in_aisle / (max(1, total_in_aisle))
 
             # Pickup reward to favour picking heavier/larger packages withini aisle first
             pickup_reward = (1.0 - progress_fraction) * (weight_factor * norm_weight + volume_factor * norm_volume)
@@ -545,10 +542,7 @@ class WarehouseGraph:
         for node, op in node_to_packages:
             aisle = node_to_aisle[node]
             packages_per_aisle.setdefault(aisle, []).append(str(op.id))
-
-        # Compute max volume for pallet setting
-        max_pallet_volume = pallet_dims[0] * pallet_dims[1] * pallet_dims[2]
-
+        
         # Expand package list with node info
         # Each entry = (package_id, node, weight, volume)
         packages_data = [
@@ -563,7 +557,6 @@ class WarehouseGraph:
 
         # Build node set and group packages by node
         packages_nodes = list(set(node for node, _ in node_to_packages))
-        print(packages_nodes)
 
         grouped = {}
         for node, op in node_to_packages:
@@ -577,8 +570,10 @@ class WarehouseGraph:
         # Compute shortest paths between all pairs (distance matrix)
         distance_matrix = {x: {y: _get_distance(x, y) for y in all_nodes} for x in all_nodes}
 
-        # Determine maximum distance between any two nodes (for normalization)
+        # Determine maximum distance between any two nodes, max package volume and weight (for later normalization)
         max_dist = max(distance_matrix[a][b] for a in distance_matrix for b in distance_matrix[a])
+        max_pallet_weight = max(p.package.weight for _, p in node_to_packages)
+        max_pallet_volume = max(p.package.length/100 * p.package.width/100 * p.package.height/100 for _, p in node_to_packages)
 
         # Initialize aisle pickup counters
         aisle_collected_counts = {aisle: 0 for aisle in packages_per_aisle}
@@ -602,7 +597,8 @@ class WarehouseGraph:
             for order in permutations(packages_nodes):
                 total_cost = 0
                 current = start_node
-                
+                aisle_collected_counts = {aisle: 0 for aisle in packages_per_aisle}
+
                 for node in order:
                     aisle = node_to_aisle[node]
                     for package_id in grouped[node]:
@@ -633,6 +629,7 @@ class WarehouseGraph:
 
             remaining = packages_data.copy()
             current_node = start_node
+            aisle_collected_counts = {aisle: 0 for aisle in packages_per_aisle}
 
             # Pick nearest remaining package until all nodes have been visited
             while remaining:
