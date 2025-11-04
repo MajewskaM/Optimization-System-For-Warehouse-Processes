@@ -10,82 +10,103 @@
         {% endblock %}
     </title>
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@300;400;500&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     {% comment %} <script src="{% static 'js/main.js' %}" defer></script> {% endcomment %}
 </head>
 <body>
-    <nav class="nav-bar">
+    {% if not request.resolver_match.url_name == "login" %}
+        <!-- <nav class="nav-bar"> -->
         
-        {% if user.is_authenticated %}
-            <a href="{% url 'main_dashboard' %}">
-                <span aria-label="Warehouse Dashboard">Warehouse Dashboard</span>
-            </a> |
-            <a href="{% url 'packages:package_list' %}">
-                <span aria-label="Warehouse Stock">Stock</span>
-            </a> |
-            {% if perms.bin.can_use_bin %}
-                <a href="{% url 'bin:deleted_items' %}">
-                    <span aria-label="Deleted Orders Bin">Deleted Items</span>
+            {% if user.is_authenticated %}
+            <div id="mySideMenu" class="side-menu">
+                <a href="{% url 'main_dashboard' %}"
+                class="{% if request.resolver_match.url_name == 'main_dashboard' %}active{% endif %}">
+                    <span aria-label="Warehouse Dashboard">Warehouse Dashboard</span>
                 </a> |
-            {% endif %}
-            <a href="{% url 'users:user_profile' %}">
-                <span aria-label="User Profile">User Profile</span>
-            </a> 
+                <a href="{% url 'packages:package_list' %}"
+                class="{% if request.resolver_match.url_name == 'package_list' %}active{% endif %}">
+                    <span aria-label="Warehouse Stock">Stock</span>
+                </a> |
+                {% if perms.bin.can_use_bin %}
+                    <a href="{% url 'bin:deleted_items' %}"
+                    class="{% if request.resolver_match.url_name == 'deleted_items' %}active{% endif %}">
+                        <span aria-label="Deleted Orders Bin">Deleted Items</span>
+                    </a> |
+                {% endif %}
+                <a href="{% url 'users:user_profile' %}"
+                class="{% if request.resolver_match.url_name == 'user_profile' %}active{% endif %}">
+                    <span aria-label="User Profile">User Profile</span>
+                </a> 
 
-            <!-- make this option only available for admin/superusers -->
-            {% if user.is_staff %}
-                | <a href="{% url 'graph_mapper:warehouse_mapper' %}">
-                    <span aria-label="Warehouse Mapper">Warehouse Mapper</span>
-                </a>
-            {% endif %}
+                <!-- make this option only available for admin/superusers -->
+                {% if user.is_staff %}
+                    | <a href="{% url 'graph_mapper:warehouse_mapper' %}"
+                    class="{% if request.resolver_match.url_name == 'warehouse_mapper' %}active{% endif %}">
+                        <span aria-label="Warehouse Mapper">Warehouse Mapper</span>
+                    </a>
+                {% endif %}
 
-            <!-- make this option only available for managers/admins -->
-            {% if perms.orders.can_upload_orders_csv and perms.orders.can_upload_packages_csv %}
-                | <a href="{% url 'upload_csv_data' %}">
-                    <span aria-label="Import/Export Data">Import/Export Data</span>
-                </a>
-            {% endif %}
+                <!-- make this option only available for managers/admins -->
+                {% if perms.orders.can_upload_orders_csv and perms.orders.can_upload_packages_csv %}
+                    | <a href="{% url 'upload_csv_data' %}"
+                    class="{% if request.resolver_match.url_name == 'upload_csv_data' %}active{% endif %}">
+                        <span aria-label="Import/Export Data">Import/Export Data</span>
+                    </a>
+                {% endif %}
 
-            <form class = "logout" action="{% url 'users:logout' %}" method="POST">
-                {% csrf_token %}
-                <button class="logout-button" aria-label="User Logout">Logout</button>
-            </form>
-            
-        {% else %}
-            <a href="{% url 'users:register' %}">
-                <span role="img" aria-label="User Registration">Sign up</span>
-            </a> |
-            <a href="{% url 'users:login' %}">
-                <span role="img" aria-label="User Login">Sign in</span>
-            </a>
-        {% endif %}
-    </nav>
+                <form class = "logout" action="{% url 'users:logout' %}" method="POST">
+                    {% csrf_token %}
+                    <button class="logout-button" aria-label="User Logout">Logout</button>
+                </form>
+            </div>
+
+            <div id="menu-overlay" onclick="closeNav()"></div>
+            {% endif %}
+        <!-- </nav> -->
+    {% endif %}
+
+    <div class="outer-layout-wrapper">
+        {% if user.is_authenticated and not request.resolver_match.url_name == "login" %}
+            <div class="header-bar">
+                <div class="menu-icon" onclick="openNav()">
+                    <span class="icon-placeholder">☰</span>
+                </div>
+                <form method="get" action="" class="search-bar-wrapper">
+                    <img type="image" src="{% static 'images/search.png' %}" class="icon-placeholder icon-placeholder-search">
+                    <input type="hidden" name="tab" value="{{ tab }}">
+                    <input type="text" name="order_id" placeholder="Search orders" value="{{ order_id }}">
+                    <button type="submit" style="display:none;">Search</button>
+                </form>
+                {% if request.resolver_match.url_name == "main_dashboard" or request.resolver_match.url_name == "deleted_items"%}
+                    <div class="filter-icon" onclick="openModal()">
+                        <img type="image" src="{% static 'images/filter.png' %}" class="icon-placeholder icon-placeholder-filter">
+                    </div>
+                {% endif %}
+            </div>
+        {%endif%}
 
     <button id="back-btn" type="button">Back</button>
 
-    {% if user.is_authenticated %}
-    <div id="idle-warning" 
-        data-logout-delay="{{ logout_delay }}"
-        data-logout-warning="{{ logout_warning }}"
-        data-last-activity="{{ last_activity }}">
-        You’ll be logged out soon due to inactivity.
-    </div>
-    {% endif %}
-
-    <main>
-        {% block content %}
-
-        {% endblock %}
-        {% if messages %}
-            {% for message in messages %}
-                <div class="">
-                    {{ message }}
-                </div>
-            {% endfor %}
+        {% if user.is_authenticated %}
+            <div id="idle-warning" 
+                data-logout-delay="{{ logout_delay }}"
+                data-logout-warning="{{ logout_warning }}"
+                data-last-activity="{{ last_activity }}">
+                You’ll be logged out soon due to inactivity.
+            </div>
         {% endif %}
 
+        <main class="{% if user.is_authenticated and not request.resolver_match.url_name == 'login' %}dashboard-layout{% endif %}">
+            {% block content %} 
+    
+            {% endblock %}
+            {% if messages %}
+            {% endif %}
+        </main>
 
-    </main>
+    </div>
     
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>

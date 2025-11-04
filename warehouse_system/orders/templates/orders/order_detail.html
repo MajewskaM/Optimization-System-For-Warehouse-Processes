@@ -1,91 +1,98 @@
 {% extends "layout.html" %}
+{% load static %}
 
 {% block title %}
     {{ order.order_id }}
 {% endblock %}
 
 {% block content %}
-    <section>
-        
-        <h2>Name: {{ order.company }}_{{ order.due_date }}</h2>
-        {% if order.status == 'completed' %}
-            <h1 class="order-completed">
-                Status: {{ order.status }}
-            </h1>
-        {% elif order.status == 'cancelled' %}
-            <h1 class="order-cancelled">
-                Status: {{ order.status }}
-            </h1>
-        {% else %}
-            <h1>Status: {{ order.status }}</h1>
-        {% endif %}
-        
-        <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
-        {% if order.status == 'pending' and perms.orders.assign_order %}
-            <form method="post">
-                {% csrf_token %}
-                {{ assign_form.as_p }}
-                <button type="submit" name="assign_user">Assign to User</button>
-            </form>
+    <!-- <section> -->
+    <div class="dashboard-content-card-wrap">
+        <!-- <h1 class="window-title">Warehouse Dashboard</h1> -->
+        <h1 class="window-title">{{ order.company }}_{{ order.due_date }}</h1>
+        <div class="dashboard-content-card">
+            <div class="list-wrapper">
 
-            {% if not order.assigned_to %}
-                <form method="post">
-                    {% csrf_token %}
-                    <button type="submit" name="assign_me" value="{{ request.user.id }}">
-                        Assign Me
-                    </button>
-                </form>
-            {% endif %}
-
-            {% if order.assigned_to %}
-                <form method="post">
-                    {% csrf_token %}
-                    <button type="submit" name="unassign" value="{{ order.assigned_to.id }}">
-                        Unassign
-                    </button>
-                </form>
+            {% if order.status == 'completed' %}
+                <h1 class="order-completed">
+                    Status: {{ order.status }}
+                </h1>
+            {% elif order.status == 'cancelled' %}
+                <h1 class="order-cancelled">
+                    Status: {{ order.status }}
+                </h1>
+            {% else %}
+                <h1>Status: {{ order.status }}</h1>
             {% endif %}
             
-        {% endif %}
+            <p>Create date: {{ order.created_at }} by {{ order.author }}</p>
+            {% if order.status == 'pending' and perms.orders.assign_order %}
+                <form method="post">
+                    {% csrf_token %}
+                    {{ assign_form.as_p }}
+                    <button type="submit" name="assign_user">Assign to User</button>
+                </form>
 
-        {% if not order.assigned_to %}
-            <p>No user assigned.</p>
-        {% else %}
-            <p>Assigned to: {{ order.assigned_to.username }}</p>
-        {% endif %}<br><br>
-
-        {% if order.notes %}
-            <p>Description: {{ order.notes }}</p>
-        {% endif %}
-
-        {% if order.status == 'pending' %}
-
-            {% if stock_info.can_be_completed %}
-                <p class="package-sufficient">
-                    Ready to complete: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
-                </p>
-            {% else %}
-                <p class='{% if stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}'>
-                    Cannot be completed: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
-                {% if order.reserved and order.status != 'processing' %}
-                    <span class="warning-font">
-                        (some items reserved for other orders)
-                    </span>
+                {% if not order.assigned_to %}
+                    <form method="post">
+                        {% csrf_token %}
+                        <button type="submit" name="assign_me" value="{{ request.user.id }}">
+                            Assign Me
+                        </button>
+                    </form>
                 {% endif %}
 
-                </p>
+                {% if order.assigned_to %}
+                    <form method="post">
+                        {% csrf_token %}
+                        <button type="submit" name="unassign" value="{{ order.assigned_to.id }}">
+                            Unassign
+                        </button>
+                    </form>
+                {% endif %}
+                
             {% endif %}
-        {% endif %}
 
-        {% if packages %}
-        <h3>Packages in this Order:</h3>
-        <ul>
-            {% for item in packages %}
-                <li>
-                    {{ forloop.counter }}.
-                    <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">
-                        {{ item.package.name }}
-                    </a>
+            {% if not order.assigned_to %}
+                <p>No user assigned.</p>
+            {% else %}
+                <p class="assigned-info">
+                    Assigned to: <span>{{ order.assigned_to.username }}</span>
+                </p>
+            {% endif %}<br><br>
+
+            {% if order.notes %}
+                <p>Description: {{ order.notes }}</p>
+            {% endif %}
+
+            {% if order.status == 'pending' %}
+
+                {% if stock_info.can_be_completed %}
+                    <p class="package-sufficient">
+                        Ready to complete: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
+                    </p>
+                {% else %}
+                    <p class='{% if stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}'>
+                        Cannot be completed: {{ stock_info.sufficient_items|default:"0" }}/{{ stock_info.total_items|default:"0" }} positions in stock
+                    {% if order.reserved and order.status != 'processing' %}
+                        <span class="warning-font">
+                            (some items reserved for other orders)
+                        </span>
+                    {% endif %}
+
+                    </p>
+                {% endif %}
+            {% endif %}
+
+            {% if packages %}
+            <h3>Packages in this Order:</h3>
+            <ul class="package-list">
+                {% for item in packages %}
+                    <li>
+                        {{ forloop.counter }}.
+                        <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">
+                            {{ item.package.name }}
+                        </a>
 
                     - Quantity: {{ item.quantity }}
                     (Currently Available: {{ item.available_quantity }}
@@ -119,65 +126,65 @@
                         Location: {{ item.package.location }} | 
                         Weight: {{ item.package.weight }}
 
-                        {% if order.status == 'pending' %}
-                            | 
-                            {% if not item.package.fits_on_standard_pallet %}
-                                <span class="warning-font">
-                                    Does not fit on standard pallet (requires separate confirmation) |
-                                </span>
+                            {% if order.status == 'pending' %}
+                                | 
+                                {% if not item.package.fits_on_standard_pallet %}
+                                    <span class="warning-font">
+                                        Does not fit on standard pallet (requires separate confirmation) |
+                                    </span>
 
-                                {% if not item.is_collected %}
-                                    <form method="post">
-                                        {% csrf_token %}
-                                        <button type="submit" name="confirm_package_collection" value="{{ item.id }}">
-                                            Confirm Collected
-                                        </button>
-                                    </form>
-                                {% else %}
-                                    <span class="package-sufficient">Collected</span>
+                                    {% if not item.is_collected %}
+                                        <form method="post">
+                                            {% csrf_token %}
+                                            <button type="submit" name="confirm_package_collection" value="{{ item.id }}">
+                                                Confirm Collected
+                                            </button>
+                                        </form>
+                                    {% else %}
+                                        <span class="package-sufficient">Collected</span>
+                                    {% endif %}
+                                    |
                                 {% endif %}
-                                |
-                            {% endif %}
-                            {% if item.can_be_completed %}
-                                <span class="package-sufficient"> In stock</span>
-                            {% else %}
-                                <span class="package-insufficient"> Not enough stock</span>
+                                {% if item.can_be_completed %}
+                                    <span class="package-sufficient"> In stock</span>
+                                {% else %}
+                                    <span class="package-insufficient"> Not enough stock</span>
+                                {% endif %}
                             {% endif %}
                         {% endif %}
-                    {% endif %}
-                    
-                    
-                    {% if item.reserved_elsewhere %}
-                        <p class="warning-font">
-                            Reserved for other orders:
-                            <ul>
-                                {% for o in item.reserved_elsewhere %}
-                                    <li>
-                                        -
-                                        <strong> {{ o.quantity }} reserved </strong> for order:
-                                        <a href="{% url 'orders:order_detail' order_id=o.order_id %}?next={{ request.get_full_path }}">
-                                                ({{ o.company }}) due {{ o.due_date }}
-                                        </a>
-                                        
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                        </p>
-                    {% endif %}
-                    
-                </li>
-            {% endfor %}
-        </ul>
-        {% else %}
-            <p>No packages linked to this order.</p>
-        {% endif %}
+                        
+                        
+                        {% if item.reserved_elsewhere %}
+                            <p class="warning-font">
+                                Reserved for other orders:
+                                <ul>
+                                    {% for o in item.reserved_elsewhere %}
+                                        <li>
+                                            -
+                                            <strong> {{ o.quantity }} reserved </strong> for order:
+                                            <a href="{% url 'orders:order_detail' order_id=o.order_id %}?next={{ request.get_full_path }}">
+                                                    ({{ o.company }}) due {{ o.due_date }}
+                                            </a>
+                                            
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            </p>
+                        {% endif %}
+                        
+                    </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+                <p>No packages linked to this order.</p>
+            {% endif %}
 
-        <form method="post">
-            {% csrf_token %}
-            {% if order.is_deleted %}
-                {% if perms.orders.restore_order %}
-                    <button name="restore_order" value="{{ order.order_id }}">Restore</button>
-                {% endif %}
+            <form method="post">
+                {% csrf_token %}
+                {% if order.is_deleted %}
+                    {% if perms.orders.restore_order %}
+                        <button name="restore_order" value="{{ order.order_id }}">Restore</button>
+                    {% endif %}
 
                 {% if perms.orders.add_order.delete_order_permanently %}
                     <button type="submit" name="delete_order_permanently" value="{{ order.order_id }}"
@@ -238,24 +245,29 @@
                     <button type="submit" name="cancel_collection" onclick="return confirm('Are you sure you want to cancel collected status?')">Cancel Collected Status</button>
                 {% endif %}
 
-                {% if order.status != 'cancelled' and order.status != 'completed' %}
-                    {% if perms.orders.cancel_order %}
-                        <button type="submit" name="cancel_order" onclick="return confirm('Are you sure you want to cancel this order?');">
-                            Cancel Order
+                    {% if order.status != 'cancelled' and order.status != 'completed' %}
+                        {% if perms.orders.cancel_order %}
+                            <button type="submit" name="cancel_order" onclick="return confirm('Are you sure you want to cancel this order?');">
+                                Cancel Order
+                            </button>
+                        {% endif %}
+                        {% if order.status == 'pending' and perms.orders.change_order %}
+                            <button type="submit" name="edit_order">Edit order</button>
+                        {% endif %}
+                    {% else %}
+                        <button type="submit" name="reopen_order" onclick="return confirm('Are you sure you want to reopen this order?');">
+                            Reopen
                         </button>
                     {% endif %}
-                    {% if order.status == 'pending' and perms.orders.change_order %}
-                        <button type="submit" name="edit_order">Edit order</button>
-                    {% endif %}
-                {% else %}
-                    <button type="submit" name="reopen_order" onclick="return confirm('Are you sure you want to reopen this order?');">
-                        Reopen
-                    </button>
                 {% endif %}
-            {% endif %}
-        </form>
-        <p>Last updated at: {{ order.last_updated_at }} by {{ order.last_updated_by }}</p>
-    </section>
+            </form>
+            <p>Last updated at: {{ order.last_updated_at }} by {{ order.last_updated_by }}</p>
+            </div>
+        </div>
+    </div>
+    <!-- </section> -->
+
+    <script src="{% static 'js/side-menu.js' %}"></script> 
     
 {% endblock %}
 
