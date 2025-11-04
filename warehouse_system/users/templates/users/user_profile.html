@@ -11,9 +11,13 @@
 
     <div class="dashboard-content-card two-column-layout">
         <div class="profile-section">
-            <img src="{{ profile.profile_picture.url|default:'/media/default_profile/default_profile.jpg' }}" 
-                 alt="Profile picture" class="profile-pic">
-        
+
+            {% if profile.profile_picture %}
+                <img src="{{ profile.profile_picture.url }}" alt="Profile picture" class="profile-pic">
+            {% else %}
+                <img src="/media/default_profile/default_profile.jpg" alt="Default profile picture" class="profile-pic">
+            {% endif %}
+
             <form method="POST" enctype="multipart/form-data" class="profile-form">
                 {% csrf_token %}
                 <label for="id_profile_picture" class="custom-file-label">Upload photo</label>
