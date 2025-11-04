@@ -9,11 +9,11 @@ from django.utils import timezone
 from datetime import datetime
 from uuid import UUID
 from .forms import AssignUserForm
-from warehouse_utils.warehouse_graph import warehouse_graph
 from django.core.exceptions import ValidationError
 import json
 from django.conf import settings
 from users.views import permission_required_message
+
 
 
 @login_required(login_url="/users/login/")
@@ -81,7 +81,7 @@ def order_detail(request, order_id):
         
         elif 'start_collecting' in request.POST:
             # proceed with collection only if all weights are set
-            if warehouse_graph.all_edges_have_weights():
+            if settings.warehouse_graph.all_edges_have_weights():
                 if order.status == 'processing':
                     # to not re-reserve items
                     messages.info(request, "Continuing collection.")
@@ -116,7 +116,8 @@ def order_detail(request, order_id):
                                 package = item.package
                                 package.reserved_quantity += item.quantity
                                 package.save(user=request.user)
-                                item.is_collected = False
+                                if item.package.fits_on_standard_pallet:
+                                    item.is_collected = False
                                 item.save(user=request.user)
                                 
                             order.collected_by = request.user
@@ -267,7 +268,9 @@ def order_detail(request, order_id):
     else:
         form = forms.OrderStatusForm(instance=order)
 
-    return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages_with_stock, 'stock_info' : order.items_stock_info(), 'status_form': form, 'assign_form': assign_form})
+    any_package_fits = packages.filter(package__fits_on_standard_pallet=True).exists()
+
+    return render(request, 'orders/order_detail.html', {'order': order, 'packages': packages_with_stock, 'stock_info' : order.items_stock_info(), 'status_form': form, 'assign_form': assign_form, 'any_package_fits': any_package_fits})
 
 @login_required(login_url="/users/login/")
 @permission_required_message("orders.add_order", redirect_url="main_dashboard")
@@ -384,13 +387,14 @@ def collect_package(request, order_id):
         order.start_collecting(request.user)
     
     # Get the list of packages for this order
-    node_order_package_list = warehouse_graph.graph_nodes_to_orderpackages(order_packages)
+    node_order_package_list = settings.warehouse_graph.graph_nodes_to_orderpackages(order_packages)
 
     # Only compute TSP path if it hasn't been computed yet
     if not order.collection_path:
         try:
-            tsp_node_order, tsp_package_order = warehouse_graph.find_shortest_collection_path(node_to_packages=node_order_package_list, weight_factor=0.1, volume_factor=0.05)
-
+            tsp_node_order, tsp_package_order = settings.warehouse_graph.find_shortest_collection_path(
+                node_to_packages=node_order_package_list, weight_factor=settings.WEIGHT_FACTOR, 
+                volume_factor=settings.VOLUME_FACTOR, distance_factor=settings.DISTANCE_FACTOR)
             # Map graph nodes from tsp_order to OrderPackage ids
             temp_path_of_ids = tsp_package_order
             
@@ -398,7 +402,7 @@ def collect_package(request, order_id):
             pallet_collection = order.set_pallets(request.user, temp_path_of_ids)
             
             # Build collection path including pallet steps
-            path_with_drop_pallet= warehouse_graph.build_collection_with_quantities_from_tsp(temp_path_of_ids, pallet_collection)
+            path_with_drop_pallet= settings.warehouse_graph.build_collection_with_quantities_from_tsp(temp_path_of_ids, pallet_collection)
             order.collection_path = path_with_drop_pallet
             
             # Turn back to node id format (not package id)
@@ -411,7 +415,7 @@ def collect_package(request, order_id):
                     full_graph_path_input.append(id_to_node[x])
 
 
-            order.graph_path = warehouse_graph.get_full_graph_path(full_graph_path_input)
+            order.graph_path = settings.warehouse_graph.get_full_graph_path(full_graph_path_input)
 
             # Delete first TAKE and last DROP
             path_with_drop_pallet.pop(0)

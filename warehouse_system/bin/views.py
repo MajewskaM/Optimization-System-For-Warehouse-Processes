@@ -139,19 +139,26 @@ def bin(request):
         if 'delete_object_permanently_selected' in request.POST:
             selected = request.POST.getlist("selected_objects")
             deleted_count = 0
+            
             for object in selected:
                 try:
                     obj_type, obj_id = object.split(":", 1)
-                    if obj_type == "order" and obj_id:
-                        obj = get_object_or_404(Order, order_id=obj_id, is_deleted=True)
 
-                    elif obj_type == "package" and obj_id:
-                        obj = get_object_or_404(Package, package_id=obj_id, is_deleted=True)
+                    if obj_type == "order":
+                        obj = Order.deleted().filter(order_id=obj_id).first()
+                    elif obj_type == "package":
+                        obj = Package.deleted().filter(package_id=obj_id).first()
+                    else:
+                        obj = None
+
+                    if not obj:
+                        continue
 
                     with transaction.atomic():
                         obj.delete(hard_delete=True)
                     deleted_count += 1
-                except Order.DoesNotExist or Package.DoesNotExist:
+
+                except Exception as e:
                     continue
                 
             if deleted_count:

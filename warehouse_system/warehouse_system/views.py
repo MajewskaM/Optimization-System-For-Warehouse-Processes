@@ -7,9 +7,8 @@ from django.contrib.auth.decorators import login_required
 from datetime import datetime
 import csv, io, uuid
 from django.contrib import messages
-from django.core.exceptions import ValidationError
 from .forms import CsvUploadForm
-import json
+from django.http import HttpResponse
 from users.views import permission_required_message
 
 
@@ -196,7 +195,6 @@ def upload_csv_data(request):
             data = io.StringIO(file.read().decode("utf-8"))
             reader = csv.DictReader(data)
             
-            
             with transaction.atomic():
                 try:
                     if model_type == "package":
@@ -251,3 +249,68 @@ def upload_csv_data(request):
         form = CsvUploadForm()
     return render(request, "upload_csv_data.html", {"form": form})
 
+
+@login_required(login_url="/users/login/")
+@permission_required_message("orders.can_upload_orders_csv", redirect_url="main_dashboard")
+def export_orders_csv(request):
+    """Export all orders and their packages to a CSV file."""
+    timestamp = timezone.now().strftime("%Y%m%d_%H%M%S")
+    filename = f"orders_export_{timestamp}.csv"
+
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+
+    writer = csv.writer(response)
+    writer.writerow(["order_id", "company", "due_date", "package_id", "quantity"])
+
+    orders = Order.objects.filter(is_deleted=False).prefetch_related("orderpackage_set__package")
+
+    for order in orders:
+        order_packages = order.orderpackage_set.all()
+        for op in order_packages:
+            writer.writerow([
+                str(order.order_id),
+                order.company,
+                order.due_date.isoformat(),
+                str(op.package.package_id),
+                op.quantity,
+            ])
+
+    return response
+
+
+@login_required(login_url="/users/login/")
+@permission_required_message("orders.can_upload_packages_csv", redirect_url="main_dashboard")
+def export_packages_csv(request):
+    """Export all packages to a CSV file."""
+    timestamp = timezone.now().strftime("%Y%m%d_%H%M%S")
+    filename = f"packages_export_{timestamp}.csv"
+
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+
+    writer = csv.writer(response)
+    writer.writerow([
+        "package_id", "name", "quantity", "stock_limit",
+        "location_shelf_number", "location_position_package_number",
+        "location_level", "weight", "length", "width", "height"
+    ])
+
+    packages = Package.objects.filter(is_deleted=False)
+
+    for p in packages:
+        writer.writerow([
+            str(p.package_id),
+            p.name,
+            p.quantity,
+            p.stock_limit,
+            p.location_shelf_number,
+            p.location_position_package_number,
+            p.location_level,
+            p.weight,
+            p.length,
+            p.width,
+            p.height,
+        ])
+
+    return response

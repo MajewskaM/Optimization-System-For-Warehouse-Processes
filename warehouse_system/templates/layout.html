@@ -52,7 +52,7 @@
                 {% if perms.orders.can_upload_orders_csv and perms.orders.can_upload_packages_csv %}
                     | <a href="{% url 'upload_csv_data' %}"
                     class="{% if request.resolver_match.url_name == 'upload_csv_data' %}active{% endif %}">
-                        <span aria-label="Upload Data">Upload Data</span>
+                        <span aria-label="Import/Export Data">Import/Export Data</span>
                     </a>
                 {% endif %}
 
@@ -87,6 +87,8 @@
             </div>
         {%endif%}
 
+    <!-- <button id="back-btn" type="button">Back</button> -->
+
         {% if user.is_authenticated %}
             <div id="idle-warning" 
                 data-logout-delay="{{ logout_delay }}"
@@ -108,6 +110,7 @@
     
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-    <script type="module" src="{% static 'js/logout_warning.js' %}"></script> 
+    <script type="module" src="{% static 'js/logout_warning.js' %}"></script>
+    <script type="module" src="{% static 'js/back_page_refresh.js' %}"></script>
 </body>
 </html>

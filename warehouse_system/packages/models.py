@@ -4,9 +4,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.conf import settings
-from pallete_utils.pallete_packing import can_fit_on_pallet, Box
-
-import re
+from warehouse_utils.pallete_packing import can_fit_on_pallet, Box
 
 class Package(models.Model):
 
@@ -20,7 +18,7 @@ class Package(models.Model):
             ("delete_package_soft", "Can delete (move package to bin)"),
             ("delete_package_permanently", "Can delete package permanently"),
             ("restore_package", "Can restore package"),
-            ("can_upload_packages_csv", "Can upload orders in csv"),
+            ("can_upload_packages_csv", "Can import/export orders in csv"),
         ]
 
     package_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

@@ -6,10 +6,15 @@
 {% endblock %}
 
 {% block content %}
-	<h1>Upload CSV</h1>
+	<h1>Import CSV</h1>
 	<form method="post" enctype="multipart/form-data">
 		{% csrf_token %}
 		{{ form.as_p }}
 		<button type="submit">Upload</button>
 	</form>
+
+	<h1>Export CSV</h1>
+	<a href="{% url 'export_orders_csv' %}">Export Orders CSV</a>
+	
+	<a href="{% url 'export_packages_csv' %}">Export Packages CSV</a>
 {% endblock %}

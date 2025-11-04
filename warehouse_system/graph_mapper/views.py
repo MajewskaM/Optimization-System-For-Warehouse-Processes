@@ -5,7 +5,6 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.http import JsonResponse
 from django.contrib import messages
-from warehouse_utils.warehouse_graph import warehouse_graph
 from django.contrib.admin.views.decorators import staff_member_required
 
 # Set initial position of a node in reference to img (warehouse schema)
@@ -31,7 +30,7 @@ def warehouse_mapper(request):
     )
 
     nodes = {}
-    for node_id, data in warehouse_graph.graph.nodes(data=True):
+    for node_id, data in settings.warehouse_graph.graph.nodes(data=True):
         node_type = data.get("type")
         slot = data.get("slot")
         aisle = data.get("aisle", None)
@@ -61,7 +60,7 @@ def warehouse_mapper(request):
             "type": node_type,
             "x": x_rel,
             "y": y_rel,
-            "connections": list(warehouse_graph.graph.successors(node_id)),
+            "connections": list(settings.warehouse_graph.graph.successors(node_id)),
             "aisle": aisle,
             "slot": slot
         }
@@ -72,7 +71,7 @@ def warehouse_mapper(request):
     else:
         # Collect weights from the current warehouse_graph
         edge_weights = {}
-        for n1, n2, data in warehouse_graph.graph.edges(data=True):
+        for n1, n2, data in settings.warehouse_graph.graph.edges(data=True):
             w = data.get("weight")
             # Only include if a weight is defined, those are the weights to be displayed by .js
             if w is not None:
@@ -162,7 +161,7 @@ def place_remaining_slots(request):
                 intermediate_node = f"AISLE:{aisle}:SLOT{slot_num}"
 
                 # Get connections for this node from a graph
-                graph_connections = list(warehouse_graph.graph.successors(intermediate_node))
+                graph_connections = list(settings.warehouse_graph.graph.successors(intermediate_node))
 
                 # add intermediate node information to saved_nodes
                 saved_nodes[intermediate_node] = {
@@ -256,9 +255,9 @@ def regenerate_weights(request):
     edge_weights = saved_mapping.get("edge_weights", {})
 
     # before 'new' weights generation, set all previous weights to its defaults (based on values from config file)
-    warehouse_graph.apply_default_edges()
+    settings.warehouse_graph.apply_default_edges()
 
-    for n1, n2, data in warehouse_graph.graph.edges(data=True):
+    for n1, n2, data in settings.warehouse_graph.graph.edges(data=True):
         # skip edges with existing default weights
         current_weight = data.get("weight")
         # include only edges that are "not definied"
@@ -276,7 +275,7 @@ def regenerate_weights(request):
         new_weight = (dx**2 + dy**2) ** 0.5
 
         # update new weight of this edge in a graph
-        warehouse_graph.graph[n1][n2]["weight"] = new_weight
+        settings.warehouse_graph.graph[n1][n2]["weight"] = new_weight
 
         # put new weight info into edge_weights map
         edge_weights[f"{n1}||{n2}"] = new_weight

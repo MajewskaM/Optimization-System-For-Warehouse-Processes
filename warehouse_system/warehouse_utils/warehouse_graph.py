@@ -1,7 +1,7 @@
 ## Graph & Algorithm libraries
 import networkx as nx
 import matplotlib.pyplot as plt
-from itertools import permutations, product
+from itertools import permutations
 import math
 
 # Loading saved file
@@ -10,12 +10,6 @@ import json
 
 # Functions variables transparency
 from typing import Dict, List, Tuple, Any
-
-# Django imports
-from orders.models import OrderPackage
-
-# Config utils
-from django.conf import settings
 
 class WarehouseGraph:
     """
@@ -50,7 +44,7 @@ class WarehouseGraph:
 
     """
 
-    def __init__(self, config: Dict[str, Any]) -> None:
+    def __init__(self, config: Dict[str, Any], mapping_path: str) -> None:
         """
         Initialize a directional warehouse graph from config.
         Additionaly create a dict to cache distances between nodes during shortest path computations.
@@ -62,6 +56,7 @@ class WarehouseGraph:
         self.graph = nx.DiGraph()
         self.config = config
         self.default_edges = []
+        self.mapping_path = mapping_path
 
         self.build_graph()
 
@@ -195,13 +190,12 @@ class WarehouseGraph:
             and currently have weight=None.
             """
 
-            mapping_path = settings.MAPPING_PATH
-            if not os.path.isfile(mapping_path):
+            if not os.path.isfile(self.mapping_path):
                 print(f"No saved weights added.")
                 return 
 
             try:
-                with open(mapping_path, "r") as f:
+                with open(self.mapping_path, "r") as f:
                     saved_mapping = json.load(f)
             except Exception as error:
                 print(f"No saved weights added. Error with mapping file: {error}")
@@ -298,6 +292,7 @@ class WarehouseGraph:
         aisle_pallet_drop_offsets = self.config.get("AISLE_PALLET_DROP_OFFSETS", {})
         pallet_take_aisle_offsets = self.config.get("AISLE_PALLET_TAKE_OFFSETS", {})
         pallet_drop_take_offset = self.config.get("PALLET_DROP_TAKE_OFFSET", None)
+
         # these values are always present (if not specified in config - they are generated during validation)
         aisle_adjacency = self.config["AISLE_ADJACENCY"]
         aisle_shelves_connections = self.config["AISLE_SHELVES_CONNECTIONS"]
@@ -377,7 +372,7 @@ class WarehouseGraph:
         # if some edges/nodes not exist (in case of any error) - weights won't be loaded
         _add_saved_weights() 
 
-    def graph_nodes_to_orderpackages(self, order_packages: List[OrderPackage]) -> List[Tuple[str, OrderPackage]]:
+    def graph_nodes_to_orderpackages(self, order_packages: List["OrderPackage"]) -> List[Tuple[str, "OrderPackage"]]:
         """
         Map warehouse graph nodes to Django OrderPackage.
 
@@ -408,15 +403,19 @@ class WarehouseGraph:
 
 
     def find_shortest_collection_path(self,
-                                      node_to_packages: List[Tuple[str, OrderPackage]],
-                                      start_node="PALLET:TAKE", 
-                                      end_node="PALLET:DROP",
-                                      weight_factor: float = 0.1,
-                                      volume_factor: float = 0.05
-                                      ) -> List[str]:
+                                      node_to_packages: List[Tuple[str, "OrderPackage"]],
+                                      weight_factor: float = 0.3,
+                                      volume_factor: float = 0.1,
+                                      distance_factor: float = 0.5,
+                                      ) -> Tuple[List[Any], List[Any], Dict[str, Any]]:
         """
-        Compute shortest (optimal) route that visits every package node exactly once, starting at 'start_node' and ending at 'end_node'.
+        Compute shortest (optimal) route that visits every package node exactly once, starting at 'PALLET:TAKE' and ending at 'PALLET:DROP'.
         It assumes that all given packages can be collected in a single trip (one pallet) and that the graph is connected.
+
+        It uses a cost function that balances:
+        - walking distance,
+        - package weight (preferring heavier packages earlier),
+        - and package volume (preferring larger boxes earlier).
         If multiple packages are on the same node, they are scored individually, but travel between them has zero cost (since they share position).
 
         Main steps involve:
@@ -424,12 +423,17 @@ class WarehouseGraph:
         Dijkstra's algorithm via 'networkx.shortest_path_length' funciton. In code - distance_matrix[x][y] is storing pairwise distances.
         * These results are cached to avoid recomputation.
 
-        2. Two possible calculation strategies: 
+        2. Scoring system
+        - cost is assigned to the nodes, it combines normalized distance, weight, and volume
+        - "reward" to favors heavier/larger packages in each aisle
+        - tracks how many packages were already picked from that aisle (collected_in_aisle), so later ones in the same aisle have smaller pickup reward
+
+        3. Two possible calculation strategies: 
 
             1) If the number of package nodes <= 7: run an exact solution Traveling Salesman / Hamiltonian-path search:  
-                enumerate every permutation of the package nodes, sum the start - end distances, and return the minimum-cost tour.
+                enumerate all permutations of the package nodes and compute total score (select path with the lowest one)
             2) If the number of package nodes > 7: run a greedy nearest-neighbor heuristic:  
-                repeatedly move from the current node to the closest unvisited package until all are visited, then append the end node.
+                repeatedly move from the current node to the unvisited package with the lowest score until all are visited, then append the end node.
             
             Remarks:
             * Factorial cutoff of 7 is practical (7! = 5040 possible orders); 
@@ -438,9 +442,12 @@ class WarehouseGraph:
             * Using 'greedy nearest-neighbor heuristic' does not guarantee optimality but provides a reasonable approximation efficiently.
 
         Args:
-            packages_nodes (List[str]): Node IDs for all package locations.
-            start_node (str): Starting node ID. Defaults to "PALLET:TAKE".
-            end_node   (str): Ending node ID. Defaults to "PALLET:DROP".
+            pallet_dims (tuple[float, float, float]): Dimensions of a standard pallet [L, W, H] in meters
+            node_to_packages (list[tuple[str, OrderPackage]]): Mapped list linking graph node IDs to package objects.
+            weight_factor (float): Importance of preferring heavier packages earlier
+            volume_factor (float): Importance of preferring larger-volume packages earlier
+            distance_factor (float): Weight of total walking distance in the cost function
+            max_pallet_weight (float): Maximum allowed weight on pallet, used for normalization
 
         Returns:
             Tuple(tsp_node_order, tsp_package_id_order) (List[str], List[str]): 
@@ -457,7 +464,7 @@ class WarehouseGraph:
           
           https://www.researchgate.net/profile/Evans-Baidoo/publication/309224559
         """
-
+        
         def _get_distance(node_a: str, node_b: str) -> float:
             """
             Get the shortest path length between two nodes (using nx.shortest_path_length function with 'dijkstra' algorithm), 
@@ -490,22 +497,52 @@ class WarehouseGraph:
             
             return distance
 
-        def _package_score(node: str, package_id: str, current: str):
+        def _package_score(node: str, package_id: str, current: str, collected_in_aisle: int, max_pallet_weight: float = 1200, max_pallet_volume: float = 1.20):
             """
-            Scoring heuristics: Weighted score combining distance, weight, and volume (moving from current to node). 
-            If there are multiple packages to be taken from the same node we calculate the average
-            It works as follows:
-            - Shorter distances are always preferred
-            - But if two nodes have similar distance, the heavier/larger box is slightly favored
+            Scoring heuristics: Weighted score combining distance, weight, and volume (moving from current to node).
+            Balancing 3 factors:
+            - distance (shorter better), increases cost - penalty
+            - weight (heavier packages favored within aisles), reduce cost - reward
+            - volume (larger packages favored within aisles), reduce cost - reward
+
+            As more packages are collected in the same aisle, the "pickup reward" decreases. Applying normalization to make values comparable.
+
+            Returns:
+                float: Weighted cost for visiting node
+    
             """
+
             distance = distance_matrix[current][node]
             package = next(p for p in packages_data if p[0] == package_id)
             _, _, weight, volume = package
 
-            # Subtract weight and volume bonuses (prefer heavier/larger)
-            score = distance - (weight_factor * weight) - (volume_factor * volume)
-            return score
+            # normalizing values
+            norm_dist = distance / max_dist
+            norm_weight = weight / max_pallet_weight
+            norm_volume = volume / max_pallet_volume
 
+            travel_cost = distance_factor * norm_dist
+            # Track progress of packages already collected in this aisle
+            total_in_aisle = len(packages_per_aisle[node_to_aisle[node]])
+            progress_fraction = collected_in_aisle / (max(1, total_in_aisle))
+
+            # Pickup reward to favour picking heavier/larger packages withini aisle first
+            pickup_reward = (1.0 - progress_fraction) * (weight_factor * norm_weight + volume_factor * norm_volume)
+
+            return travel_cost - pickup_reward
+
+        # Track progress of collected packages in given aisle, creating aisle mapping
+        node_to_aisle = {}
+        for node, op in node_to_packages:
+            aisle = self.graph.nodes[node].get("aisle")
+            node_to_aisle[node] = aisle
+
+        # Count of packages per aisle
+        packages_per_aisle = {}
+        for node, op in node_to_packages:
+            aisle = node_to_aisle[node]
+            packages_per_aisle.setdefault(aisle, []).append(str(op.id))
+        
         # Expand package list with node info
         # Each entry = (package_id, node, weight, volume)
         packages_data = [
@@ -513,22 +550,41 @@ class WarehouseGraph:
                 str(op.id),
                 node,
                 op.package.weight,
-                op.package.length * op.package.width * op.package.height,
+                op.package.length/100 * op.package.width/100 * op.package.height/100,
             )
             for node, op in node_to_packages
         ]
 
         # Build node set and group packages by node
         packages_nodes = list(set(node for node, _ in node_to_packages))
+
         grouped = {}
         for node, op in node_to_packages:
             grouped.setdefault(node, []).append(str(op.id))
         
         # Include start and end for distance calculations
+        start_node="PALLET:TAKE"
+        end_node="PALLET:DROP"
         all_nodes = [start_node] + packages_nodes + [end_node]
 
         # Compute shortest paths between all pairs (distance matrix)
         distance_matrix = {x: {y: _get_distance(x, y) for y in all_nodes} for x in all_nodes}
+
+        # Determine maximum distance between any two nodes, max package volume and weight (for later normalization)
+        max_dist = max(distance_matrix[a][b] for a in distance_matrix for b in distance_matrix[a])
+        max_pallet_weight = max(p.package.weight for _, p in node_to_packages)
+        max_pallet_volume = max(p.package.length/100 * p.package.width/100 * p.package.height/100 for _, p in node_to_packages)
+
+        # Initialize aisle pickup counters
+        aisle_collected_counts = {aisle: 0 for aisle in packages_per_aisle}
+
+        # Compute average inter-node distance (excluding start/end self-loops)
+        all_distances = []
+        for a in distance_matrix:
+            for b in distance_matrix[a]:
+                if a != b:
+                    all_distances.append(distance_matrix[a][b])
+
 
         ### Optimization of path search algorithm
         # Small number of packages: heuristic cutoff '7' - based on the factorial growth of permutations
@@ -537,20 +593,27 @@ class WarehouseGraph:
             best_score = float("inf")
             best_order = None
             
-            # Exact TSP using permutations
+            # Exact TSP using permutations, try every possible visiting node order
             for order in permutations(packages_nodes):
-                # Each element in `order` is a tuple (pkg_id, node, weight, volume)
                 total_cost = 0
                 current = start_node
-                
-                # grouped[node] = list of package_ids
-                for node in order:
-                    for package_id in grouped[node]:
-                        # calculate cost based on distance, weight and volume of package
-                        total_cost += _package_score(node, package_id, current)
-                        current = node
-                total_cost += distance_matrix[current][end_node]
+                aisle_collected_counts = {aisle: 0 for aisle in packages_per_aisle}
 
+                for node in order:
+                    aisle = node_to_aisle[node]
+                    for package_id in grouped[node]:
+                        # Calculate cost based on distance, weight and volume of package
+                        score = _package_score(node, package_id, current, aisle_collected_counts[aisle], 
+                                               max_pallet_weight=max_pallet_weight, max_pallet_volume=max_pallet_volume)
+                        total_cost += score
+                        aisle_collected_counts[aisle] += 1
+                        current = node
+                
+                # Add cost for final move to pallet drop point
+                final_travel_cost = distance_factor * (distance_matrix[current][end_node] / max_dist)
+                total_cost += final_travel_cost
+                
+                # Keep the best route, with lowest cost
                 if total_cost < best_score:
                     best_score = total_cost
                     best_order = order
@@ -566,20 +629,26 @@ class WarehouseGraph:
 
             remaining = packages_data.copy()
             current_node = start_node
+            aisle_collected_counts = {aisle: 0 for aisle in packages_per_aisle}
 
             # Pick nearest remaining package until all nodes have been visited
             while remaining:
                 next_package = min(
                     remaining,
-                    key=lambda package: _package_score(package[1], package[0], current_node),
+                    key=lambda package: _package_score(package[1], package[0], current_node, aisle_collected_counts[node_to_aisle[package[1]]]),
                 )
+
                 id, node, _, _ = next_package
+                aisle = node_to_aisle[node]
 
                 tsp_node_order.append(node)
                 tsp_package_order.append(id)
 
                 current_node = node
                 remaining.remove(next_package)
+                aisle_collected_counts[aisle] += 1
+
+            # Add return to pallet drop point
             tsp_node_order.append(end_node)
 
         return tsp_node_order, tsp_package_order
@@ -707,39 +776,4 @@ class WarehouseGraph:
             result.append("PALLET:DROP")
         
         return result
-
-
-
-        
-warehouse_config = settings.WAREHOUSE_CONFIG
-warehouse_graph = WarehouseGraph(warehouse_config)
-
-### TESTING GRAPH
-# if __name__ == "__main__":
-
-#     # Load config from external JSON file
-#     with open("warehouse_graph_config.json", "r") as f:
-#         config = json.load(f)
-
-#     wg = WarehouseGraph(config)
-
-#     example_packages = [
-#         "PACKAGE:SN1:SLOT1:ID1",
-#         "PACKAGE:SN2:SLOT3:ID8",
-#         "PACKAGE:SN3:SLOT2:ID4",
-#         "PACKAGE:SN4:SLOT2:ID4",
-#     ]
-
-#     try:
-#         tsp_order, shortest_path = wg.find_shortest_collection_path(example_packages)
-#         print("Shortest path:")
-#         print(shortest_path)
-#         print("Generated aisles permutations: ")
-#         same_distance_paths, distance = wg.generate_aisles_permutations(tsp_order)
-#         print(same_distance_paths)
-#         print("Common distance: ", distance)
-
-#         wg.draw_graph(shortest_path, example_packages)
-
-#     except ValueError as e:
-#         print(f"Error computing shortest path: {e}")
+    
