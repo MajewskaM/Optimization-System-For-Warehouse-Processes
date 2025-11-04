@@ -375,9 +375,9 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
             "balancing_applied": False,
             "theoretical_pallets": 0.0,
             "pallet_usage_efficiency": 0.0,
-            f"heavier_>{weight_tolerance_ratio}x_light_violation_count": 0,
+            f"heavier>{min_stack_weight}kg_above_light_count": 0,
             "total_heavier_above_light_count": 0,
-            f"{weight_tolerance_ratio}x_heavier_above_light_count": 0,
+            f"heavier>{weight_tolerance_ratio}x_light_violation_count": 0,
             "fill_diff_last_two" : 0.0,
             "fill_avg_last_two" : 0.0
         }
@@ -647,7 +647,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
                         
                         if upper.box.weight > lower.box.weight * weight_tolerance_ratio:
                             # This is weight violation
-                            performance_metrics[f"heavier_>{weight_tolerance_ratio}x_light_violation_count"] += 1
+                            performance_metrics[f"heavier>{weight_tolerance_ratio}x_light_violation_count"] += 1
                         elif upper.box.weight > lower.box.weight:
                             # This packages weights are in tolerance borders (upper is heavier but can be placed on lower)
                             performance_metrics[f"heavier>{min_stack_weight}kg_above_light_count"] += 1

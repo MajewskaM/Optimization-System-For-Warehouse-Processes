@@ -189,8 +189,8 @@ MIN_STACK_WEIGHT = 10
 BALANCE_TOLERANCE = 0.10
 PERFORMANCE_TRACKING = True
 
-# Set default weight/volume/distance scoring values (should be established ONLY BY SYSTEM ADMIN, based on warehouse analysis)
-WEIGHT_FACTOR = 0.30
-VOLUME_FACTOR = 0.15
-DISTANCE_FACTOR = 0.75
-
+# Set default weight/volume/distance scoring values 
+# CAN BE CHANGED ONLY BY SYSTEM ADMIN
+WEIGHT_FACTOR = 0.75
+VOLUME_FACTOR = 0.30
+DISTANCE_FACTOR = 0.8
