@@ -1061,73 +1061,163 @@ h2 .order-cancelled {
 }
 
 /* --------- new orders------------- */
-
-.form-group {
-    font-size: 1.2rem;
-    color: rgba(83, 82, 82, 0.85);
-    font-weight: 500;
+.new-order-page .dashboard-content-card {
+    padding: 40px;
 }
 
-.two-col {
+.new-order-page .form-group {
+    margin-bottom: 25px;
+}
+
+.new-order-page label {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.new-order-page input,
+.new-order-page select,
+.new-order-page textarea {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 2px solid #ffb56c;
+    background-color: #ffeede;
+    font-size: 1rem;
+    color: #333;
+    transition: all 0.25s ease;
+    font-family: inherit;
+}
+
+.new-order-page input[type="date"] {
+    width: 180px;
+    min-width: 150px;
+    max-width: 220px;
+}
+
+.new-order-page input:focus,
+.new-order-page select:focus,
+.new-order-page textarea:focus {
+    outline: none;
+    border-color: #ff9933;
+    background-color: #fff8f0;
+    box-shadow: 0 0 6px rgba(255, 153, 51, 0.4);
+}
+
+.new-order-page button:hover {
+    background-color: #e57f14;
+    transform: translateY(-2px);
+}
+
+.new-order-page .danger-btn {
+    border: none;
+    color: white;
+    background-color: #d9534f;
+}
+
+.new-order-page .danger-btn:hover {
+    background-color: #c9302c;
+}
+
+
+.new-order-page .error {
+    color: #d9534f;
+    font-size: 0.9rem;
+    margin-top: 5px;
+}
+
+.new-order-page .two-col {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 20px;
+    gap: 30px;
 }
 
-.form-half {
+.new-order-page .form-half {
     flex: 1;
     display: flex;
     flex-direction: column;
 }
 
-.form-half input,
-.form-half select,
-.form-half textarea {
-    width: 100%;
-    box-sizing: border-box;
-}
-
-.three-col {
+.new-order-page .three-col {
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
-    gap: 15px;
-    margin-bottom: 10px;
+    gap: 20px;
+    margin-bottom: 15px;
 }
 
-.form-third {
+.new-order-page .form-third {
     flex: 1;
     display: flex;
     flex-direction: column;
 }
 
-.form-third input,
-.form-third select {
-    width: 100%;
-    box-sizing: border-box;
-}
-
-.remove-align {
+.new-order-page .remove-align {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
     align-items: flex-start;
 }
 
-.danger-btn {
-    background-color: #d9534f;
-    color: white;
-    border: none;
-    border-radius: 8px;
-    padding: 8px 12px;
-    cursor: pointer;
-    transition: background-color 0.3s ease;
-}
-.danger-btn:hover {
-    background-color: #c9302c;
+.new-order-page .remove-align .danger-btn {
+    height: 44px;
+    border-radius: 12px;
+    padding: 0 16px;
 }
 
+.new-order-page .select2-container--default .select2-selection--single {
+    background-color: #ffeede;
+    border: 2px solid #ffb56c;
+    border-radius: 12px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    transition: all 0.25s ease;
+    font-family: 'Playfair Display', serif;
+}
+
+.new-order-page .select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 100%;
+    right: 10px;
+}
+
+.new-order-page .select2-container--default .select2-selection--single:focus,
+.new-order-page .select2-container--default .select2-selection--single:hover {
+    border-color: #ff9933;
+    box-shadow: 0 0 6px rgba(255, 153, 51, 0.4);
+    background-color: #fff8f0;
+}
+
+.new-order-page #confirm-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.new-order-page #confirm-container label {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #333;
+}
+
+.new-order-page #confirm-container input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    accent-color: #ff9933;
+}
+
+.new-order-page .select2-container--default .select2-selection--single .select2-selection__placeholder {
+    color: black !important;
+    opacity: 0.8;
+    font-weight: 500;
+}
+
+.new-order-page .select2-container {
+    width: 100% !important;
+}
 
 /* --------mapper graph----------- */
 

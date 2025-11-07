@@ -8,7 +8,7 @@
 
         //Function to update indexes and names/ids
         function updateAllForms() {
-            const allForms = formsetDiv.querySelectorAll(".form-row");
+            const allForms = formsetDiv.querySelectorAll(".three-col");
             const totalFormsInput = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
             totalFormsInput.value = allForms.length;
         }
@@ -34,7 +34,7 @@
             });
         
             //Check if package already selected in order
-            const selects = formsetDiv.querySelectorAll(`.form-row:not([style*="display: none"]) select[name$="package"]`);
+            const selects = formsetDiv.querySelectorAll(`.three-col:not([style*="display: none"]) select[name$="package"]`);
             selects.forEach(select => {
                 if (select.value) {
                     selectedPackages.add(select.value);
@@ -74,16 +74,17 @@
             if (event.target.classList.contains("remove-form")) {
                 hideError();
         
-                const forms = formsetDiv.querySelectorAll(".form-row");
+                const forms = formsetDiv.querySelectorAll(".three-col");
                 const visibleForms = Array.from(forms).filter(row => row.style.display !== "none");
         
                 if (visibleForms.length > 1) {
-                    const formRow = event.target.closest(".form-row");
+                    const formRow = event.target.closest(".three-col");
                     const deleteInput = formRow.querySelector('input[type="checkbox"][name$="-DELETE"]');
         
                     if (deleteInput) {
                         deleteInput.checked = true;
                         formRow.style.display = "none";
+                        formRow.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = true; });
                     }
         
                     updateAllForms();
@@ -99,7 +100,7 @@
         formElement.addEventListener("submit", function (e) {
             // e.preventDefault();
 
-            const forms = formsetDiv.querySelectorAll(".form-row");
+            const forms = formsetDiv.querySelectorAll(".three-col");
             const invalidForms = [];
             let validForms = 0;
         
@@ -161,7 +162,7 @@
         
             $('.select-package').select2('destroy');
         
-            const forms = formsetDiv.querySelectorAll(".form-row");
+            const forms = formsetDiv.querySelectorAll(".three-col");
             const totalFormsInput = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
             const totalForms = parseInt(totalFormsInput.value, 10);
         
