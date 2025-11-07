@@ -1094,6 +1094,10 @@ h2 .order-cancelled {
     max-width: 220px;
 }
 
+.form-group textarea {
+    height: 80px;
+}
+
 .new-order-page input:focus,
 .new-order-page select:focus,
 .new-order-page textarea:focus {
@@ -1284,4 +1288,49 @@ h2 .order-cancelled {
 .two-column-layout .mapper-controls .mapper-btn:hover {
     color: #ffffff;
     font-weight: bold;
+}
+
+/* ----------------new package ---------------- */
+
+.new-order-page h3 {
+    font-size: 1.5em;
+    opacity: 0.8;
+    margin-bottom: 5px;
+    margin-top: 40px;
+    color: #ff8d1b;
+}
+
+#id_weight{
+    width: 33%;
+}
+
+.packages-new-box{
+    max-width: 50%;
+    width: 100%;
+}
+
+.new-order-page textarea#id_description {
+    height: 80px;
+}
+
+.new-order-page input#id_weight,
+.new-order-page input#id_length,
+.new-order-page input#id_width,
+.new-order-page input#id_height,
+.new-order-page input#id_quantity,
+.new-order-page input#id_stock_limit,
+.new-order-page input#id_location_shelf_number,
+.new-order-page input#id_location_position_package_number,
+.new-order-page input#id_location_level {
+    max-height: 30px;
+    text-align: right;
+}
+
+.new-order-page input#id_weight,
+.new-order-page input#id_quantity,
+.new-order-page input#id_stock_limit,
+.new-order-page input#id_location_shelf_number,
+.new-order-page input#id_location_position_package_number,
+.new-order-page input#id_location_level{
+    max-width: 120px;
 }
