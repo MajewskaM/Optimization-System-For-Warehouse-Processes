@@ -1352,7 +1352,7 @@ h2 .order-cancelled {
 }
 
 .csv-column {
-    flex: 1;
+    flex: 0 1 500px;
     min-width: 500px;
     min-height: 600px;
     background-color: #ff8d1b;
@@ -1444,7 +1444,7 @@ h2 .order-cancelled {
 .icon-link {
     background: none !important;
     border: none !important;
-    padding: 0; 
+    padding: 0;
 }
 .icon-link img {
     width: 30px;
@@ -1469,5 +1469,14 @@ h2 .order-cancelled {
 
 .csv-column a:hover {
     text-decoration: underline;
+}
+
+.csv-column .messages {
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    margin-top: 10px;
+    text-align: center;
 }
 
