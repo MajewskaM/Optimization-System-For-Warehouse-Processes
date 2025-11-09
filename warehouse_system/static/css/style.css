@@ -1334,3 +1334,140 @@ h2 .order-cancelled {
 .new-order-page input#id_location_level{
     max-width: 120px;
 }
+
+/* --------upload data --------------- */
+.csv-content {
+    display: flex;
+    justify-content: center;
+    align-items: center; 
+    min-height: 60vh;
+}
+
+.csv-container {
+    display: flex;
+    justify-content: space-between;
+    gap: 300px;
+    align-items: stretch;
+    flex-wrap: wrap;
+}
+
+.csv-column {
+    flex: 1;
+    min-width: 500px;
+    min-height: 600px;
+    background-color: #ff8d1b;
+    border-radius: 5%;
+    padding: 20px;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    text-align: center;
+    position: relative;
+}
+
+.csv-column .csv-form,
+.csv-column .export-links {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-grow: 1;
+    gap: 16px;
+}
+
+.csv-form .form-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.csv-form label {
+    font-weight: 600;
+    font-size: 1.5em;
+    color: white;
+    margin-bottom: 4px;
+    display: block;
+}
+
+.csv-form input[type="file"],
+.csv-form select {
+    background-color: #ffe2c9;
+    border: 2px solid #ff8d1b;
+    border-radius: 8px;
+    padding: 6px 10px;
+    color: #333;
+    cursor: pointer;
+    width: 100%;
+    max-width: 250px;
+    margin-bottom: 20px;
+    transition: border-color 0.2s ease;
+}
+
+.csv-form input[type="file"]:hover {
+    border-color: #ffcca0;
+}
+
+.csv-form select:hover {
+    border-color: #e76f51;
+}
+
+.csv-column button,
+.csv-column a {
+    margin-top: 10px;
+}
+
+.export-links {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+.export-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-weight: 500;
+    font-size: 18px;
+    color: white;
+}
+
+.export-item span {
+    pointer-events: none;
+    font-weight: 600;
+    font-size: 1.4em;
+}
+
+.icon-link {
+    background: none !important;
+    border: none !important;
+    padding: 0; 
+}
+.icon-link img {
+    width: 30px;
+    height: auto;
+    filter: brightness(0) invert(1);
+    transition: transform 0.2s ease, filter 0.2s ease;
+    cursor: pointer;
+}
+
+.icon-link:hover img {
+    transform: scale(1.2);
+    filter: brightness(0.8) invert(1);
+}
+
+.csv-column a {
+    text-decoration: none;
+    color: white;
+    font-weight: 500;
+    font-size: 18px;
+    margin: 0;
+}
+
+.csv-column a:hover {
+    text-decoration: underline;
+}
+
