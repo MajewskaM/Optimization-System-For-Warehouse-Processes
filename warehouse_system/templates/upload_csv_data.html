@@ -24,8 +24,19 @@
 						{{ form.model_type }}
 					</div>
 				
+					<button type="submit" class="icon-link"><img src="{% static 'images/import.png' %}" alt="import icon" title="Import CSV file"></button>
 				</form>
-				<button type="submit" class="icon-link"><img src="{% static 'images/import.png' %}" alt="import icon" title="Import CSV file"></button>
+
+				{% if messages %}
+					<div class="messages">
+						{% for message in messages %}
+							{% if 'csv' in message.tags %}
+								<div class="message {{ message.tags }}">{{ message }}</div>
+							{% endif %}
+						{% endfor %}
+					</div>
+				{% endif %}
+				
 				
 			</div>
 	
