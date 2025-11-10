@@ -1,103 +1,116 @@
 {% extends "layout.html" %}
+{% load static %}
 
 {% block title %}
     Package: {{ package.name }}
 {% endblock %}
 
 {% block content %}
+<div class="dashboard-content-card-wrap">
+    <h1 class="window-title">Package: {{ package.name }} (#{{ package.package_id }})</h1>
+    <div class="dashboard-content-card">
+        <div class="list-wrapper">
 
-    <section>
-        <h1>Package: {{ package.name }} (#{{ package.package_id }})</h1>
-        {% if package.description %}
-            <p>Description: {{ package.description }}</p>
-        {% endif %}
-        
-        <p> 
-            {% if stock_status == "insufficient" %}
-                <span class="package-insufficient">In Stock Quantity: {{ package.quantity }}</span>
-            {% elif stock_status == "low" %}
-                <span class="some-package-sufficient">In Stock Quantity: {{ package.quantity }}</span>
-            {% else %}
-                <span class="package-sufficient">In Stock Quantity: {{ package.quantity }}</span>
-            {% endif %}
-
-            (Currently Available: {{ package.available_quantity }})
-        </p>
-
-        <h1>Details</h1>
-        <p>Location: {{ package.location }}</p>
-        <p>Weight: {{ package.weight }} kg</p>
-        <p>Dimensions: {{ package.length }} x {{ package.width }} x {{ package.height }} cm</p>
-
-        <p>Last updated at: {{ package.last_updated_at }} by {{ package.last_updated_by }}</p>
-
-        {% if package.used_elsewhere %}
-            <h1>Used in Orders</h1>
-            <ul>
-            {% for o in package.used_elsewhere %}
-                <li>
-                    {% if o.status == 'processing' %}
-                        <p class="warning-font">
-                        {{ o.quantity }} (amount reserved)
-                    {% else %}
-                    <p>
-                        {{ o.quantity }}
+            <div class="order-header-row">
+                <div class="order-left">
+                    <h1>Details</h1>
+                    <div class="pcg-details">
+                        <p><span>Location:</span> {{ package.location }}</p>
+                        <p><span>Weight:</span> {{ package.weight }} kg</p>
+                        <p><span>Dimensions:</span> {{ package.length }} x {{ package.width }} x {{ package.height }} cm</p>
+                    </div>
+                    
+                    {% if package.description %}
+                        <p class="additional-info">Description: {{ package.description }}</p>
                     {% endif %}
-                    in 
-                    <a href="{% url 'orders:order_detail' order_id=o.order_id %}?next={{ request.get_full_path }}">
-                        Order ({{ o.company }}_{{ o.due_date }})
-                    </a>
+                </div>
+
+                <div class="order-right">
+                    <p> 
+                        {% if stock_status == "insufficient" %}
+                            <span class="package-insufficient">In Stock Quantity: {{ package.quantity }}</span>
+                        {% elif stock_status == "low" %}
+                            <span class="some-package-sufficient">In Stock Quantity: {{ package.quantity }}</span>
+                        {% else %}
+                            <span class="package-sufficient">In Stock Quantity: {{ package.quantity }}</span>
+                        {% endif %}
+        
+                        <span class="additional-info">(Currently Available:  {{ package.available_quantity }}) </span>
                     </p>
-                </li>
-            {% endfor %}
-            </ul>
-        {% endif %}
-        
-        {% if perms.packages.change_package %}
-            {% if active_orders %}
-                <button disabled title="Cannot edit: package used in active order">Edit</button>
-            {% else %}
-                <form method="post">
-                    {% csrf_token %}
-                    <button type="submit" name="edit_package">Edit Package</button>
-                </form>
+                </div>
+            </div>
+            {% if package.used_elsewhere %}
+                <br><br>
+                <h1 class="window-title">Used in Orders</h1>
+                <ul class="package-list">
+                {% for o in package.used_elsewhere %}
+                    <a href="{% url 'orders:order_detail' order_id=o.order_id %}?next={{ request.get_full_path }}">
+                        <li>
+                            {% if o.status == 'processing' %}
+                                <p class="warning-font">
+                                    Quantity of {{ o.quantity }} (amount reserved)
+                            {% else %}
+                                <p class="package-name">
+                                    Quantity of <span>{{ o.quantity }}</span>
+                            {% endif %}
+                                used in
+                                <span>Order ({{ o.company }}_{{ o.due_date }})</span>
+                            
+                            </p>
+                        </li>
+                    </a>
+                {% endfor %}
+                </ul>
             {% endif %}
-        {% endif %}
-        
-        {% if package.is_deleted %}
-            <form method="post">
-                {% csrf_token %}
-                {% if perms.packages.restore_package %}
-                    <button name="restore_package" value="{{ package.package_id }}">Restore</button>
+            
+            {% if perms.packages.change_package %}
+                {% if active_orders %}
+                    <button disabled title="Cannot edit: package used in active order">Edit</button>
+                {% else %}
+                    <form method="post">
+                        {% csrf_token %}
+                        <button type="submit" name="edit_package">Edit Package</button>
+                    </form>
                 {% endif %}
-                {% if perms.packages.delete_package_permanently %}
-                    <button type="submit" name="delete_package_permanently" value="{{ package.package_id }}"
-                        onclick="return confirm('Are you sure you want to permanently delete this package?');">
-                        Delete Permanently
-                    </button>
-                {% endif %}
-            </form>
-        {% else %}
-            {% if perms.packages.delete_package_soft %}
+            {% endif %}
+            
+            {% if package.is_deleted %}
                 <form method="post">
                     {% csrf_token %}
-                    {% if package.used_elsewhere %}
-                        <button type="button" disabled title="This package is used in orders and cannot be deleted">
-                            Delete (Disabled)
-                        </button>
-                        <p class="warning-font">
-                            This package is currently used in one or more orders and cannot be deleted.
-                        </p>
-                    {% else %}
-                        <button name="delete_package" value="{{ package.package_id }}"
-                            onclick="return confirm('Are you sure you want to delete this package?');">
-                            Delete
+                    {% if perms.packages.restore_package %}
+                        <button name="restore_package" value="{{ package.package_id }}">Restore</button>
+                    {% endif %}
+                    {% if perms.packages.delete_package_permanently %}
+                        <button type="submit" name="delete_package_permanently" value="{{ package.package_id }}"
+                            onclick="return confirm('Are you sure you want to permanently delete this package?');">
+                            Delete Permanently
                         </button>
                     {% endif %}
                 </form>
+            {% else %}
+                {% if perms.packages.delete_package_soft %}
+                    <form method="post">
+                        {% csrf_token %}
+                        {% if package.used_elsewhere %}
+                            <button type="button" disabled title="This package is used in orders and cannot be deleted">
+                                Delete (Disabled)
+                            </button>
+                            <!-- <p class="warning-font">
+                                This package is currently used in one or more orders and cannot be deleted.
+                            </p> -->
+                        {% else %}
+                            <button name="delete_package" value="{{ package.package_id }}"
+                                onclick="return confirm('Are you sure you want to delete this package?');">
+                                Delete
+                            </button>
+                        {% endif %}
+                    </form>
+                {% endif %}
             {% endif %}
-        {% endif %}
-    </section>
-    
+        </div>
+    </div>
+    <p class="last-updated">Last updated at: {{ package.last_updated_at }} by {{ package.last_updated_by }}</p>
+</div>
+<script src="{% static 'js/side-menu.js' %}"></script> 
 {% endblock %}
 
