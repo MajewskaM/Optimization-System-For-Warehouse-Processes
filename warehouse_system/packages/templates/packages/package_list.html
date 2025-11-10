@@ -26,19 +26,19 @@
                 {% if shortage_packages %}
                     <ul class="package-list">
                         {% for item in shortage_packages %}
-                        <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}" class="package-card-link">
+                        <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">
                             <li>
-                                    <h2>{{ item.package.name }}</h2>
-                                    Quantity: {{ item.package.quantity }}
-                                    {% if item.status_key == 'insufficient' %}
-                                        <span class='package-insufficient'>
-                                            → No stock
-                                        </span>
-                                    {% elif item.status_key == 'low' %}
-                                        <span class='some-package-sufficient'>
-                                            → Low stock
-                                        </span>
-                                    {% endif %}
+                                <h2>{{ item.package.name }}</h2>
+                                Quantity: {{ item.package.quantity }}
+                                {% if item.status_key == 'insufficient' %}
+                                    <span class='package-insufficient'>
+                                        → No stock
+                                    </span>
+                                {% elif item.status_key == 'low' %}
+                                    <span class='some-package-sufficient'>
+                                        → Low stock
+                                    </span>
+                                {% endif %}
                             </li>
                         </a>
                         {% endfor %}
@@ -50,7 +50,7 @@
                 {% if all_packages %}
                     <ul class="package-list">
                         {% for item in all_packages %}
-                            <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}" class="package-card-link">
+                            <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">
                                 <li>
                                         <h2>{{ item.package.name }}</h2>
                                         Quantity: {{ item.package.quantity }}

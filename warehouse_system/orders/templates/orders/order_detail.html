@@ -55,9 +55,9 @@
                     {% endif %}
 
                     {% if not order.assigned_to %}
-                        <p class="assigned-info" >No user assigned.</p>
+                        <p class="additional-info" >No user assigned.</p>
                     {% else %}
-                        <p class="assigned-info">
+                        <p class="additional-info">
                             Assigned to: <span>{{ order.assigned_to.username }}</span>
                         </p>
                     {% endif %}<br><br>
@@ -90,9 +90,9 @@
                         {% for item in packages %}
                         <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">
                             <li>
-                                <span class="package-name"> {{ forloop.counter }}. {{ item.package.name }}</span>
+                                <p class="package-name"> {{ forloop.counter }}. {{ item.package.name }}</p>
                                 
-                                - Quantity: {{ item.quantity }}
+                                Quantity: {{ item.quantity }}
                                 (Currently Available: {{ item.available_quantity }}
                                 {% if order.status == 'processing' %}
                                     | 

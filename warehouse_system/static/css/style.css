@@ -666,13 +666,13 @@ main.dashboard-layout-main {
     padding: 10px 0;
 }
 
-.order-card-link, .package-card-link {
+.order-card-link {
     display: block;
     text-decoration: none;
     color: inherit;
 }
 
-.order-card-link:hover .order-card, .package-card-link:hover {
+.order-card-link:hover .order-card {
     background-color: #ffc99d;
     box-shadow: 0 0 8px rgba(0,0,0,0.15);
     transition: background-color 0.2s ease, box-shadow 0.2s ease;
@@ -786,46 +786,24 @@ main.dashboard-layout-main {
     color: red;
     font-weight: bold;
 }
-.assigned-info {
+.additional-info {
     font-size: 1.4em;
     color: #555;
     margin: 10px 0;
 }
-.assigned-info span {
+.additional-info span {
     font-weight: bold;
+}
+
+.description {
+    font-size: 1.4em;
+    color: #555;
+    margin: 10px 0;
 }
 
 .create-info{
     color: #ff9933;
     font-size: 1em;
-}
-
-.dashboard-content-card ul.package-list {
-    list-style: decimal inside;
-    padding-left: 0;
-    margin-top: 10px;
-}
-
-.dashboard-content-card ul.package-list li {
-    margin-bottom: 5px;
-    line-height: 1.5em;
-
-    border: 1px solid #ff9933;
-    border-radius: 100px !important;
-    background: transparent;
-}
-
-.dashboard-content-card ul.package-list a {
-    text-decoration: none;
-    color: #333;
-    font-weight: 500;
-}
-
-.dashboard-content-card p:last-child {
-    font-size: 1.2em;
-    color: #777;
-    margin-top: 20px;
-    font-style: italic;
 }
 
 .order-header-row {
@@ -853,14 +831,14 @@ main.dashboard-layout-main {
     margin-top: 0.3em;
 }
 
-.order-right .assigned-info,
+.order-right .additional-info,
 .order-right form {
     display: inline-block;
     margin-left: 5px;
     margin-bottom: 0;
 }
 
-.order-right .assigned-info {
+.order-right .additional-info {
     font-size: 1.3em;
     margin-right: 10px;
 }
@@ -930,6 +908,10 @@ main.dashboard-layout-main {
     flex-wrap: wrap;
     justify-content: space-between;
     transition: background-color 0.2s, box-shadow 0.2s;
+
+    border: 1px solid #ff9933;
+    border-radius: 100px !important;
+    background: transparent;
 }
 
 .dashboard-content-card ul.package-list li:hover {
@@ -1590,3 +1572,23 @@ main.dashboard-layout-main {
     text-align: center;
 }
 
+/* ------ package details --------- */
+.pcg-details {
+    font-size: 1.2em;
+    color: #333;
+}
+
+.pcg-details p {
+    margin: 4px 0;
+}
+
+.pcg-details span {
+    font-weight: 600;
+    color: #222;
+    margin-right: 4px;
+}
+
+.package-name span {
+    font-weight: 800;
+    color: #ff8d1b;
+}
