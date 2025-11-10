@@ -5,7 +5,7 @@
 }
 
 h1 {
-    color: rgb(134, 174, 255);
+    color: #ff9933;
 }
 
 /* packages */
@@ -546,6 +546,37 @@ main.dashboard-layout-main {
     overflow: hidden;
 }
 
+.dashboard-content-card button {
+    border: 1px solid #ff9933;
+    border-radius: 5px;
+    background: transparent;
+    color: #ff9933;
+    font-size: 1em;
+    padding: 6px 12px;
+    margin-top: 5px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.dashboard-content-card button:hover {
+    background-color: #ff9933;
+    color: white;
+}
+
+.dashboard-content-card button:disabled {
+    background-color: #ccc;
+    border-color: #999; 
+    color: #666;
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.dashboard-content-card button:disabled:hover {
+    background-color: #ccc;
+    color: #666;
+    box-shadow: none;
+}
+
 .window-title {
     font-family: 'Playfair Display', serif;
     font-weight: 300;
@@ -746,13 +777,12 @@ main.dashboard-layout-main {
 }
 
 /* -------------------order details-------------------- */
-/* orders */
-h2 .order-completed {
+.order-completed {
     color: green;
     font-weight: bold;
 }
 
-h2 .order-cancelled {
+.order-cancelled {
     color: red;
     font-weight: bold;
 }
@@ -765,6 +795,10 @@ h2 .order-cancelled {
     font-weight: bold;
 }
 
+.create-info{
+    color: #ff9933;
+    font-size: 1em;
+}
 
 .dashboard-content-card ul.package-list {
     list-style: decimal inside;
@@ -773,8 +807,12 @@ h2 .order-cancelled {
 }
 
 .dashboard-content-card ul.package-list li {
-    margin-bottom: 10px;
+    margin-bottom: 5px;
     line-height: 1.5em;
+
+    border: 1px solid #ff9933;
+    border-radius: 100px !important;
+    background: transparent;
 }
 
 .dashboard-content-card ul.package-list a {
@@ -783,28 +821,99 @@ h2 .order-cancelled {
     font-weight: 500;
 }
 
-.dashboard-content-card button {
-    border: 1px solid #ff9933;
-    border-radius: 5px;
-    background: transparent;
-    color: #ff9933;
-    font-size: 1em;
-    padding: 6px 12px;
-    margin-top: 5px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.dashboard-content-card button:hover {
-    background-color: #ff9933;
-    color: white;
-}
-
 .dashboard-content-card p:last-child {
     font-size: 1.2em;
     color: #777;
     margin-top: 20px;
     font-style: italic;
+}
+
+.order-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin-bottom: 1em;
+    padding-top: 0.3em;
+}
+
+.order-left {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2em;
+    margin-top: 0;
+}
+
+.order-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+    padding-right: 30px;
+    margin-top: 0.3em;
+}
+
+.order-right .assigned-info,
+.order-right form {
+    display: inline-block;
+    margin-left: 5px;
+    margin-bottom: 0;
+}
+
+.order-right .assigned-info {
+    font-size: 1.3em;
+    margin-right: 10px;
+}
+
+.last-updated {
+    text-align: left;
+    margin-top: 5px;
+    padding: 15px 20px;
+    font-size: 1.2em;
+    color: #777;
+}
+
+.package-name {
+    font-size: 1.3em;
+    color: #222;
+}
+
+.order-right select {
+    border: 1px solid #ff9933;
+    border-radius: 5px;
+    background-color: white;
+    color: #333;
+    font-size: 1em;
+    padding: 6px 10px;
+    margin-right: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.order-right select:hover,
+.order-right select:focus {
+    border-color: #ff6600;
+    outline: none;
+    box-shadow: 0 0 5px rgba(255, 153, 51, 0.4);
+}
+
+.order-right form p {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+}
+
+.order-right form p label {
+    margin-right: 6px;
+    font-weight: 500;
+    color: #444;
+}
+
+.order-right form {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
 }
 
 /* ------------- packages list -------------------- */
@@ -834,6 +943,7 @@ h2 .order-cancelled {
     color: #333;
     margin-right: 5px;
 }
+
 
 /* ------------deleted items list ------------- */
 .dashboard-content-card table {
@@ -1355,7 +1465,7 @@ h2 .order-cancelled {
     flex: 0 1 500px;
     min-width: 500px;
     min-height: 600px;
-    background-color: #ff8d1b;
+    background-color: rgba(255, 141, 27, 0.8);
     border-radius: 5%;
     padding: 20px;
 
@@ -1467,7 +1577,7 @@ h2 .order-cancelled {
     margin: 0;
 }
 
-.csv-column a:hover {
+.csv-column a:hover { 
     text-decoration: underline;
 }
 
