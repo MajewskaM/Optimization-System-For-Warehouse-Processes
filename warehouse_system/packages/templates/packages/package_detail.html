@@ -63,19 +63,17 @@
                 </ul>
             {% endif %}
             
-            {% if perms.packages.change_package %}
-                {% if active_orders %}
-                    <button disabled title="Cannot edit: package used in active order">Edit</button>
-                {% else %}
-                    <form method="post">
+            <form method="post">
+                {% if perms.packages.change_package %}
+                    {% if active_orders %}
+                        <button disabled title="Cannot edit: package used in active order">Edit</button>
+                    {% else %}
                         {% csrf_token %}
                         <button type="submit" name="edit_package">Edit Package</button>
-                    </form>
+                    {% endif %}
                 {% endif %}
-            {% endif %}
-            
-            {% if package.is_deleted %}
-                <form method="post">
+                
+                {% if package.is_deleted %}
                     {% csrf_token %}
                     {% if perms.packages.restore_package %}
                         <button name="restore_package" value="{{ package.package_id }}">Restore</button>
@@ -86,10 +84,8 @@
                             Delete Permanently
                         </button>
                     {% endif %}
-                </form>
-            {% else %}
-                {% if perms.packages.delete_package_soft %}
-                    <form method="post">
+                {% else %}
+                    {% if perms.packages.delete_package_soft %}
                         {% csrf_token %}
                         {% if package.used_elsewhere %}
                             <button type="button" disabled title="This package is used in orders and cannot be deleted">
@@ -104,13 +100,12 @@
                                 Delete
                             </button>
                         {% endif %}
-                    </form>
+                    {% endif %}
                 {% endif %}
-            {% endif %}
+            </form>
         </div>
     </div>
     <p class="last-updated">Last updated at: {{ package.last_updated_at }} by {{ package.last_updated_by }}</p>
 </div>
 <script src="{% static 'js/side-menu.js' %}"></script> 
 {% endblock %}
-
