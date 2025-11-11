@@ -8,59 +8,88 @@
 {% endblock %}
 
 {% block content %}
-    <section>
-        <h2>Edit Order: {{ order.order_id }}</h2>
-        
-        <form method="post" enctype="multipart/form-data">
-            {% csrf_token %}
-            {% now "Y-m-d" as today %}
-            {% for field in form %}
-                {% if field.name != "confirm_past_due" %}
-                    <div>
-                        {{ field.label_tag }}
-                        {{ field }}
-                        {% if field.errors %}
-                            <ul class="warning-font">
-                                {% for error in field.errors %}
-                                    <li>{{ error }}</li>
-                                {% endfor %}
-                            </ul>
+<section class = "new-order-page">
+    <div class="dashboard-content-card-wrap">
+        <h1 class="window-title"><span>Edit Order</span>: {{ order.order_id }}</h1>
+        <div class="dashboard-content-card">
+            <div class="list-wrapper">
+                
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    {% now "Y-m-d" as today %}
+
+                    <div class="form-group two-col">
+                        <div class="form-half">
+                            <label for="{{ form.company.id_for_label }}">{{ form.company.label }}</label>
+                            {{ form.company }}
+                            {% if form.company.errors %}
+                                <small class="error">{{ form.company.errors.0 }}</small>
+                            {% endif %}
+                        </div>
+
+                        <div class="form-half">
+                            <label for="{{ form.due_date.id_for_label }}">{{ form.due_date.label }}</label>
+                            {{ form.due_date }}
+                            {% if form.due_date.errors %}
+                                <small class="error">{{ form.due_date.errors.0 }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label><br>
+                        {{ form.notes }}
+                        {% if form.notes.errors %}
+                            <small class="error">{{ form.notes.errors.0 }}</small>
                         {% endif %}
                     </div>
-                {% endif %}
-            {% endfor %}
-            
-            <p id="confirm-container">
-                {{ form.confirm_past_due }} {{ form.confirm_past_due.label_tag }}
-                {{ form.confirm_past_due.errors }}
-            </p>
 
-            <h3>Packages in this Order</h3>
-            {{ formset.management_form }}
-            <div id="formset" data-prefix="{{ formset.prefix }}">
-                {% for form in formset %}
-                    <div class="form-row">
-                        {{ form.id }}
-                        {{ form.package.label_tag }} {{ form.package }}
-                        {{ form.quantity.label_tag }} {{ form.quantity }}
-                        <!-- {{ form.package.errors }}
-                        {{ form.quantity.errors }}
-                        {{ form.id.errors }} -->
-
-                        {{ form.DELETE }}
-
-                        <button type="button" class="remove-form">Remove</button>
+                    <div class="form-group" id="confirm-container">
+                        <label for="{{ form.confirm_past_due.id_for_label }}">{{ form.confirm_past_due.label }}</label>
+                        {{ form.confirm_past_due }}
+                        {% if form.confirm_past_due.errors %}
+                            <small class="error">{{ form.confirm_past_due.errors.0 }}</small>
+                        {% endif %}
                     </div>
-                {% endfor %}
-            </div>
-            <div id="form-error"></div>
-            
-            <button type="button" id="add-form">Add another package</button>
 
-            <button type="submit">Save</button>
-            <a href="{% url 'orders:order_detail' order_id=order.order_id %}">Cancel</a>
-        </form>
-        <script src="{% static 'js/order_package_form_functionality.js' %}"></script>
-        <script src="{% static 'js/reload_confirm_past_due_date.js' %}"></script>
-    </section>
+                    <br><br>
+                    <h2>Packages in this Order</h2>
+                    <br>
+                    {{ formset.management_form }}
+
+                    <div id="formset" data-prefix="{{ formset.prefix }}">
+                        {% for form in formset %}
+                            <div class="form-row three-col">
+                                {{ form.id }}
+                                
+                                <div class="form-third">
+                                    <label>{{ form.package.label }}</label>
+                                    {{ form.package }}
+                                </div>
+                    
+                                <div class="form-third">
+                                    <label>{{ form.quantity.label }}</label>
+                                    {{ form.quantity }}
+                                </div>
+                    
+                                <div class="form-third remove-align">
+                                    {{ form.DELETE }}
+                                    <button type="button" class="remove-form danger-btn">Remove</button>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <div id="form-error"></div>
+                    
+                    <button type="button" id="add-form">Add another package</button>
+
+                    <button type="submit">Save</button>
+                    <a href="{% url 'orders:order_detail' order_id=order.order_id %}"><button>Cancel</button></a>
+                </form>
+                <script src="{% static 'js/order_package_form_functionality.js' %}"></script>
+                <script src="{% static 'js/reload_confirm_past_due_date.js' %}"></script>
+            </div>
+        </div>
+    </div>
+</section>
 {% endblock %}
