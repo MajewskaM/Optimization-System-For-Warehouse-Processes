@@ -586,6 +586,10 @@ main.dashboard-layout-main {
     text-align: left;
 }
 
+.window-title span {
+    font-weight: 600;
+}
+
 
 /* -----------------select tab (for order list)------------------------ */
 

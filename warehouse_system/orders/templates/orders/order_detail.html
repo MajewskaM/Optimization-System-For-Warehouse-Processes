@@ -7,7 +7,7 @@
 
 {% block content %}
     <div class="dashboard-content-card-wrap">
-        <h1 class="window-title">{{ order.company }}_{{ order.due_date }}</h1>
+        <h1 class="window-title"><span>Order</span>: {{ order.company }}_{{ order.due_date }}</h1>
         <div class="dashboard-content-card">
             <div class="list-wrapper">
 
@@ -22,7 +22,7 @@
                         {% endif %}
                         <p class="create-info">Created: {{ order.created_at }} by {{ order.author }}</p>
                         {% if order.notes %}
-                            <p>Description: {{ order.notes }}</p>
+                            <p class="additional-info">Description: {{ order.notes }}</p>
                         {% endif %}
                     </div>
                 
