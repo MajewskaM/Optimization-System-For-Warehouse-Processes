@@ -1596,3 +1596,40 @@ main.dashboard-layout-main {
     font-weight: 800;
     color: #ff8d1b;
 }
+
+/* --------------collection -------------- */
+.collection-wrapper{
+    flex: 1;
+    padding: 10px;
+    height: 100%;
+}
+
+.location-map-container {
+    display: flex;
+    gap: 40px;
+    flex: 1;
+    align-items: stretch;
+}
+
+.location-text {
+    width: 400px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.warehouse-wrapper {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+
+.collection-buttons{
+    margin-left: 50px;
+    font-size: 1.1em;
+    display: flex; 
+    gap: 20px; 
+    margin-top: 20px;
+}
