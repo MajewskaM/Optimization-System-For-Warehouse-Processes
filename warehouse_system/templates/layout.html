@@ -18,7 +18,6 @@
 </head>
 <body>
     {% if not request.resolver_match.url_name == "login" %}
-        <!-- <nav class="nav-bar"> -->
         
             {% if user.is_authenticated %}
             <div id="mySideMenu" class="side-menu">
@@ -65,15 +64,16 @@
 
             <div id="menu-overlay" onclick="closeNav()"></div>
             {% endif %}
-        <!-- </nav> -->
     {% endif %}
 
     <div class="outer-layout-wrapper">
         {% if user.is_authenticated and not request.resolver_match.url_name == "login" %}
             <div class="header-bar">
-                <div class="menu-icon" onclick="openNav()">
-                    <span class="icon-placeholder">☰</span>
-                </div>
+                {% if request.resolver_match.url_name != "collect_package"%}
+                    <div class="menu-icon" onclick="openNav()">
+                        <span class="icon-placeholder">☰</span>
+                    </div>
+                {% endif %}
                 {% if request.resolver_match.url_name == "main_dashboard" or request.resolver_match.url_name == "deleted_items" or request.resolver_match.url_name == "package_list"%}
                     <form method="get" action="" class="search-bar-wrapper">
                         <img type="image" src="{% static 'images/search.png' %}" class="icon-placeholder icon-placeholder-search">
