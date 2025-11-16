@@ -7,9 +7,10 @@ import json
 from datetime import datetime, timedelta
 from faker import Faker
 
-from warehouse_config import get_warehouse_config
+from warehouse_utils.warehouse_config import get_warehouse_config
 
 fake = Faker()
+CONFIG_FILENAME = "warehouse_graph_config.json"
 
 ORDER_STATUS_CHOICES = [
     "pending",
@@ -24,8 +25,9 @@ def generate_packages_csv(output_folder: str, package_count: int = 100) -> str:
     Create a CSV file with random package data inside 'warehouse_data/'.
     """
     output_file = os.path.join(output_folder, "packages.csv")
-    warehouse_config = get_warehouse_config("warehouse_graph_config.json")
-    
+    config_path = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", CONFIG_FILENAME))
+    warehouse_config = get_warehouse_config(config_path)
+
     max_shelves = warehouse_config["NUM_SHELVES"]
     max_positions = warehouse_config["SLOTS_PER_SHELF"] * warehouse_config["PACKAGES_PER_SHELF_SLOT"]
     floor_levels = warehouse_config["FLOOR_LEVELS"]
@@ -74,9 +76,9 @@ def generate_packages_csv(output_folder: str, package_count: int = 100) -> str:
     print(f"Packages CSV created at: {output_file}")
     return output_file
 
-def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int = 20, max_packages_per_order: int = 5) -> str:
+def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int = 20, max_packages_per_order: int = 10) -> str:
     """
-    Create a CSV file with random order data inside 'warehouse_data/'.
+    Create a CSV file with random order data inside 'warehouse_data/generated_data'.
     Each row is one order-package combination.
     """
 
@@ -132,7 +134,7 @@ def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int 
     return output_file
 
 if __name__ == "__main__":
-    output_folder = "warehouse_data"
+    output_folder = "warehouse_data/generated_data"
     os.makedirs(output_folder, exist_ok=True)
     
     packages_csv = generate_packages_csv(output_folder)

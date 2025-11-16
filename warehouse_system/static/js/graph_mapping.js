@@ -145,7 +145,7 @@ function drawEdges() {
             const key_rev = `${c}||${id}`;
             const weight = edgeWeights[key];
 
-            // draw label only if weight exists AND we haven’t labeled the reverse yet
+            // draw label only if weight exists AND we haven't labeled the reverse yet
             if (weight !== undefined && !labeledPairs.has(key_rev)) {
                 labeledPairs.add(key);
                 addEdgeLabel(edgeLabelsSvg, mapping[id], mapping[c], weight.toFixed(1));
@@ -183,7 +183,7 @@ function drawEdges() {
             const key_rev = `${i}||${i+1}`;
             const weight = edgeWeights[key];
             
-            // draw label only if weight exists AND we haven’t labeled the reverse yet
+            // draw label only if weight exists AND we haven't labeled the reverse yet
             if (weight !== undefined && !labeledPairs.has(key_rev)) {
                 labeledPairs.add(key);
                 addEdgeLabel(edgeLabelsSvg, mapping[i], mapping[i+1], weight.toFixed(1));
