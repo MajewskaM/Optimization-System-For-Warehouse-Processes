@@ -216,7 +216,7 @@ def upload_csv_data(request):
                                 )
                                 package.save(user=request.user)
                             except Exception as e:
-                                messages.error(request, f"Error uploading package #{row["package_id"]}): {e}")
+                                # messages.error(request, f"Error uploading package #{row["package_id"]}): {e}")
                                 raise
 
                     elif model_type == "order":
@@ -237,12 +237,12 @@ def upload_csv_data(request):
                                 )
                                 order.save(user=request.user)
                             except Exception as e:
-                                messages.error(request, f"Error uploading order #{row["order_id"]}: {e}")
+                                # messages.error(request, f"Error uploading order #{row["order_id"]}: {e}")
                                 raise
                 except Exception as e:
-                    messages.error(request, f"Error uploading file: {e}")
+                    messages.error(request, f"Error uploading file: {e}", extra_tags='csv')
                 else:
-                    messages.success(request, f"{model_type} CSV data imported")
+                    messages.success(request, f"{model_type} CSV data imported", extra_tags='csv')
                     return redirect("upload_csv_data")
 
     else:

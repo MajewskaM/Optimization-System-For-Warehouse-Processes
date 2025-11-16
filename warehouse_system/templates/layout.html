@@ -13,11 +13,11 @@
     <link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@300;400;500&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    
     {% comment %} <script src="{% static 'js/main.js' %}" defer></script> {% endcomment %}
 </head>
 <body>
     {% if not request.resolver_match.url_name == "login" %}
-        <!-- <nav class="nav-bar"> -->
         
             {% if user.is_authenticated %}
             <div id="mySideMenu" class="side-menu">
@@ -52,7 +52,7 @@
                 {% if perms.orders.can_upload_orders_csv and perms.orders.can_upload_packages_csv %}
                     | <a href="{% url 'upload_csv_data' %}"
                     class="{% if request.resolver_match.url_name == 'upload_csv_data' %}active{% endif %}">
-                        <span aria-label="Import/Export Data">Import/Export Data</span>
+                        <span aria-label="Upload Data">Upload Data</span>
                     </a>
                 {% endif %}
 
@@ -64,21 +64,24 @@
 
             <div id="menu-overlay" onclick="closeNav()"></div>
             {% endif %}
-        <!-- </nav> -->
     {% endif %}
 
     <div class="outer-layout-wrapper">
         {% if user.is_authenticated and not request.resolver_match.url_name == "login" %}
             <div class="header-bar">
-                <div class="menu-icon" onclick="openNav()">
-                    <span class="icon-placeholder">☰</span>
-                </div>
-                <form method="get" action="" class="search-bar-wrapper">
-                    <img type="image" src="{% static 'images/search.png' %}" class="icon-placeholder icon-placeholder-search">
-                    <input type="hidden" name="tab" value="{{ tab }}">
-                    <input type="text" name="order_id" placeholder="Search orders" value="{{ order_id }}">
-                    <button type="submit" style="display:none;">Search</button>
-                </form>
+                {% if request.resolver_match.url_name != "collect_package"%}
+                    <div class="menu-icon" onclick="openNav()">
+                        <span class="icon-placeholder">☰</span>
+                    </div>
+                {% endif %}
+                {% if request.resolver_match.url_name == "main_dashboard" or request.resolver_match.url_name == "deleted_items" or request.resolver_match.url_name == "package_list"%}
+                    <form method="get" action="" class="search-bar-wrapper">
+                        <img type="image" src="{% static 'images/search.png' %}" class="icon-placeholder icon-placeholder-search">
+                        <input type="hidden" name="tab" value="{{ tab }}">
+                        <input type="text" name="order_id" placeholder="Search orders" value="{{ order_id }}">
+                        <button type="submit" style="display:none;">Search</button>
+                    </form>
+                {% endif %}
                 {% if request.resolver_match.url_name == "main_dashboard" or request.resolver_match.url_name == "deleted_items"%}
                     <div class="filter-icon" onclick="openModal()">
                         <img type="image" src="{% static 'images/filter.png' %}" class="icon-placeholder icon-placeholder-filter">
@@ -86,8 +89,6 @@
                 {% endif %}
             </div>
         {%endif%}
-
-    <!-- <button id="back-btn" type="button">Back</button> -->
 
         {% if user.is_authenticated %}
             <div id="idle-warning" 
@@ -110,7 +111,6 @@
     
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-    <script type="module" src="{% static 'js/logout_warning.js' %}"></script>
-    <script type="module" src="{% static 'js/back_page_refresh.js' %}"></script>
+    <script type="module" src="{% static 'js/logout_warning.js' %}"></script> 
 </body>
 </html>
