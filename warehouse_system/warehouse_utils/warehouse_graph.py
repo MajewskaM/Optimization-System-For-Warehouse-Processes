@@ -231,7 +231,7 @@ class WarehouseGraph:
 
             2. Check if total edges number consists of:
                 - Edges between entrance nodes: (NUM_SHELVES/2 (rounded up) - 1) * 2 (bidirectional edges)
-                - Edges between aisle slots nodes: (EntrancWe nodes (aisles) * (SLOTS_PER_SHELF - 1)) * 2 (bidirectional edges)
+                - Edges between aisle slots nodes: (Entrance nodes (aisles) * (SLOTS_PER_SHELF - 1)) * 2 (bidirectional edges)
                 - Edges between entrance and first slot in aisle: Entrance nodes (aisles) * 2 (bidirectional edges)
                 - Edges to Pallet DROP node: Entrance nodes (aisles)
                 - Edges from Pallet TAKE node: Entrance nodes (aisles)
@@ -577,14 +577,6 @@ class WarehouseGraph:
 
         # Initialize aisle pickup counters
         aisle_collected_counts = {aisle: 0 for aisle in packages_per_aisle}
-
-        # Compute average inter-node distance (excluding start/end self-loops)
-        all_distances = []
-        for a in distance_matrix:
-            for b in distance_matrix[a]:
-                if a != b:
-                    all_distances.append(distance_matrix[a][b])
-
 
         ### Optimization of path search algorithm
         # Small number of packages: heuristic cutoff '7' - based on the factorial growth of permutations

@@ -488,7 +488,7 @@ def collect_package(request, order_id):
         if order.graph_path and order.collection_path:
             try:
                 current_id = order.current_collecting_index
-                # from order_package id get relative package’s graph node
+                # from order_package id get relative package's graph node
                 node = order.collection_path[current_id]
 
                 if not node.startswith("PALLET:"):
@@ -633,7 +633,7 @@ def collect_package(request, order_id):
 
                         # look what are/were previous and next nodes in a graph
                         if not prev_node.startswith("PALLET:") and order.current_collecting_index < len(order.collection_path):
-                            # from order_package id get relative package’s graph nodes (prev/next)
+                            # from order_package id get relative package's graph nodes (prev/next)
                             next_node = order.collection_path[order.current_collecting_index]
                             if not next_node.startswith("PALLET:"):
                                 for n, order_package in node_order_package_list:
@@ -685,7 +685,7 @@ def collect_package(request, order_id):
                 request.session[f"arrived_{order_id}"] = False
 
             else:
-                # regular package location — show the pallet UI for packing
+                # regular package location - show the pallet UI for packing
                 request.session[f"arrived_{order_id}"] = True
                 request.session.pop(f"pallet_summary_{order_id}", None)
                 request.session.pop(f"pallet_collected_{order_id}", None)

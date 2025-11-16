@@ -32,11 +32,11 @@
                                 Quantity: {{ item.package.quantity }}
                                 {% if item.status_key == 'insufficient' %}
                                     <span class='package-insufficient'>
-                                        → No stock
+                                        - No stock
                                     </span>
                                 {% elif item.status_key == 'low' %}
                                     <span class='some-package-sufficient'>
-                                        → Low stock
+                                        - Low stock
                                     </span>
                                 {% endif %}
                             </li>
@@ -55,9 +55,9 @@
                                         <h2>{{ item.package.name }}</h2>
                                         Quantity: {{ item.package.quantity }}
                                         {% if item.status_key == 'insufficient' %}
-                                            <span class='package-insufficient'> → No stock</span>
+                                            <span class='package-insufficient'> - No stock</span>
                                         {% elif item.status_key == 'low' %}
-                                            <span class='some-package-sufficient'> → Low stock</span>
+                                            <span class='some-package-sufficient'> - Low stock</span>
                                         {% endif %}
                                 </li>
                             </a> 

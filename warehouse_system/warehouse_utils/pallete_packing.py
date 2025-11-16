@@ -394,7 +394,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
     # start with one empty pallet state
     beam = [[(np.zeros(pallet_vox, dtype=np.uint8), [])]]
 
-    # boxes that didn’t fit and must be retried later
+    # boxes that didn't fit and must be retried later
     deferred_boxes = []  
     processing_queue = boxes.copy()
 
