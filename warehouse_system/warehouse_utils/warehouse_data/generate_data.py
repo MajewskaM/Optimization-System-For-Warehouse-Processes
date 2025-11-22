@@ -7,7 +7,7 @@ import json
 from datetime import datetime, timedelta
 from faker import Faker
 
-from warehouse_utils.warehouse_config import get_warehouse_config
+from warehouse_system.warehouse_utils.warehouse_config import get_warehouse_config
 
 fake = Faker()
 CONFIG_FILENAME = "warehouse_graph_config.json"
@@ -29,7 +29,7 @@ def generate_packages_csv(output_folder: str, package_count: int = 100) -> str:
     warehouse_config = get_warehouse_config(config_path)
 
     max_shelves = warehouse_config["NUM_SHELVES"]
-    max_positions = warehouse_config["SLOTS_PER_SHELF"] * warehouse_config["PACKAGES_PER_SHELF_SLOT"]
+    max_positions = warehouse_config["SLOTS_PER_SHELF"] * warehouse_config["PACKAGES_PER_AISLE_SLOT"]
     floor_levels = warehouse_config["FLOOR_LEVELS"]
     max_levels = max(floor_levels)
     level_height = floor_levels[0]
@@ -76,7 +76,7 @@ def generate_packages_csv(output_folder: str, package_count: int = 100) -> str:
     print(f"Packages CSV created at: {output_file}")
     return output_file
 
-def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int = 20, max_packages_per_order: int = 10) -> str:
+def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int = 20, max_packages_per_order: int = 20) -> str:
     """
     Create a CSV file with random order data inside 'warehouse_data/generated_data'.
     Each row is one order-package combination.
@@ -85,7 +85,6 @@ def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int 
     with open(packages_csv, newline="", encoding="utf-8") as package_file:
         reader = csv.DictReader(package_file)
         packages = [row for row in reader]
-
     # Group packages by shelf (aisle)
     shelf_groups = {}
     for pkg in packages:
@@ -105,11 +104,10 @@ def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int 
             company = f"{fake.word().capitalize()}-{i+1}"
             due_date = (datetime.now().date() + timedelta(days=random.randint(-10, 20))).isoformat()
 
-            num_packages = random.randint(1, min(max_packages_per_order, len(package_ids)))
+            num_packages = random.randint(7, min(max_packages_per_order, len(package_ids)))
             
             base_shelf = random.choice(list(shelf_groups.keys()))
             base_shelf_packages = shelf_groups[base_shelf]
-
             chosen = []
             # add probability to chose from the same aisle
             for _ in range(num_packages):
@@ -134,7 +132,7 @@ def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int 
     return output_file
 
 if __name__ == "__main__":
-    output_folder = "warehouse_data/generated_data"
+    output_folder = "warehouse_utils/warehouse_data/generated_data"
     os.makedirs(output_folder, exist_ok=True)
     
     packages_csv = generate_packages_csv(output_folder)

@@ -194,3 +194,6 @@ PERFORMANCE_TRACKING = True
 WEIGHT_FACTOR = 0.75
 VOLUME_FACTOR = 0.30
 DISTANCE_FACTOR = 0.8
+
+# Parameter to decide when system switches from the exact TSP path search to greedy heuristics
+HEURISTIC_CUTOFF = 9

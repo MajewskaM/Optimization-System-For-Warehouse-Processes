@@ -2,8 +2,8 @@
     {
         "NUM_SHELVES": 26,
         "SLOTS_PER_SHELF": 14,
-        "PACKAGES_PER_SHELF_SLOT": 3,
-        "FLOOR_LEVELS": [100, 200, 300, 400, 500],
+        "PACKAGES_PER_AISLE_SLOT": 3,
+        "FLOOR_LEVELS": [10, 20, 30, 40, 50],
 
         "SLOT_PACKAGE_SPACING": 0.5,
         "PALLET_DROP_TAKE_OFFSET": 85.5,
