@@ -393,11 +393,12 @@ def collect_package(request, order_id):
     if not order.collection_path:
         try:
             tsp_node_order, tsp_package_order = settings.warehouse_graph.find_shortest_collection_path(
-                node_to_packages=node_order_package_list, weight_factor=settings.WEIGHT_FACTOR, 
+                node_to_packages=node_order_package_list, heuristic_cutoff=settings.HEURISTIC_CUTOFF, weight_factor=settings.WEIGHT_FACTOR, 
                 volume_factor=settings.VOLUME_FACTOR, distance_factor=settings.DISTANCE_FACTOR)
             # Map graph nodes from tsp_order to OrderPackage ids
             temp_path_of_ids = tsp_package_order
-            
+            print(tsp_node_order)
+            print(tsp_package_order)
             # establish how packages are split into separate pallets
             pallet_collection = order.set_pallets(request.user, temp_path_of_ids)
             

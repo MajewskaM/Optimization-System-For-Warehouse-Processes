@@ -2,7 +2,7 @@
     {
         "NUM_SHELVES": 26,
         "SLOTS_PER_SHELF": 14,
-        "PACKAGES_PER_SHELF_SLOT": 3,
+        "PACKAGES_PER_AISLE_SLOT": 3,
         "FLOOR_LEVELS": [100, 200, 300, 400, 500],
 
         "SLOT_PACKAGE_SPACING": 0.5,

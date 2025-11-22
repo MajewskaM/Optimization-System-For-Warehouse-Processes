@@ -8,7 +8,7 @@ from typing import Dict, Tuple, List
 REQUIRED_KEYS = [
     "NUM_SHELVES",
     "SLOTS_PER_SHELF",
-    "PACKAGES_PER_SHELF_SLOT",
+    "PACKAGES_PER_AISLE_SLOT",
     "SLOT_PACKAGE_SPACING",
     "FLOOR_LEVELS",
     "GENERATE_WAREHOUSE_STANDARD_AISLES",
@@ -176,7 +176,7 @@ def validate_config(config):
         numeric_keys_int = [
             "NUM_SHELVES",
             "SLOTS_PER_SHELF",
-            "PACKAGES_PER_SHELF_SLOT",
+            "PACKAGES_PER_AISLE_SLOT",
         ]
 
         numeric_keys_float = [

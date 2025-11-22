@@ -227,7 +227,7 @@ class WarehouseGraph:
                 - Aisle Slot nodes: Entrance nodes (aisles) * SLOTS_PER_SHELF
                 - Pallet DROP node: 1
                 - Pallet TAKE node: 1
-                - Package nodes: NUM_SHELVES * SLOTS_PER_SHELF * PACKAGES_PER_SHELF_SLOT
+                - Package nodes: NUM_SHELVES * SLOTS_PER_SHELF * PACKAGES_PER_AISLE_SLOT
 
             2. Check if total edges number consists of:
                 - Edges between entrance nodes: (NUM_SHELVES/2 (rounded up) - 1) * 2 (bidirectional edges)
@@ -236,7 +236,7 @@ class WarehouseGraph:
                 - Edges to Pallet DROP node: Entrance nodes (aisles)
                 - Edges from Pallet TAKE node: Entrance nodes (aisles)
                 - Edge between Pallet DROP-TAKE: 1
-                - Edges between Packages and aisle slots: (NUM_SHELVES * SLOTS_PER_SHELF * PACKAGES_PER_SHELF_SLOT) * 2 (bidirectional edges)
+                - Edges between Packages and aisle slots: (NUM_SHELVES * SLOTS_PER_SHELF * PACKAGES_PER_AISLE_SLOT) * 2 (bidirectional edges)
 
             Returns:
                 bool: True if above calculations are valid.
@@ -246,13 +246,13 @@ class WarehouseGraph:
 
             num_shelves = self.config["NUM_SHELVES"]
             slots_per_shelf = self.config["SLOTS_PER_SHELF"]
-            packages_per_shelf_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
+            packages_per_aisle_slot = self.config["PACKAGES_PER_AISLE_SLOT"]
 
             # Number of aisle entrances
             num_entrances = math.ceil(num_shelves / 2)
 
             # Number of packages position
-            num_package_pos = num_shelves * slots_per_shelf * packages_per_shelf_slot
+            num_package_pos = num_shelves * slots_per_shelf * packages_per_aisle_slot
 
             expected_nodes = (
                 num_entrances +                         # entrance nodes
@@ -283,7 +283,7 @@ class WarehouseGraph:
             return True
         
         slots_per_shelf = self.config["SLOTS_PER_SHELF"]
-        packages_per_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
+        packages_per_slot = self.config["PACKAGES_PER_AISLE_SLOT"]
         floor_levels = self.config["FLOOR_LEVELS"]
         slot_spacing = self.config.get("SLOT_SPACING", None)
         slot_package_spacing = self.config["SLOT_PACKAGE_SPACING"] # this is required field (cannot be racalculated as these nodes are not represented in graph mapping)
@@ -386,7 +386,7 @@ class WarehouseGraph:
             ValueError: If a package model location does not correspond to any node in the graph
         """
 
-        packages_per_slot = self.config["PACKAGES_PER_SHELF_SLOT"]
+        packages_per_slot = self.config["PACKAGES_PER_AISLE_SLOT"]
 
         nodes_to_orderpackage = []
         for op in order_packages:
@@ -404,6 +404,7 @@ class WarehouseGraph:
 
     def find_shortest_collection_path(self,
                                       node_to_packages: List[Tuple[str, "OrderPackage"]],
+                                      heuristic_cutoff: int = 7,
                                       weight_factor: float = 0.3,
                                       volume_factor: float = 0.1,
                                       distance_factor: float = 0.5,
@@ -443,7 +444,8 @@ class WarehouseGraph:
 
         Args:
             pallet_dims (tuple[float, float, float]): Dimensions of a standard pallet [L, W, H] in meters
-            node_to_packages (list[tuple[str, OrderPackage]]): Mapped list linking graph node IDs to package objects.
+            node_to_packages (list[tuple[str, OrderPackage]]): Mapped list linking graph node IDs to package objects
+            heuristic_cutoff (int): Determines when the system switches from the exact Traveling-Salesman path search to the greedy heuristic approach
             weight_factor (float): Importance of preferring heavier packages earlier
             volume_factor (float): Importance of preferring larger-volume packages earlier
             distance_factor (float): Weight of total walking distance in the cost function
@@ -581,7 +583,7 @@ class WarehouseGraph:
         ### Optimization of path search algorithm
         # Small number of packages: heuristic cutoff '7' - based on the factorial growth of permutations
         # Brute-Force Traveling Salesman Path (Hamiltonian Path)
-        if len(packages_nodes) <= 7:
+        if len(packages_nodes) <= heuristic_cutoff:
             best_score = float("inf")
             best_order = None
             
