@@ -7,7 +7,7 @@ import json
 from datetime import datetime, timedelta
 from faker import Faker
 
-from warehouse_utils.warehouse_config import get_warehouse_config
+from warehouse_system.warehouse_utils.warehouse_config import get_warehouse_config
 
 fake = Faker()
 CONFIG_FILENAME = "warehouse_graph_config.json"

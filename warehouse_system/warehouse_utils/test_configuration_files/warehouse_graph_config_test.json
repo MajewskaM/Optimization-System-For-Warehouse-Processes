@@ -5,7 +5,7 @@
         "SLOTS_PER_SHELF": 14,
         "SLOT_WIDTH": 100,
         "PACKAGES_PER_AISLE_SLOT": 3,
-        "FLOOR_LEVELS": [100, 200, 300, 400, 500],
+        "FLOOR_LEVELS": [10, 20, 30, 40, 50],
 
         "SLOT_PACKAGE_SPACING": 0.5,
         "SLOT_SPACING": 1.2,
