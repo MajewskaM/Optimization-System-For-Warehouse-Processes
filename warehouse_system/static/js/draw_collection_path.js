@@ -25,8 +25,34 @@ function drawBase() {
     });
 }
 
+function extractSlot(segmentName) {
+    const match = segmentName.match(/SLOT\d+/);
+    return match ? match[0] : null;
+}
+
 // highlight segment to current package
 function drawSegment() {
+    startNode = null;
+    endNode = null;
+
+    const firstSlot = extractSlot(segmentData[0]);
+    const lastSlot  = extractSlot(segmentData[segmentData.length - 1]);
+
+    // check if first and the last nodes refer to the same slots
+    // if so draw only one label
+    if (firstSlot && lastSlot && firstSlot === lastSlot) {
+        // show aisle node, but with package label
+        const lastKey = segmentData[segmentData.length - 1];
+        const node = mappingData[segmentData[segmentData.length - 2]];
+
+        if (node) {
+            addNode(nodesSvg, node, "red", 6, warehouseImg);
+            addAnnotation(node, lastKey);
+        }
+
+        return;
+    }
+
     for (let i = 0; i < segmentData.length - 1; i++) {
         const n1 = mappingData[segmentData[i]];
         const n2 = mappingData[segmentData[i + 1]];
@@ -64,14 +90,27 @@ function addAnnotation(node, text) {
     const width = Math.max(...lines.map(line => line.length * (fontSize * 0.58))) + padding * 2 + 2;
     const height = lines.length * fontSize + padding * 2;
 
-    // calculate node center
-    const cx = node.x * warehouseImg.clientWidth;
-    const cy = node.y * warehouseImg.clientHeight;
+    const imgW = warehouseImg.clientWidth;
+    const imgH = warehouseImg.clientHeight;
+
+    // initial center position
+    let cx = node.x * imgW;
+    let cy = node.y * imgH;
+
+    // initial label placement
+    let boxX = cx - width / 2;
+    let boxY = cy + 8;
+
+    // hard boundaries for labels (for labels that could be drawn outside cause of the nodes being close to the image end)
+    if (boxX < 0) boxX = 0;
+    if (boxY < 0) boxY = 0;
+    if (boxX + width > imgW) boxX = imgW - width;
+    if (boxY + height > imgH) boxY = imgH - height;
 
     // create white background rectangle
     const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-    rect.setAttribute("x", cx - width / 2);
-    rect.setAttribute("y", cy + 8); 
+    rect.setAttribute("x", boxX);
+    rect.setAttribute("y", boxY);
     rect.setAttribute("width", width);
     rect.setAttribute("height", height);
     rect.setAttribute("fill", "white");
@@ -81,8 +120,8 @@ function addAnnotation(node, text) {
 
     // create text element
     const annotation = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    annotation.setAttribute("x", cx - width / 2 + padding);
-    annotation.setAttribute("y", cy + 6 + padding + fontSize);
+    annotation.setAttribute("x", boxX);
+    annotation.setAttribute("y", boxY + fontSize);
     annotation.setAttribute("fill", "black");
     annotation.setAttribute("font-size", fontSize);
     annotation.setAttribute("font-family", "Arial, sans-serif");
@@ -90,7 +129,7 @@ function addAnnotation(node, text) {
     // add tspans for each line
     lines.forEach((line, i) => {
         const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
-        tspan.setAttribute("x", cx - width / 2 + padding);
+        tspan.setAttribute("x", boxX + padding);
         tspan.setAttribute("dy", i === 0 ? 0 : fontSize);
         tspan.textContent = line;
         annotation.appendChild(tspan);

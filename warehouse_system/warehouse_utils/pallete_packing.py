@@ -61,7 +61,6 @@ def can_fit_on_pallet(pallet_dims: Tuple[float, float, float], box: Box) -> bool
     for orient in box.orientations():
         # convert cm to m
         l, w, h = tuple(dim / 100 for dim in orient)
-        print()
         if (l <= pallet_dims[0] and w <= pallet_dims[1] and h <= pallet_dims[2]):
             return True
     return False
