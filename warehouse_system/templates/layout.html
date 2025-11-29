@@ -78,7 +78,15 @@
                     <form method="get" action="" class="search-bar-wrapper">
                         <img type="image" src="{% static 'images/search.png' %}" class="icon-placeholder icon-placeholder-search">
                         <input type="hidden" name="tab" value="{{ tab }}">
-                        <input type="text" name="order_id" placeholder="Search orders" value="{{ order_id }}">
+                        {% if request.resolver_match.url_name == "main_dashboard"%}
+                            <input type="text" name="company" placeholder="Search order by company" value="{{ company }}">
+                        {% endif %}
+                        {% if request.resolver_match.url_name == "package_list"%}
+                            <input type="text" name="q" placeholder="Search package by its name" value="{{ q }}">
+                        {% endif %}
+                        {% if request.resolver_match.url_name == "deleted_items"%}
+                            <input type="text" name="search_id" placeholder="Search item by its id" value="{{ search_id }}">
+                        {% endif %}
                         <button type="submit" style="display:none;">Search</button>
                     </form>
                 {% endif %}
