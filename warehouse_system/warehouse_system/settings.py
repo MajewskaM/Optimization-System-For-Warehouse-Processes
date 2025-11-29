@@ -180,8 +180,8 @@ VOXELS_SIZE = 0.05
 BEAM_WIDTH = 12
 
 # Set default values for pallete packing
-PALLETE_OPTIMAL_FILL = 0.85
-WEIGHT_TOLERANCE = 2.0
+PALLET_OPTIMAL_FILL = 0.85
+WEIGHT_TOLERANCE_RATIO = 2.0
 MAX_POS_PER_ORIENT = 20
 MIN_SUPPORT = 1.0
 MIN_BASE_RATIO = 0.5
@@ -191,9 +191,9 @@ PERFORMANCE_TRACKING = True
 
 # Set default weight/volume/distance scoring values 
 # CAN BE CHANGED ONLY BY SYSTEM ADMIN
-WEIGHT_FACTOR = 0.75
-VOLUME_FACTOR = 0.30
-DISTANCE_FACTOR = 0.8
+WEIGHT_FACTOR = 0.6
+VOLUME_FACTOR = 0.9
+DISTANCE_FACTOR = 0.6
 
 # Parameter to decide when system switches from the exact TSP path search to greedy heuristics
 HEURISTIC_CUTOFF = 9
