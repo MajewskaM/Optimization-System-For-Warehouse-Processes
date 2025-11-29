@@ -404,10 +404,10 @@ class WarehouseGraph:
 
     def find_shortest_collection_path(self,
                                       node_to_packages: List[Tuple[str, "OrderPackage"]],
-                                      heuristic_cutoff: int = 7,
-                                      weight_factor: float = 0.3,
-                                      volume_factor: float = 0.1,
-                                      distance_factor: float = 0.5,
+                                      heuristic_cutoff,
+                                      weight_factor,
+                                      volume_factor,
+                                      distance_factor,
                                       ) -> Tuple[List[Any], List[Any], Dict[str, Any]]:
         """
         Compute shortest (optimal) route that visits every package node exactly once, starting at 'PALLET:TAKE' and ending at 'PALLET:DROP'.
@@ -467,7 +467,7 @@ class WarehouseGraph:
           https://www.researchgate.net/profile/Evans-Baidoo/publication/309224559
         """
         
-        def _get_distance(node_a: str, node_b: str) -> float:
+        def _get_distance(n1: str, n2: str) -> float:
             """
             Get the shortest path length between two nodes (using nx.shortest_path_length function with 'dijkstra' algorithm), 
             caching results into the distance matrix to avoid recomputation.
@@ -476,30 +476,30 @@ class WarehouseGraph:
             - https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.shortest_paths.generic.shortest_path_length.html#networkx.algorithms.shortest_paths.generic.shortest_path_length
             
             """
-            if node_a not in self._distance_matrix_cache:
-                self._distance_matrix_cache[node_a] = {}
+            if n1 not in self._distance_matrix_cache:
+                self._distance_matrix_cache[n1] = {}
 
-            if node_b in self._distance_matrix_cache[node_a]:
-                return self._distance_matrix_cache[node_a][node_b]
+            if n2 in self._distance_matrix_cache[n1]:
+                return self._distance_matrix_cache[n1][n2]
             
-            if node_a == node_b:
+            if n1 == n2:
                 distance = 0
             else:
                 try:
-                    distance = nx.shortest_path_length(self.graph, node_a, node_b, weight="weight")
+                    distance = nx.shortest_path_length(self.graph, n1, n2, weight="weight")
                 # Raise an exception if a node is unreachable (a leaf)
                 except nx.NetworkXNoPath:
-                    raise ValueError(f"No path exists between nodes {node_a} and {node_b}. Warehouse graph is incomplete.")
+                    raise ValueError(f"No path exists between nodes {n1} and {n2}. Warehouse graph is incomplete.")
             
             # Save both directions to cache
-            self._distance_matrix_cache[node_a][node_b] = distance
-            if node_b not in self._distance_matrix_cache:
-                self._distance_matrix_cache[node_b] = {}
-            self._distance_matrix_cache[node_b][node_a] = distance
+            self._distance_matrix_cache[n1][n2] = distance
+            if n2 not in self._distance_matrix_cache:
+                self._distance_matrix_cache[n2] = {}
+            self._distance_matrix_cache[n2][n1] = distance
             
             return distance
 
-        def _package_score(node: str, package_id: str, current: str, collected_in_aisle: int, max_pallet_weight: float = 1200, max_pallet_volume: float = 1.20):
+        def _package_score(node: str, package_id: str, current: str, collected_in_aisle: int, max_dist: float, max_pallet_weight: float, max_pallet_volume: float) -> float:
             """
             Scoring heuristics: Weighted score combining distance, weight, and volume (moving from current to node).
             Balancing 3 factors:
@@ -570,10 +570,10 @@ class WarehouseGraph:
         all_nodes = [start_node] + packages_nodes + [end_node]
 
         # Compute shortest paths between all pairs (distance matrix)
-        distance_matrix = {x: {y: _get_distance(x, y) for y in all_nodes} for x in all_nodes}
+        distance_matrix = {n1: {n2: _get_distance(n1, n2) for n2 in all_nodes} for n1 in all_nodes}
 
         # Determine maximum distance between any two nodes, max package volume and weight (for later normalization)
-        max_dist = max(distance_matrix[a][b] for a in distance_matrix for b in distance_matrix[a])
+        max_dist = max(distance_matrix[n1][n2] for n1 in distance_matrix for n2 in distance_matrix[n1])
         max_pallet_weight = max(p.package.weight for _, p in node_to_packages)
         max_pallet_volume = max(p.package.length/100 * p.package.width/100 * p.package.height/100 for _, p in node_to_packages)
 
@@ -597,7 +597,7 @@ class WarehouseGraph:
                     aisle = node_to_aisle[node]
                     for package_id in grouped[node]:
                         # Calculate cost based on distance, weight and volume of package
-                        score = _package_score(node, package_id, current, aisle_collected_counts[aisle], 
+                        score = _package_score(node, package_id, current, aisle_collected_counts[aisle], max_dist=max_dist,
                                                max_pallet_weight=max_pallet_weight, max_pallet_volume=max_pallet_volume)
                         total_cost += score
                         aisle_collected_counts[aisle] += 1
@@ -629,7 +629,7 @@ class WarehouseGraph:
             while remaining:
                 next_package = min(
                     remaining,
-                    key=lambda package: _package_score(package[1], package[0], current_node, aisle_collected_counts[node_to_aisle[package[1]]]),
+                    key=lambda package: _package_score(package[1], package[0], current_node, aisle_collected_counts[node_to_aisle[package[1]]], max_dist=max_dist, max_pallet_weight=max_pallet_weight, max_pallet_volume=max_pallet_volume),
                 )
 
                 id, node, _, _ = next_package

@@ -17,6 +17,16 @@
     {% comment %} <script src="{% static 'js/main.js' %}" defer></script> {% endcomment %}
 </head>
 <body>
+    {% if messages %}
+    <div class="global-message-wrapper">
+        {% for message in messages %}
+            <div class="global-message {{ message.tags }}">
+                <span class="msg-text">{{ message }}</span>
+                <button class="msg-close" onclick="this.parentElement.remove()">x</button>
+            </div>
+        {% endfor %}
+    </div>
+    {% endif %}
     {% if not request.resolver_match.url_name == "login" %}
         
             {% if user.is_authenticated %}
@@ -108,11 +118,10 @@
         {% endif %}
 
         <main class="{% if user.is_authenticated and not request.resolver_match.url_name == 'login' %}dashboard-layout{% endif %}">
+
             {% block content %} 
     
             {% endblock %}
-            {% if messages %}
-            {% endif %}
         </main>
 
     </div>
@@ -120,5 +129,6 @@
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script type="module" src="{% static 'js/logout_warning.js' %}"></script> 
+    <script type="module" src="{% static 'js/auto_close_messages.js' %}"></script> 
 </body>
 </html>

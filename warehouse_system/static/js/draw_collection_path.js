@@ -47,6 +47,7 @@ function drawSegment() {
 
         if (node) {
             addNode(nodesSvg, node, "red", 6, warehouseImg);
+            console.log(lastKey)
             addAnnotation(node, lastKey);
         }
 

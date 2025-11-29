@@ -168,8 +168,8 @@ class Order(models.Model):
         max_pos_per_orient = settings.MAX_POS_PER_ORIENT
         min_support = settings.MIN_SUPPORT
         min_base_ratio = settings.MIN_BASE_RATIO
-        pallete_optimal_fill = settings.PALLETE_OPTIMAL_FILL
-        weight_tolerance_ratio = settings.WEIGHT_TOLERANCE
+        pallet_optimal_fill = settings.PALLET_OPTIMAL_FILL
+        weight_tolerance_ratio = settings.WEIGHT_TOLERANCE_RATIO
         min_stack_weight = settings.MIN_STACK_WEIGHT
         balance_tolerance = settings.BALANCE_TOLERANCE
         performance_tracking = settings.PERFORMANCE_TRACKING
@@ -197,7 +197,7 @@ class Order(models.Model):
                 )
 
         pallets, performance_metrics = pallet_packing.pack_with_beam_max_fill(
-            pallet_dims, boxes, voxel_size=voxel_size, fill_threshold=pallete_optimal_fill, 
+            pallet_dims, boxes, voxel_size=voxel_size, fill_threshold=pallet_optimal_fill, 
             weight_tolerance_ratio=weight_tolerance_ratio, beam_width=beam_width, max_pos_per_orient=max_pos_per_orient,
             min_support=min_support, min_base_ratio=min_base_ratio, balance_tolerance=balance_tolerance, 
             min_stack_weight=min_stack_weight, performance_tracking=performance_tracking

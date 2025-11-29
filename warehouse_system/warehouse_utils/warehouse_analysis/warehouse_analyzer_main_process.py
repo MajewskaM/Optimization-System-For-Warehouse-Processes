@@ -44,8 +44,8 @@ import multiprocessing
 from itertools import product
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from warehouse_utils.warehouse_config import get_warehouse_config
-from warehouse_utils.scoring_analysis.warehouse_analyzer_worker_process import init_worker, process_combination
-from warehouse_utils.scoring_analysis.data_loading_utils import load_orders, load_packages
+from warehouse_utils.warehouse_analysis.warehouse_analyzer_worker_process import init_worker, process_combination
+from warehouse_utils.warehouse_analysis.data_loading_utils import load_orders, load_packages
 
 if __name__ == "__main__":
     multiprocessing.set_start_method("spawn", force=True)
@@ -68,7 +68,7 @@ if __name__ == "__main__":
     MAPPING_PATH = os.path.join(WAREHOUSE_UTILS_DIR, "warehouse_mapping.json")
     MAPPING_PATH = os.path.abspath(MAPPING_PATH)
 
-    ANALYSIS_OUTPUT_CSV = os.path.join(SCRIPT_DIR, "warehouse_analysis_results.csv")
+    ANALYSIS_OUTPUT_CSV = os.path.join(SCRIPT_DIR, "warehouse_analysis_results_20.csv")
 
     # Load packages/orders data and config file
     cfg = get_warehouse_config(WAREHOUSE_CONFIG)

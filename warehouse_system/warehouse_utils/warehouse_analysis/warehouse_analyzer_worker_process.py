@@ -16,7 +16,7 @@ import os
 import numpy as np
 from collections import defaultdict
 from typing import List
-from warehouse_utils.scoring_analysis.data_loading_utils import OrderPackage, Package, PALLET_DIMS
+from warehouse_utils.warehouse_analysis.data_loading_utils import OrderPackage, Package, PALLET_DIMS
 
 # Globals inside worker processes (used by processes assigned to worker)
 WAREHOUSE_GRAPH = None
@@ -92,6 +92,7 @@ def process_combination(df, wf, vf):
         # Compute distance-only path (baseline shortest path)
         tsp_node_order_distance_only, tsp_package_order_distance_only =  wg.find_shortest_collection_path(
             node_to_packages=node_order_package_list,
+            heuristic_cutoff=8,
             weight_factor=0,
             volume_factor=0,
             distance_factor=1
@@ -100,6 +101,7 @@ def process_combination(df, wf, vf):
         # Compute optimal (weighted) collection path (including weight/volume/distance factors)
         tsp_node_order_weighted, tsp_package_order_weighted = wg.find_shortest_collection_path(
             node_to_packages=node_order_package_list,
+            heuristic_cutoff=8,
             weight_factor=wf,
             volume_factor=vf,
             distance_factor=df
