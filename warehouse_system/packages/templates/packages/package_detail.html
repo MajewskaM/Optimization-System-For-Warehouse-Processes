@@ -47,14 +47,17 @@
                     <a href="{% url 'orders:order_detail' order_id=o.order_id %}?next={{ request.get_full_path }}">
                         <li>
                             {% if o.status == 'processing' %}
-                                <p class="warning-font">
-                                    Quantity of {{ o.quantity }} (amount reserved)
+                                <p class="package-name">
+                                    Quantity of <span>{{ o.quantity }}</span>
                             {% else %}
                                 <p class="package-name">
                                     Quantity of <span>{{ o.quantity }}</span>
                             {% endif %}
                                 used in
                                 <span>Order ({{ o.company }}_{{ o.due_date }})</span>
+                                {% if o.status == 'processing' %}
+                                    <b> - amount reserved for currently processed order</b>
+                                {% endif %}
                             
                             </p>
                         </li>
