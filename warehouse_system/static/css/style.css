@@ -780,6 +780,37 @@ main.dashboard-layout-main {
     color: white;
 }
 
+.reserved-list {
+    list-style: none;
+    margin: 0.25rem 0 0 0;
+    padding: 0;
+}
+
+.reserved-list li {
+    border: none !important;
+    padding: 2px 0;
+    margin: 0;
+}
+
+.reserved-list-li{
+    text-decoration: underline;
+    text-decoration-color: black;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+}
+
+.order-packages-list li {
+    margin-bottom: 15px !important;
+}
+
+
+.no-bullets {
+    list-style: none;
+    margin: 0;
+    padding-left: 0;
+}
+
+
 /* -------------------order details-------------------- */
 .order-completed {
     color: green;
@@ -898,6 +929,61 @@ main.dashboard-layout-main {
     margin-bottom: 4px;
 }
 
+
+.reserved-btn {
+    padding: 6px 12px;
+    background: #ff9933;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
+    float: right;
+}
+
+.reserved-btn:hover {
+    background: #ffb566;
+}
+
+.reserved-popup.hidden {
+    display: none;
+}
+
+.reserved-popup {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 2000;
+}
+
+.reserved-popup-content {
+    background: white;
+    padding: 20px 25px;
+    border-radius: 12px;
+    width: 500px;
+    max-width: 90%;
+    box-shadow: 0 0 12px rgba(0,0,0,0.3);
+}
+
+.close-popup {
+    margin-top: 15px;
+    padding: 6px 12px;
+    background: #777;
+    color: white;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+}
+
+.close-popup:hover {
+    background: #999;
+}
+
 /* ------------- packages list -------------------- */
 .dashboard-content-card ul.package-list {
     list-style: none;
@@ -914,7 +1000,7 @@ main.dashboard-layout-main {
     transition: background-color 0.2s, box-shadow 0.2s;
 
     border: 1px solid #ff9933;
-    border-radius: 100px !important;
+    border-radius: 20px !important;
     background: transparent;
 }
 

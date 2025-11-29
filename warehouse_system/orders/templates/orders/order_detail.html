@@ -86,10 +86,11 @@
                             </p>
                         {% endif %}
                     {% endif %}
-                    <ul class="package-list">
+                    <ul class="package-list order-packages-list">
                         {% for item in packages %}
-                        <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">
-                            <li>
+                        <li>
+                            <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">
+                            
                                 <p class="package-name"> {{ forloop.counter }}. {{ item.package.name }}</p>
                                 
                                 Quantity: {{ item.quantity }}
@@ -104,8 +105,9 @@
                                     Weight: {{ item.package.weight }} 
                                     {% if not item.package.fits_on_standard_pallet %}
                                         {% if not item.is_collected %}
+                                            <br><br>
                                             <span class="warning-font">
-                                                | Does not fit on standard pallet (requires separate confirmation)
+                                                Does not fit on standard pallet (requires separate confirmation)
                                             </span>
                                             <form method="post">
                                                 {% csrf_token %}
@@ -125,51 +127,66 @@
 
                                     {% if order.status == 'pending' %}
                                         | 
-                                        {% if not item.package.fits_on_standard_pallet %}
-                                            <span class="warning-font">
-                                                Does not fit on standard pallet (requires separate confirmation) |
-                                            </span>
-
-                                            {% if not item.is_collected %}
-                                                <form method="post">
-                                                    {% csrf_token %}
-                                                    <button type="submit" name="confirm_package_collection" value="{{ item.id }}">
-                                                        Confirm Collected
-                                                    </button>
-                                                </form>
-                                            {% else %}
-                                                <span class="package-sufficient">Collected</span>
-                                            {% endif %}
-                                            |
-                                        {% endif %}
                                         {% if item.can_be_completed %}
                                             <span class="package-sufficient"> In stock</span>
                                         {% else %}
                                             <span class="package-insufficient"> Not enough stock</span>
                                         {% endif %}
+
+                                        {% if not item.package.fits_on_standard_pallet %}
+                                            <br><br>
+                                            <span class="warning-font">
+                                                Does not fit on standard pallet (requires separate confirmation)
+                                            </span>
+
+                                            {% if not item.is_collected %}
+                                                <form method="post">
+                                                    {% csrf_token %}
+                                                    {% if order.assigned_to == request.user %}
+                                                        <button type="submit" name="confirm_package_collection" value="{{ item.id }}">
+                                                            Confirm Collected
+                                                        </button>
+                                                    {% else %}
+                                                        <button type="submit" name="confirm_package_collection" disabled title="You are not assigned to the order" value="{{ item.id }}">
+                                                            Confirm Collected
+                                                        </button>
+                                                    {% endif %}
+                                                </form>
+                                            {% else %}
+                                                <span class="package-sufficient">Collected</span>
+                                            {% endif %}
+                                        {% endif %}
                                     {% endif %}
                                 {% endif %}
-                                
-                                
-                                {% if item.reserved_elsewhere %}
-                                    <p class="warning-font">
-                                        Reserved for other orders:
-                                        <ul>
+                            </a>
+
+                            {% if item.reserved_elsewhere %}
+                                <br><br>
+                                <button
+                                    type="button"
+                                    onclick="openReservedPopup('{{ item.id }}')">
+                                    Check where reserved
+                                </button>
+
+                                <div id="reserved-popup-{{ item.id }}" class="reserved-popup hidden">
+                                    <div class="reserved-popup-content">
+                                        <h3>Reserved for other orders:</h3>
+                                        <br>
+                                        <ul class="no-bullets">
                                             {% for o in item.reserved_elsewhere %}
                                                 <li>
-                                                    -
-                                                    <strong> {{ o.quantity }} reserved </strong> for order:
                                                     <a href="{% url 'orders:order_detail' order_id=o.order_id %}?next={{ request.get_full_path }}">
-                                                            ({{ o.company }}) due {{ o.due_date }}
+                                                    <strong>{{ o.quantity }}</strong> reserved for 
+                                                        {{ o.company }} (due {{ o.due_date }})
                                                     </a>
-                                                    
                                                 </li>
                                             {% endfor %}
                                         </ul>
-                                    </p>
-                                {% endif %}
-                            </li>
-                        </a>
+                                        <button class="close-popup" onclick="closeReservedPopup('{{ item.id }}')">Close</button>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </li>
                         {% endfor %}
                     </ul>
                 {% else %}
@@ -263,7 +280,8 @@
         <p class="last-updated">Last updated at: {{ order.last_updated_at }} by {{ order.last_updated_by }}</p>
     </div>
 
-    <script src="{% static 'js/side-menu.js' %}"></script> 
+    <script src="{% static 'js/side-menu.js' %}"></script>
+    <script src="{% static 'js/reserved_list.js' %}"></script>
     
 {% endblock %}
 
