@@ -499,7 +499,7 @@ class WarehouseGraph:
             
             return distance
 
-        def _package_score(node: str, package_id: str, current: str, collected_in_aisle: int, max_dist: float, max_pallet_weight: float, max_pallet_volume: float) -> float:
+        def _package_score(node: str, package_id: str, current: str, collected_in_aisle: int, max_distance: float, max_pallet_weight: float, max_pallet_volume: float) -> float:
             """
             Scoring heuristics: Weighted score combining distance, weight, and volume (moving from current to node).
             Balancing 3 factors:
@@ -519,7 +519,7 @@ class WarehouseGraph:
             _, _, weight, volume = package
 
             # normalizing values
-            norm_dist = distance / max_dist
+            norm_dist = distance / max_distance
             norm_weight = weight / max_pallet_weight
             norm_volume = volume / max_pallet_volume
 
@@ -573,7 +573,7 @@ class WarehouseGraph:
         distance_matrix = {n1: {n2: _get_distance(n1, n2) for n2 in all_nodes} for n1 in all_nodes}
 
         # Determine maximum distance between any two nodes, max package volume and weight (for later normalization)
-        max_dist = max(distance_matrix[n1][n2] for n1 in distance_matrix for n2 in distance_matrix[n1])
+        max_distance = max(distance_matrix[n1][n2] for n1 in distance_matrix for n2 in distance_matrix[n1])
         max_pallet_weight = max(p.package.weight for _, p in node_to_packages)
         max_pallet_volume = max(p.package.length/100 * p.package.width/100 * p.package.height/100 for _, p in node_to_packages)
 
@@ -597,14 +597,14 @@ class WarehouseGraph:
                     aisle = node_to_aisle[node]
                     for package_id in grouped[node]:
                         # Calculate cost based on distance, weight and volume of package
-                        score = _package_score(node, package_id, current, aisle_collected_counts[aisle], max_dist=max_dist,
+                        score = _package_score(node, package_id, current, aisle_collected_counts[aisle], max_distance=max_distance,
                                                max_pallet_weight=max_pallet_weight, max_pallet_volume=max_pallet_volume)
                         total_cost += score
                         aisle_collected_counts[aisle] += 1
                         current = node
                 
                 # Add cost for final move to pallet drop point
-                final_travel_cost = distance_factor * (distance_matrix[current][end_node] / max_dist)
+                final_travel_cost = distance_factor * (distance_matrix[current][end_node] / max_distance)
                 total_cost += final_travel_cost
                 
                 # Keep the best route, with lowest cost
@@ -629,7 +629,7 @@ class WarehouseGraph:
             while remaining:
                 next_package = min(
                     remaining,
-                    key=lambda package: _package_score(package[1], package[0], current_node, aisle_collected_counts[node_to_aisle[package[1]]], max_dist=max_dist, max_pallet_weight=max_pallet_weight, max_pallet_volume=max_pallet_volume),
+                    key=lambda package: _package_score(package[1], package[0], current_node, aisle_collected_counts[node_to_aisle[package[1]]], max_distance=max_distance, max_pallet_weight=max_pallet_weight, max_pallet_volume=max_pallet_volume),
                 )
 
                 id, node, _, _ = next_package
