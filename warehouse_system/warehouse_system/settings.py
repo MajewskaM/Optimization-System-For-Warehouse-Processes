@@ -197,3 +197,7 @@ DISTANCE_FACTOR = 0.6
 
 # Parameter to decide when system switches from the exact TSP path search to greedy heuristics
 HEURISTIC_CUTOFF = 9
+
+# dimensions used to scale, convert the coords from warehouse graph schema to real-world distances
+WAREHOUSE_PLAN_WIDTH_M  = 112.0 # metres
+WAREHOUSE_PLAN_HEIGHT_M = 100.0 # metres

@@ -38,6 +38,10 @@ def register_view(request):
             UserProfile.objects.create(user=user)
             login (request, form.save())
             return redirect("/")
+        else:
+            for field, errors in form.errors.items():
+                for error in errors:
+                    messages.error(request, f"{error}")
     else:
         form = UserCreationForm()
     return render(request, "users/register.html", {"form" : form })
@@ -54,6 +58,8 @@ def login_view(request):
             login(request, form.get_user())
             messages.success(request, "You have been logged in!")
             return redirect(next_url)
+        else:
+            messages.error(request, "Invalid username or password.")
     else:
         form = AuthenticationForm()
     return render(request, "users/login.html", {

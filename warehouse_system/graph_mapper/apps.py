@@ -12,10 +12,6 @@ class GraphMapperConfig(AppConfig):
         warehouse_config = settings.WAREHOUSE_CONFIG
         mapping_path = settings.MAPPING_PATH
         settings.warehouse_graph = WarehouseGraph(warehouse_config, mapping_path)
-        
-        # dimensions used to scale, convert the coords from warehouse graph schema to real-world distances
-        settings.WAREHOUSE_PLAN_WIDTH_M  = 112.0 # metres
-        settings.WAREHOUSE_PLAN_HEIGHT_M = 100.0 # metres
 
         settings.WAREHOUSE_MAX_SHELVES = settings.WAREHOUSE_CONFIG["NUM_SHELVES"]
         settings.WAREHOUSE_MAX_POSITIONS = settings.WAREHOUSE_CONFIG["SLOTS_PER_SHELF"]
