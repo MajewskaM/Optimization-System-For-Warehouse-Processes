@@ -65,8 +65,7 @@ def package_list(request):
 @permission_required_message("packages.view_package", redirect_url="packages:package_list")
 def package_detail(request, package_id):
     package = get_object_or_404(Package, package_id=package_id)
-    # Determine the next URL to redirect to after an action:
-    # use'next' query parameter; use the HTTP referer (previous page); or fallback to the default package list page
+
     next_url = request.GET.get('next') or request.META.get('HTTP_REFERER') or reverse('packages:package_list')
     
     if request.method == "POST":
@@ -143,7 +142,6 @@ def package_new(request):
         form = forms.CreatePackage(request.POST, request.FILES)
         if form.is_valid():
             with transaction.atomic():
-                # Save with current user
                 new_package = form.save(commit=False)
                 new_package.author = request.user
                 new_package.save(user=request.user)

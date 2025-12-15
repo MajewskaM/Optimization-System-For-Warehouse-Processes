@@ -31,7 +31,6 @@ class CreateOrder(forms.ModelForm):
             self.hide_confirm = True
             self.fields['confirm_past_due'].required = False
 
-    # add validation for form, check the confirmation to save order with due_date in past
     def clean(self):
         cleaned_data = super().clean()
         due_date = cleaned_data.get('due_date')
@@ -59,7 +58,6 @@ class OrderPackageForm(forms.ModelForm):
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Show only packages that are not soft-deleted
         self.fields['package'].queryset = models.Package.objects.filter(is_deleted=False)
         
     def clean_quantity(self):
@@ -68,8 +66,8 @@ class OrderPackageForm(forms.ModelForm):
             raise ValidationError("Quantity must be greater than zero.")
         return val
     
-# Shows 1 extra blank form only when creating a new order
 def get_order_package_formset(instance=None, extra=1):
+    #showing 1 extra blank form only when creating a new order
     if instance != None:
         extra = 1 if instance.orderpackage_set.count() == 0 else 0
 

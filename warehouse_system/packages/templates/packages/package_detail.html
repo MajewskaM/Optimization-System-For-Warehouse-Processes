@@ -94,9 +94,6 @@
                             <button type="button" disabled title="This package is used in orders and cannot be deleted">
                                 Delete (Disabled)
                             </button>
-                            <!-- <p class="warning-font">
-                                This package is currently used in one or more orders and cannot be deleted.
-                            </p> -->
                         {% else %}
                             <button name="delete_package" value="{{ package.package_id }}"
                                 onclick="return confirm('Are you sure you want to delete this package?');">

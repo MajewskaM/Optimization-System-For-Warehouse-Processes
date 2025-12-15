@@ -15,15 +15,13 @@ from django.conf import settings
 from users.views import permission_required_message
 
 
-
 @login_required(login_url="/users/login/")
 @permission_required_message("orders.view_order", redirect_url="main_dashboard")
 def order_detail(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
     packages = OrderPackage.objects.filter(order=order).select_related('package').order_by('-quantity')
     assign_form = AssignUserForm()
-    # Determine the next URL to 'redirect to' after an action:
-    # use'next' query parameter; use the HTTP referer (previous page); or fallback to the default warehouse page.
+    
     next_url = request.GET.get('next') or request.META.get('HTTP_REFERER') or reverse('main_dashboard')
 
     packages_with_stock = []
@@ -61,7 +59,6 @@ def order_detail(request, order_id):
                         package.quantity += item.quantity
                         messages.success(request, "Order has been cancelled and items returned to stock.")
                         package.save(user=request.user)
-                        # reset collection flag
                         item.is_collected = False
                         item.save(user=request.user)
                     else:
@@ -147,7 +144,6 @@ def order_detail(request, order_id):
             return redirect('orders:order_detail', order_id=order.order_id)
         
         elif 'edit_order' in request.POST:
-            # permissions are checked at view level
             return redirect("orders:order_edit", order_id=order_id)
             
         elif 'reopen_order' in request.POST:
@@ -251,7 +247,6 @@ def order_detail(request, order_id):
                 package.is_collected = True
                 package.save(user=request.user)
 
-                # Check if all packages are collected for this order
                 if all(order_package.is_collected for order_package in OrderPackage.objects.filter(order=order)):
                     order.status = 'collected'
                     order.collected_by = request.user
@@ -262,8 +257,6 @@ def order_detail(request, order_id):
                     messages.success(request, f"Package '{package.package.name}' marked as collected.")
 
             return redirect('orders:order_detail', order_id=order.order_id)
-
-
 
     else:
         form = forms.OrderStatusForm(instance=order)
@@ -377,16 +370,16 @@ def collect_package(request, order_id):
         return redirect('orders:order_detail', order_id=order.order_id)
 
     order = get_object_or_404(Order, order_id=order_id)
-    # include only packages fitting into the pallete, every other needs to be handled separately
+    # include only packages fitting into the pallete
     order_packages = list(OrderPackage.objects.filter(order=order, package__fits_on_standard_pallet=True).select_related('package'))
     if not order_packages: 
-        messages.error(request, f"All packages needs to handled separately (they don't fit the pallete standard dimensions)")
+        messages.error(request, f"All packages needs to be handled separately (they don't fit the pallete standard dimensions)")
         return redirect('orders:order_detail', order_id=order.order_id)
 
     if order.status == 'pending':
         order.start_collecting(request.user)
     
-    # Get the list of packages for this order
+    # get the list of packages for this order
     node_order_package_list = settings.warehouse_graph.graph_nodes_to_orderpackages(order_packages)
 
     # Only compute TSP path if it hasn't been computed yet
@@ -432,7 +425,7 @@ def collect_package(request, order_id):
 
     package_ids = []
     for step in order.collection_path:
-        if not step.startswith("PALLET:"): # Do not take account drop/take just packages
+        if not step.startswith("PALLET:"): # Do not take into account drop/take just packages
             package_ids.append(step)
 
     all_order_packages = OrderPackage.objects.filter(order=order, id__in=package_ids).select_related("package")
@@ -464,7 +457,7 @@ def collect_package(request, order_id):
                 item.is_collected = item.package.fits_on_standard_pallet  # only auto-mark pallet-fit ones
                 item.save(user=request.user)
 
-            # Mark order as collected only if all packages confirmed
+            # mark order as collected only if all packages confirmed
             if all(package.is_collected for package in OrderPackage.objects.filter(order=order)):
                 order.status = 'collected'
                 order.collected_by = request.user
@@ -497,7 +490,6 @@ def collect_package(request, order_id):
                         if str(order_package.id) == node
                     )
                 else:
-                    # its a pallet action
                     next_graph_node = node
 
                 # display pallet take or previous node as start_node in highlighted segment
@@ -512,10 +504,8 @@ def collect_package(request, order_id):
                             if str(order_package.id) == prev_node
                         )
                     else:
-                        # its a pallet action
                         prev_graph_node = prev_node
                     start_node = prev_graph_node
-
 
                 # extract path segement from graph_path
                 start_node_id = order.graph_path.index(start_node)
@@ -590,7 +580,6 @@ def collect_package(request, order_id):
                     next_rendered = True
         
         request.session[f"pallet_summary_{order_id}"] = pallet_summary
-        # Reset per-pallet counters (counts collected from this pallet so far)
         request.session[f"pallet_collected_{order_id}"] = {}
 
     collected_count = sum(p.collected_quantity for p in all_order_packages)
