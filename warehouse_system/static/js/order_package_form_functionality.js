@@ -144,7 +144,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     applySelect2();
 
-    //Adding new package to order (by clicking "Add another package")
+    // Adding new package to order (by clicking "Add another package")
     addFormButton.addEventListener("click", function () {
         hideError();
 
