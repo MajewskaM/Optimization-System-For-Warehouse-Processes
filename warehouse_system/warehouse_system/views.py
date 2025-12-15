@@ -1,4 +1,3 @@
-#from django.http import HttpResponse
 from orders.models import Order, OrderPackage, User, Package
 from django.utils import timezone
 from django.shortcuts import render, redirect
@@ -14,6 +13,7 @@ from users.views import permission_required_message
 
 @login_required(login_url="/users/login/")
 def main_dashboard(request):
+    """Generate view for the main dashboard page with all orders from the database, apply default sorting based on priority (due date/order status)."""
     open_orders_with_progress = []
     order_status = request.GET.get('order_status', 'open')
     company = request.GET.get('company', '').strip()
@@ -187,6 +187,7 @@ def main_dashboard(request):
 @permission_required_message("orders.can_upload_orders_csv", redirect_url="main_dashboard")
 @permission_required_message("orders.can_upload_packages_csv", redirect_url="main_dashboard")
 def upload_csv_data(request):
+    """Allow users to populate the warehouse with data from PROPERLY FORMATTED .csv file."""
     if request.method == "POST":
         form = CsvUploadForm(request.POST, request.FILES)
         if form.is_valid():
@@ -216,8 +217,7 @@ def upload_csv_data(request):
                                 )
                                 package.save(user=request.user)
                             except Exception as e:
-                                # messages.error(request, f"Error uploading package #{row["package_id"]}): {e}")
-                                raise
+                                messages.error(request, f"Error uploading package #{row["package_id"]}): {e}")
 
                     elif model_type == "order":
                         for row in reader:
@@ -237,8 +237,7 @@ def upload_csv_data(request):
                                 )
                                 order.save(user=request.user)
                             except Exception as e:
-                                # messages.error(request, f"Error uploading order #{row["order_id"]}: {e}")
-                                raise
+                                messages.error(request, f"Error uploading order #{row["order_id"]}: {e}")
                 except Exception as e:
                     messages.error(request, f"Error uploading file: {e}", extra_tags='csv')
                 else:

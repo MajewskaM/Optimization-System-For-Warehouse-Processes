@@ -22,7 +22,7 @@ ORDER_STATUS_CHOICES = [
 
 def generate_packages_csv(output_folder: str, package_count: int = 100) -> str:
     """
-    Create a CSV file with random package data inside 'warehouse_data/'.
+    Create a CSV file with random package data inside 'warehouse_data/generated_data'.
     """
     output_file = os.path.join(output_folder, "packages.csv")
     config_path = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", CONFIG_FILENAME))
@@ -109,7 +109,7 @@ def generate_orders_csv(output_folder: str, packages_csv: str, order_count: int 
             base_shelf = random.choice(list(shelf_groups.keys()))
             base_shelf_packages = shelf_groups[base_shelf]
             chosen = []
-            # add probability to chose from the same aisle
+            # add probability to choose from the same aisle
             for _ in range(num_packages):
                 if random.random() < 0.6 and base_shelf_packages:
                     pkg = random.choice(base_shelf_packages)
@@ -137,6 +137,5 @@ if __name__ == "__main__":
     
     packages_csv = generate_packages_csv(output_folder)
     orders_csv = generate_orders_csv(output_folder, packages_csv)
-    print("Finished generating CSV files.")
 
 

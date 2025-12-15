@@ -38,29 +38,21 @@ def create_roles(sender, app_config, **kwargs):
 
     package_custom_permissions = []
     for codename in package_permissions:
-        try:
-            package_custom_permissions.append(Permission.objects.get(codename=codename, content_type=package_ct))
-        except Permission.DoesNotExist:
-            # Problem during system migration, inform in case permissions not created yet
-            print(f"Permission {codename} not found in DB.")
+        package_custom_permissions.append(Permission.objects.get(codename=codename, content_type=package_ct))
 
     # Orders
     add_order_perm = Permission.objects.get(codename="add_order", content_type=order_ct)
     change_order_perm = Permission.objects.get(codename="change_order", content_type=order_ct)
     view_order_perm = Permission.objects.get(codename="view_order", content_type=order_ct)
 
-    # custom user permissions
+    # Custom order permissions
     order_permissions = [
         "cancel_order", "delete_order_soft", "delete_order_permanently", "assign_order", "restore_order","clone_order", "can_upload_orders_csv"
     ]
 
     order_custom_permissions = []
     for codename in order_permissions:
-        try:
             order_custom_permissions.append(Permission.objects.get(codename=codename, content_type=order_ct))
-        except Permission.DoesNotExist:
-            # Problem during system migration, inform in case permissions not created yet
-            print(f"Permission {codename} not found in DB.")
 
     # Bin
     use_bin_perm = Permission.objects.get(codename="can_use_bin", content_type=bin_ct)

@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const errorDiv = document.getElementById("form-error");
     const formElement = formsetDiv.closest("form");
 
-    //Function to update indexes and names/ids
+    // Function to update indexes and names/ids
     function updateAllForms() {
         const allForms = formsetDiv.querySelectorAll(".three-col");
         const totalFormsInput = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
@@ -16,13 +16,13 @@ document.addEventListener("DOMContentLoaded", function () {
         errorDiv.style.display = "none";
     }
 
-    //Function to get all alredy selected options of packages added to order or where quantity of package = 0
+    // Function to get all alredy selected options of packages added to order or where quantity of package = 0
     function getDisabledPackagesAndSelected() {
         const allOptions = formsetDiv.querySelectorAll(`select[name$="package"] option`);
         const outOfStock = new Set();
         const selectedPackages = new Set();
 
-        //Check if quantity of package in stock = 0
+        // Check if quantity of package in stock = 0
         allOptions.forEach(option => {
             const text = option.textContent;
             const match = text.match(/\(In Stock:\s*(\d+)\)/i);
@@ -144,7 +144,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     applySelect2();
 
-    //Adding new package to order (by clicking "Add another package")
+    // Adding new package to order (by clicking "Add another package")
     addFormButton.addEventListener("click", function () {
         hideError();
 

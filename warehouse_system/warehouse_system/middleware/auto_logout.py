@@ -1,4 +1,3 @@
-# middleware.py
 import datetime
 from django.conf import settings
 from django.contrib import messages
@@ -14,7 +13,8 @@ class AutoLogoutMiddleware:
     def __call__(self, request):
         if request.user.is_authenticated:
             now = datetime.datetime.now().timestamp()
-            delay = getattr(settings, 'LOGOUT_DELAY', 5) * 60 # default time set to 5 min
+            # if value not provided in settings - default time is set to 5 min
+            delay = getattr(settings, 'LOGOUT_DELAY', 5) * 60
             last_activity = request.session.get('last_activity', now)
             if last_activity is None:
                 last_activity = now

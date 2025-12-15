@@ -22,10 +22,9 @@ def generate_standard_aisles(num_shelves: int) -> Tuple[Dict[str, List[int]], Di
     based on the number of shelves (NUM_SHELVES) in the warehouse.
 
     Rules:
-    - Each aisle connects two consecutive shelves: [1,2], [3,4], ...
-    - If NUM_SHELVES is odd, the last aisle connects only the last shelf: [N].
-    - Adjacency: aisles are arranged in a line, so each aisle i is connected
-    to aisle i-1 (if it exists) and aisle i+1 (if it exists).
+        - Each aisle connects two consecutive shelves: [1,2], [3,4], ...
+        - If NUM_SHELVES is odd, the last aisle connects only the last shelf: [N].
+        - Adjacency: aisles are arranged in a line, so each aisle i is connected to aisle i-1 (if it exists) and aisle i+1 (if it exists).
 
     Example:
         num_shelves = 9
@@ -160,7 +159,7 @@ def validate_config(config):
 
         else:
             aisle_shelves, adjacency = generate_standard_aisles(num_shelves)
-            # assign generated values to config keys (later used in build_graph function)
+            # Assign generated values to config keys (later used in build_graph function)
             config["AISLE_SHELVES_CONNECTIONS"] = aisle_shelves
             config["AISLE_ADJACENCY"] = adjacency
             aisle_ids = set(aisle_shelves.keys())
@@ -237,7 +236,7 @@ def validate_config(config):
 
     if invalid_keys_errors:
         for error in invalid_keys_errors:
-            # print all errors for debugging
+            # Print all errors for debugging
             print(error)
         raise ValueError("Invalid warehouse config. See errors above.")
     

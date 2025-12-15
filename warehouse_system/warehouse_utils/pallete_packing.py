@@ -1,6 +1,9 @@
+## Mathematical & Array utility libraries
 import numpy as np
-from typing import List, Tuple
 from math import ceil
+
+# Functions variables transparency
+from typing import List, Tuple
 
 class Box:
     def __init__(self, length: float, width: float, height: float, weight: float, index: int = None):
@@ -23,8 +26,7 @@ class Box:
 
     def voxelize(self, orientation: Tuple[float, float, float], voxel_size: float) -> np.ndarray:
         """
-        Convert a box orientation into a voxel grid
-        Returns: 3D binary occupancy grid for the box
+        Convert a box orientation into a voxel grid (3D binary occupancy grid for the box).
         """
         voxel_counts = tuple(int(np.round(length / voxel_size)) for length in orientation)
         voxel_counts = tuple(max(1, count) for count in voxel_counts)
@@ -59,7 +61,7 @@ def can_fit_on_pallet(pallet_dims: Tuple[float, float, float], box: Box) -> bool
         bool: True if box fits in at least one orientation, else False
     """
     for orient in box.orientations():
-        # convert cm to m
+        # Convert cm to m
         l, w, h = tuple(dim / 100 for dim in orient)
         if (l <= pallet_dims[0] and w <= pallet_dims[1] and h <= pallet_dims[2]):
             return True
@@ -68,16 +70,17 @@ def can_fit_on_pallet(pallet_dims: Tuple[float, float, float], box: Box) -> bool
 
 def support_ratio(occupancy_grid: np.ndarray, position: Tuple[int, int, int], box_voxels: np.ndarray) -> float:
     """
-    Compute fraction of box base that is supported by filled voxels underneath
+    Compute fraction of box base that is supported by filled voxels under it.
     Args:
         occupancy_grid: Current pallet occupancy grid
         position: Candidate (x, y, z)
         box_voxels: Box occupancy shape
-    Returns: Ratio [0, 1] of supported area
+    Returns: 
+        Ratio [0, 1] of supported area
     """
     x, y, z = position
     box_x, box_y, _ = box_voxels.shape
-    if z == 0: # box laying on the ground
+    if z == 0: # Box laying on the ground
         return 1.0
     support_area = occupancy_grid[x: x+box_x, y: y+box_y, z-1]
     if support_area.size == 0:
@@ -88,15 +91,16 @@ def support_ratio(occupancy_grid: np.ndarray, position: Tuple[int, int, int], bo
 def generate_candidate_corners(pallet_vox: Tuple[int, int, int],placed_boxes: List[Placement],voxel_size: float,
     box_vox: np.ndarray,max_positions: int = 6) -> List[Tuple[int, int, int]]:
     """
-    Generate candidate positions for placing a new box
-    Candidates: corners of existing placed boxes or pallet walls
+    Generate candidate positions for placing a new box.
+    Candidates: corners of existing placed boxes or pallet walls.
     Args:
         pallet_vox: Pallet voxel dimensions
         placed_boxes: Already placed boxes
         voxel_size: Size of voxel cube (m)
         box_vox: Voxelized representation of the new box
         max_positions: Limit of returned candidates
-    Returns: list of candidate positions
+    Returns: 
+        list of candidate positions
     """
     candidates = {(0, 0, 0)}
 
@@ -139,7 +143,7 @@ def generate_candidate_corners(pallet_vox: Tuple[int, int, int],placed_boxes: Li
 def find_feasible_positions_corners(pallet_vox: Tuple[int, int, int],occupancy_grid: np.ndarray,placed_boxes: List[Placement],
     box_voxels: np.ndarray,voxel_size: float,max_positions: int = 12,min_support: float = 1.0) -> List[Tuple[Tuple[int, int, int], Tuple[float, float, float]]]:
     """
-    Filter candidate positions by collision and support constraints
+    Filter candidate positions by collision and support constraints.
     Args:
         pallet_vox: Pallet voxel dimensions
         occupancy_grid: Current pallet occupancy
@@ -148,7 +152,8 @@ def find_feasible_positions_corners(pallet_vox: Tuple[int, int, int],occupancy_g
         voxel_size: Size of voxel cube (m)
         max_positions: Max feasible positions to return
         min_support: Minimum base support ratio
-    Returns: positions with score
+    Returns: 
+        positions with score
     """
     candidates = generate_candidate_corners(
         pallet_vox, placed_boxes, voxel_size, box_voxels, max_positions=max_positions*2
@@ -180,12 +185,13 @@ def find_feasible_positions_corners(pallet_vox: Tuple[int, int, int],occupancy_g
 
 def place_box_on_occupancy(occupancy: np.ndarray, pos: Tuple[int, int, int], box_vox: np.ndarray) -> np.ndarray:
     """
-    Mark a box as placed in the occupancy grid
+    Mark a box as placed in the occupancy grid.
     Args:
         occupancy: Current occupancy grid
         pos: Placement position in voxels
         box_vox: Box voxel shape
-    Returns: Updated occupancy grid
+    Returns: 
+        Updated occupancy grid
     """
     new_occ = occupancy.copy()
     x, y, z = pos
@@ -195,7 +201,7 @@ def place_box_on_occupancy(occupancy: np.ndarray, pos: Tuple[int, int, int], box
 
 def score_state(pallets: List[Tuple[np.ndarray, List[Placement]]]) -> Tuple[int, float, float]:
     """
-    Extended scoring:
+    Extended scoring for pallets state and overall packing process:
     - Prefer fewer pallets
     - Prefer lower max height
     """
@@ -228,16 +234,16 @@ def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, 
 
     Returns:
         float: Amount of weight overload in kilograms if the placement violates stacking rules
-            - 0.0 if no violation occurs
+        If no violation occurs, return 0.0
     """
 
     if new_box.weight < min_stack_weight:
         return 0.0  # light boxes can go anywhere
     
     new_voxel_x, new_voxel_y, new_voxel_z = pos
-    new_orient_x, new_orient_y, new_orient_z = box_vox.shape
+    new_orient_x, new_orient_y, _ = box_vox.shape
 
-    # convert placements positions to voxel coordinates
+    # Convert placements positions to voxel coordinates
     voxel_positions = []
     for pl in placements:
         box_voxel_x, box_voxel_y, box_voxel_z = (np.array(pl.position) / voxel_size).astype(int)
@@ -283,7 +289,7 @@ def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, 
             if not (overlap_x and overlap_y):
                 continue
 
-            # # ensure new box sits at or above support's top, check if this box is below
+            # ensure new box sits at or above support's top, check if this box is below
             if other_box_z0 < current_box_z1:
                 # new box would is not be above (probably below this box)
                 continue
@@ -303,14 +309,17 @@ def weight_violation(placements: List[Placement], new_box: Box, pos: Tuple[int, 
 
 
 def calculate_total_score(state: List[Tuple[np.ndarray, List[Placement]]]) -> Tuple[int, float, float]:
-    """Combine the state metrics and penalties into a sortable tuple."""
+    """
+    Combine the state metrics and penalties into a sortable tuple.
+    This sets the priorities when sorting - penalty>num_p>maxh.
+    """
     num_p, maxh = score_state(state)
     penalty = state_penalty(state)
     return (penalty, num_p, maxh)
     
 
 def state_penalty(state: List[Tuple[np.ndarray, List[Placement]]]) -> float:
-    """Function to sum penalties stored on placements/pallets in given state (weight violations)"""
+    """Function to sum penalties stored on placements/pallets in given state (weight violations)."""
     
     penalty = 0.0
     for _, palletes in state:
@@ -326,7 +335,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
                             max_pallet_weight: float = 1200.0,
                             performance_tracking: bool = False) -> List[List[Placement]]:
     """
-    3D bin packing of boxes onto pallets using beam search with deferred-box-first strategy
+    3D bin packing of boxes onto pallets using beam search with deferred-box-first strategy.
 
     The function try to maximize pallet fill while respecting:
     - possible weight violations of placed boxes on each other, represented by overload penalties
@@ -339,7 +348,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         pallet_dims (Tuple[float, float, float]): Dimensions of a pallet in meters (length, width, height)
         boxes (List[Box]): Ordered list of Box objects to pack (order established by TSP scoring algorithm)
         voxel_size (float): Size of each voxel in meters
-        fill_threshold (float): Minimum fill ratio before a pallet is considered "sufficiently full"
+        fill_threshold (float): Minimum fill ratio before a pallet is considered "sufficiently full", and we should probably start a new pallet
         weight_tolerance_ratio (float): Maximum allowed weight ratio for stacked boxes (top heavier than bottom)
         beam_width (int): Maximum number of beam search paths to keep at each step
         max_pos_per_orient (int): Maximum candidate positions to evaluate per box orientation
@@ -400,15 +409,15 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
     pallet_fills = []
 
     def _pallet_fill(occ):
-        """Helper function to calculate current pallete fill"""
+        """Helper function to calculate current pallete fill."""
         return np.count_nonzero(occ) / np.prod(pallet_vox)
     
     def _start_new_pallet(best_placements, fill_ratio):
-        """Helper function to finalize pallet - reset beam and current processing queue"""
+        """Helper function to finalize pallet - reset beam and current processing queue."""
         all_pallets.append(best_placements)
         _append_fill_ratio_metric(fill_ratio)
         remaining = processing_queue[idx + 1:]
-        # put deffered boxes always first
+        # put deffered boxes always first (before remaining)
         new_queue = deferred_boxes + remaining
         deferred_boxes.clear()
         return [[(np.zeros(pallet_vox, dtype=np.uint8), [])]], new_queue
@@ -421,8 +430,8 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
             
     def _can_fit_remaining_packages(remaining_boxes, empty_pallet_check: bool, current_occ = None, placed_boxes = None):
         """
-        Helper function to simulate greedy placement of all remaining boxes on the current pallet or an empty pallet
-        Also used to check if next pallete will be the last one in collection process (if so we can devide the fill between last two pallets)
+        Helper function to simulate greedy placement of all remaining boxes on the current pallet or an empty pallet.
+        Also used to check if next pallete will be the last one in collection process (if so we can devide the fill between last two pallets).
         
         Returns:
             Tuple: (True/False, greedy_pallet_fill) - whether all boxes were placed and the resulting fill of the simulated pallet
@@ -438,7 +447,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         for box in remaining_boxes:
             placed = False
 
-            # try box orientations
+            # Try box orientations
             for orient in box.orientations(min_base_ratio=min_base_ratio, max_height=max_stack_height):
                 box_vox = box.voxelize(orient, voxel_size)
                 pos_list = find_feasible_positions_corners(
@@ -459,25 +468,27 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
                 placed = True
                 break
 
-            # all boxes needs to be placed to mark the pallete fit (and then ommit exceeded pallete fill threshold)
+            # All boxes needs to be placed to mark the pallete fit (and then ommit exceeded pallete fill threshold)
             if not placed:
                 # cannot fit this box
                 return False, 0.0
 
         greedy_pallet_fill = _pallet_fill(occ)
-        # all boxes were placed
+        # All boxes were placed
         return True, greedy_pallet_fill
 
     idx = 0
     
+    # Process bxes one by one from the current queue
     while processing_queue and idx < len(processing_queue):
         box = processing_queue[idx]
         new_beam_candidates = []
 
-        # try to place box in current pallet
+        # Try to place box in current pallet
         any_nonviolating = False
         for state in beam:
-            occ, placements = state[-1]  # only the last pallet is "open"
+            # only the last pallet is "open"
+            occ, placements = state[-1]
             has_nonviolating = False
 
             for orient in box.orientations(min_base_ratio=min_base_ratio, max_height=max_stack_height):
@@ -497,10 +508,10 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
                     pos_m = tuple(np.array(pos) * voxel_size)
                     size_m = tuple(np.array(box_vox.shape) * voxel_size)
                     placement = Placement(box, pos_m, size_m)
-                    # keep all previous pallets as-is, replace last with updated
+                    # keep all previous pallets as it is, replace last with updated
                     new_state = state[:-1] + [(occ_new, placements + [placement])]
 
-                    # attach penalty by adding new attribute
+                    # attach penalty by adding new attribute to the state
                     setattr(new_state[-1][1][-1], "penalty", overload)
                     new_beam_candidates.append(new_state)
             if has_nonviolating:
@@ -520,6 +531,8 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
         best_occ, best_placements = min(beam, key=lambda s: calculate_total_score(s))[-1]
 
         fill_ratio = _pallet_fill(best_occ)
+        # update states of remaining boxes
+        # add deffered boxes to the begining or end
         remaining_boxes = processing_queue[idx + 1:] + deferred_boxes
         # on new pallete we should start with all deffered boxes
         remaining_boxes_empty = deferred_boxes + processing_queue[idx + 1:]
@@ -539,8 +552,8 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
             idx = 0
             continue
 
-        # checks if we already filled the threshold for optimal pallete
-        # 1. check if we are able to (greedly) put all remaining boxes on this pallete (minimizing the number of total pallets)
+        # 1. check if we already filled the threshold for optimal pallete
+        # and if we are able to (greedly) put all remaining boxes on this pallete (minimizing the number of total pallets)
         omit_threshold = False
         if fill_ratio >= fill_threshold:
             if can_fit_current:
@@ -548,7 +561,7 @@ def pack_with_beam_max_fill(pallet_dims: Tuple[float, float, float],boxes: List[
 
         # 2. only consider if current pallet is NOT yet at threshold 
         # - and we haven't already checked empty pallet for this open pallet
-        # - and remaining boxes do NOT fit on current pallet but DO fit on an empty pallet.
+        # - and remaining boxes do NOT fit on current pallet but DO fit on an empty pallet
         # check if all remaining boxes fit perfectly on next empty pallet
         elif can_fit_empty:
             if (not can_fit_current):

@@ -1,7 +1,7 @@
 from django.conf import settings
 import datetime
 
-# to make data from request available for templates, and later in .js   
+# to make data from request available for templates, and later in .js (used in inactivity detection in system)
 def idle_timeout(request):
     now = datetime.datetime.now().timestamp()
     

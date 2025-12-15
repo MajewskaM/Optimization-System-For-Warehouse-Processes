@@ -20,8 +20,6 @@ COPY requirements.txt /app/
 # usage of docker layer caching (if file do not change, do not reinstall it)
 RUN pip install --no-cache-dir -r requirements.txt
 
-# -------------------
-
 FROM python:3.13-slim
 
 # again setting environment variables
