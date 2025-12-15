@@ -1,0 +1,125 @@
+{% extends "layout.html" %}
+{% load static %}
+
+{% block title %}
+    Edit Package: {{ package.name }}
+{% endblock %}
+
+{% block content %}
+<section class = "new-order-page">
+    <div class="dashboard-content-card-wrap">
+        <h1 class="window-title"><span>Edit Package</span>: {{ package.name }}</h1>
+        <div class="dashboard-content-card">
+            <div class="list-wrapper">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="form-group packages-new-box">
+                        <label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label><br>
+                        {{ form.name }}
+                        {% if form.name.errors %}
+                            <small class="error">{{ form.name.errors.0 }}</small>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-group packages-new-box">
+                        <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label><br>
+                        {{ form.description }}
+                        {% if form.description.errors %}
+                            <small class="error">{{ form.description.errors.0 }}</small>
+                        {% endif %}
+                    </div>
+
+                    <h3>Stock Information</h3>
+                    <div class="form-group">
+                        <label for="{{ form.quantity.id_for_label }}">{{ form.quantity.label }}</label>
+                        {{ form.quantity }}
+                        {% if form.quantity.errors %}
+                            <small class="error">{{ form.quantity.errors.0 }}</small>
+                        {% endif %}
+                    </div>
+                    <div class="form-group">
+                        <label for="{{ form.stock_limit.id_for_label }}">{{ form.stock_limit.label }}</label>
+                        {{ form.stock_limit }}
+                        {% if form.stock_limit.errors %}
+                            <small class="error">{{ form.stock_limit.errors.0 }}</small>
+                        {% endif %}
+                    </div>
+
+                    <h3>Warehouse Location</h3>
+                    <div class="form-group">
+                        <label for="{{ form.location_shelf_number.id_for_label }}">{{ form.location_shelf_number.label }}</label>
+                        {{ form.location_shelf_number }}
+                        {% if form.location_shelf_number.errors %}
+                            <small class="error">{{ form.location_shelf_number.errors.0 }}</small>
+                        {% endif %}
+                    </div>
+                    <div class="form-group">
+                        <label for="{{ form.location_position_package_number.id_for_label }}">{{ form.location_position_package_number.label }}</label>
+                        {{ form.location_position_package_number }}
+                        {% if form.location_position_package_number.errors %}
+                            <small class="error">{{ form.location_position_package_number.errors.0 }}</small>
+                        {% endif %}
+                    </div>
+                    <div class="form-group">
+                        <label for="{{ form.location_level.id_for_label }}">{{ form.location_level.label }}</label>
+                        {{ form.location_level }}
+                        {% if form.location_level.errors %}
+                            <small class="error">{{ form.location_level.errors.0 }}</small>
+                        {% endif %}
+                    </div>
+
+                    <h3>Physical Attributes</h3>
+                    <div class="form-group">
+                        <label for="{{ form.weight.id_for_label }}">{{ form.weight.label }}</label>
+                        {{ form.weight }}
+                        {% if form.weight.errors %}
+                            <small class="error">{{ form.weight.errors.0 }}</small>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-group three-col">
+                        <div class="form-third">
+                            {{ form.length }}
+                            <label for="{{ form.length.id_for_label }}">{{ form.length.label }}</label>
+                            {% if form.length.errors %}
+                                <small class="error">{{ form.length.errors.0 }}</small>
+                            {% endif %}
+                        </div>
+                        <div class="form-third">
+                            {{ form.width }}
+                            <label for="{{ form.width.id_for_label }}">{{ form.width.label }}</label>
+                            {% if form.width.errors %}
+                                <small class="error">{{ form.width.errors.0 }}</small>
+                            {% endif %}
+                        </div>
+                        <div class="form-third">
+                            {{ form.height }}
+                            <label for="{{ form.height.id_for_label }}">{{ form.height.label }}</label>
+                            {% if form.height.errors %}
+                                <small class="error">{{ form.height.errors.0 }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if form.non_field_errors %}
+                        <ul class="warning-font">
+                            {% for error in form.non_field_errors %}
+                                <li>{{ error }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+
+                    <div class="form-buttons">
+                        <button type="submit" class="save-btn">Save Changes</button>
+                        <a href="{% url 'packages:package_detail' package_id=package.package_id %}" class="cancel-btn"><button type="submit" class="save-btn">Cancel</button></a>
+                    </div>
+                </form>
+
+                
+            </div>
+        </div>
+    </div>
+</section>        
+    <script src="{% static 'js/side-menu.js' %}"></script> 
+    <script src="{% static 'js/pop_up.js' %}"></script>       
+{% endblock %}

@@ -1,0 +1,28 @@
+
+    {
+        "NUM_SHELVES": 26,
+        "SLOTS_PER_SHELF": 14,
+        "PACKAGES_PER_AISLE_SLOT": 3,
+        "FLOOR_LEVELS": [10, 20, 30, 40, 50],
+
+        "SLOT_PACKAGE_SPACING": 0.5,
+        "PALLET_DROP_TAKE_OFFSET": 85.5,
+
+        "GENERATE_WAREHOUSE_STANDARD_AISLES": true,
+        
+        "AISLE_PALLET_DROP_OFFSETS": {
+            "1": 91.5,
+            "2": 86.2
+        },
+
+        "AISLE_PALLET_TAKE_OFFSETS": {
+            "1": 6.5,
+            "2": 6.2
+        },
+
+        "EXTRA_EDGES": [
+            { "from": "ENTRANCE:SN25_SN26", "to": "AISLE:SN25_SN26:SLOT1", "weight": 42.0, "bidirectional": true},
+            { "from": "ENTRANCE:SN23_SN24", "to": "ENTRANCE:SN25_SN26", "weight": 10, "bidirectional": true}
+        ]
+        
+    }

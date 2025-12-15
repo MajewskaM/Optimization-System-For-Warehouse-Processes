@@ -1,0 +1,17 @@
+order_id,company,due_date,package_id,quantity
+e07fd727-8559-47c3-9050-3ab2dce0b71d,Test-Weight-Standardizing,2025-09-12,af6f49ff-d479-4583-b12e-74f5339ae2fe,5
+e07fd727-8559-47c3-9050-3ab2dce0b71d,Test-Weight-Standardizing,2025-09-12,a0413660-cf65-4bc4-ae17-eede1b41943a,5
+e07fd727-8559-47c3-9050-3ab2dce0b71d,Test-Weight-Standardizing,2025-09-12,4e22cd61-479c-433b-a783-4b8bc2f23aa3,5
+e07fd727-8559-47c3-9050-3ab2dce0b71d,Test-Weight-Standardizing,2025-09-12,5d755af5-5639-4f23-addb-c033ad00754f,5
+ab53c196-cd05-402d-bd10-82010b3b1d05,Test-Volume-Standardizing,2025-09-12,a12bd293-82cd-4a71-888b-878f0727fc91,5
+ab53c196-cd05-402d-bd10-82010b3b1d05,Test-Volume-Standardizing,2025-09-12,b596a9bb-9394-47be-8242-ca602c4d7c4d,5
+ab53c196-cd05-402d-bd10-82010b3b1d05,Test-Volume-Standardizing,2025-09-12,911d344c-8583-46bc-955e-f6f679b154dc,5
+ab53c196-cd05-402d-bd10-82010b3b1d05,Test-Volume-Standardizing,2025-09-12,6540fca2-c3e6-4de2-a9a7-40f068bce21a,5
+d640ad4a-1e11-4002-b17c-ff3da875b8ab,Test-Volume-Standardizing-inverse,2025-09-12,648df620-5409-40e5-97d5-6f67a94216a8,5
+d640ad4a-1e11-4002-b17c-ff3da875b8ab,Test-Volume-Standardizing-inverse,2025-09-12,e49143ea-6dac-4838-a1f9-bd5ebce1796e,5
+d640ad4a-1e11-4002-b17c-ff3da875b8ab,Test-Volume-Standardizing-inverse,2025-09-12,9283c00e-717a-4fd2-9499-5bf558e58976,5
+d640ad4a-1e11-4002-b17c-ff3da875b8ab,Test-Volume-Standardizing-inverse,2025-09-12,6df69fbf-9f2f-40dd-baeb-c25c0f48f9a2,5
+9c1f099a-268c-473d-a927-c47bd9e56999,Test-Weight-Standardizing-inverse,2025-09-12,f74d14ec-b543-4e0a-bf2d-2fd659bc5ce5,5
+9c1f099a-268c-473d-a927-c47bd9e56999,Test-Weight-Standardizing-inverse,2025-09-12,0d4e8468-d713-42a8-a726-52c2df5d3919,5
+9c1f099a-268c-473d-a927-c47bd9e56999,Test-Weight-Standardizing-inverse,2025-09-12,cbdf9d7e-fe77-41ae-b29b-eb7e6eab8cdb,5
+9c1f099a-268c-473d-a927-c47bd9e56999,Test-Weight-Standardizing-inverse,2025-09-12,a45fbfd1-dfe5-49ab-9022-dc0c0876a8f6,5

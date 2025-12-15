@@ -1,0 +1,46 @@
+{% extends "layout.html" %}
+{% load static %} 
+
+{% block title %}
+    Register A New User
+{% endblock %}
+
+{% block content %}
+<div class="login-page">
+    <div class="login-container">
+        <h1>Register</h1>
+
+        <form action="{% url 'users:register' %}" method="post">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label for="{{ form.username.id_for_label }}">Username</label>
+                {{ form.username }}
+                {% if form.username.help_text %}
+                    <small class="helptext">{{ form.username.help_text }}</small>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.password1.id_for_label }}">Password</label>
+                {{ form.password1 }}
+                {% if form.password1.help_text %}
+                    <small class="helptext">{{ form.password1.help_text }}</small>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.password2.id_for_label }}">Password confirmation</label>
+                {{ form.password2 }}
+            </div>
+
+            <input type="image" src="{% static 'images/login-btn.png' %}" alt="Submit" class="submit-btn">
+
+        </form>
+
+        <div class="auth-links">
+            <p>Already have an account? <a href="{% url 'users:login' %}">Sign in</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}

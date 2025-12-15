@@ -1,0 +1,166 @@
+{% extends "layout.html" %}
+{% load static %}
+
+{% block title %}
+    User Profile
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-content-card-wrap">
+    <h1 class="welcome_user">Hi {{ user_name }}</h1>
+
+    <div class="dashboard-content-card two-column-layout">
+        <div class="profile-section">
+
+            {% if profile.profile_picture %}
+                <img src="{{ profile.profile_picture.url }}" alt="Profile picture" class="profile-pic">
+            {% else %}
+                <img src="/media/default_profile/default_profile.jpg" alt="Default profile picture" class="profile-pic">
+            {% endif %}
+
+            <form method="POST" enctype="multipart/form-data" class="profile-form">
+                {% csrf_token %}
+                <label for="id_profile_picture" class="custom-file-label">Upload photo</label>
+                <input type="file" name="profile_picture" id="id_profile_picture" class="hidden-file-input" accept="image/*">
+            </form>
+        
+            <div class="profile-nav-buttons">
+                <a href="?section=password" 
+                   class="side-bar-button {% if request.GET.section == 'password' %}active-left-tab{% endif %}">
+                   Change Password
+                </a>
+        
+                <a href="?section=orders&tab={{ tab|default:'collecting' }}" 
+                   class="side-bar-button {% if request.GET.section != 'password' %}active-left-tab{% endif %}">
+                   Orders Tab
+                </a>
+            </div>
+        </div>
+        
+
+        <div class="right-panel" id="rightPanel">
+            {% if request.GET.section == "password" %}
+                <div id="passwordSection" class="password-section">
+                    <h2>Change Password</h2>
+
+                    <form method="POST" class="password-form">
+                        {% csrf_token %}
+
+                        <div class="form-group">
+                            <label for="{{ password_form.old_password.id_for_label }}">Old Password</label>
+                            {{ password_form.old_password }}
+                            {% if password_form.old_password.errors %}
+                                <small class="error">{{ password_form.old_password.errors.0 }}</small>
+                            {% endif %}
+                        </div>
+
+                        <div class="form-group">
+                            <label for="{{ password_form.new_password1.id_for_label }}">New Password</label>
+                            {{ password_form.new_password1 }}
+                            {% if password_form.new_password1.help_text %}
+                                <small class="helptext">{{ password_form.new_password1.help_text|safe }}</small>
+                            {% endif %}
+                            {% if password_form.new_password1.errors %}
+                                <small class="error">{{ password_form.new_password1.errors.0 }}</small>
+                            {% endif %}
+                        </div>
+
+                        <div class="form-group">
+                            <label for="{{ password_form.new_password2.id_for_label }}">Confirm New Password</label>
+                            {{ password_form.new_password2 }}
+                            {% if password_form.new_password2.errors %}
+                                <small class="error">{{ password_form.new_password2.errors.0 }}</small>
+                            {% endif %}
+                        </div>
+
+                        <button type="submit" class="upload-btn">Change Password</button>
+                    </form>
+                </div>
+            {% else %}
+                <div id="ordersSection">
+                    <div class="order-tabs-container">
+                        <a href="?section=orders&tab=collecting" class="{% if tab == 'collecting' %}active-tab{% endif %}">My assigned orders</a>
+                        <a href="?section=orders&tab=completed" class="{% if tab == 'completed' %}active-tab{% endif %}">Completed Orders</a>
+                    </div>
+                
+                    <div class="list-wrapper">
+                        {% if tab == "collecting" %}
+                            {% if current_orders %}
+                                <section>
+                                    {% for order in current_orders %}
+                                        <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}" class="order-card-link">
+                                            <div class="order-card">
+                                                <div class="order-card-inner">
+                                                    <div class="order-desc">
+                                                        <h2 class="order-name">{{ order.company }}_{{ order.due_date }}</h2>
+                
+                                                        {% if order.is_overdue %}
+                                                            <p class="overdue-text">
+                                                                Overdue by {{ order.overdue_days }} day{% if order.overdue_days > 1 %}s{% endif %}.
+                                                            </p>
+                                                        {% endif %}
+                
+                                                        <p class="create-info">Created: {{ order.created_at }} by {{ order.author }}</p>
+                
+                                                        {% if order.stock_info %}
+                                                            {% if order.stock_info.can_be_completed %}
+                                                                <span class="package-sufficient">
+                                                                    Ready to complete: {{ order.stock_info.sufficient_items }}/{{ order.stock_info.total_items }} positions in stock
+                                                                </span>
+                                                            {% else %}
+                                                                <span class="{% if order.stock_info.sufficient_items > 0 %}some-package-sufficient{% else %}package-insufficient{% endif %}">
+                                                                    Cannot be completed: {{ order.stock_info.sufficient_items }}/{{ order.stock_info.total_items }} positions in stock
+                                                                </span>
+                                                            {% endif %}
+                                                        {% endif %}
+                                                    </div>
+                
+                                                    <div class="order-status-container">
+                                                        <span class="order-status-type">{{ order.status }}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </a>
+                                    {% endfor %}
+                                </section>
+                            {% else %}
+                                <p>You are not currently working on any orders.</p>
+                            {% endif %}
+                
+                        {% elif tab == "completed" %}
+                            {% if completed_orders %}
+                                <section>
+                                    {% for order in completed_orders %}
+                                        <a href="{% url 'orders:order_detail' order_id=order.order_id %}?next={{ request.get_full_path }}" class="order-card-link">
+                                            <div class="order-card">
+                                                <div class="order-card-inner">
+                                                    <div class="order-desc">
+                                                        <h2 class="order-name">{{ order.company }}_{{ order.closed_at|date:"Y-m-d" }}</h2>
+                                                        <p class="create-info">Created by {{ order.author }}</p>
+                                                        <p class="package-sufficient">Completed on {{ order.closed_at|date:"Y-m-d" }}</p>
+                                                    </div>
+                                                    <div class="order-status-container">
+                                                        <span class="order-status-type completed">Completed</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </a>
+                                    {% endfor %}
+                                </section>
+                            {% else %}
+                                <p>You have not completed any orders yet.</p>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}                
+        </div>
+        
+    </div>
+</div>
+
+<script src="{% static 'js/pop_up.js' %}"></script>
+<script src="{% static 'js/side-menu.js' %}"></script>
+<script src="{% static 'js/upload_picture.js' %}"></script>
+
+{% endblock %}

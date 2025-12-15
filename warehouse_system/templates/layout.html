@@ -1,0 +1,132 @@
+<!-- BASE LAYOUT FOR ANY WAREHOUSE VIEW/PAGE IN THE SYSTEM -->
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>
+        {% block title %}
+            Warehouse System
+        {% endblock %}
+    </title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@300;400;500&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+</head>
+<body>
+    {% if messages %}
+    <div class="global-message-wrapper">
+        {% for message in messages %}
+            <div class="global-message {{ message.tags }}">
+                <span class="msg-text">{{ message }}</span>
+                <button class="msg-close" onclick="this.parentElement.remove()">X</button>
+            </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if not request.resolver_match.url_name == "login" %}
+        
+            {% if user.is_authenticated %}
+            <div id="mySideMenu" class="side-menu">
+                <a href="{% url 'main_dashboard' %}"
+                class="{% if request.resolver_match.url_name == 'main_dashboard' %}active{% endif %}">
+                    <span aria-label="Warehouse Dashboard">Warehouse Dashboard</span>
+                </a> |
+                <a href="{% url 'packages:package_list' %}"
+                class="{% if request.resolver_match.url_name == 'package_list' %}active{% endif %}">
+                    <span aria-label="Warehouse Stock">Stock</span>
+                </a> |
+                {% if perms.bin.can_use_bin %}
+                    <a href="{% url 'bin:deleted_items' %}"
+                    class="{% if request.resolver_match.url_name == 'deleted_items' %}active{% endif %}">
+                        <span aria-label="Deleted Orders Bin">Deleted Items</span>
+                    </a> |
+                {% endif %}
+                <a href="{% url 'users:user_profile' %}"
+                class="{% if request.resolver_match.url_name == 'user_profile' %}active{% endif %}">
+                    <span aria-label="User Profile">User Profile</span>
+                </a> 
+
+                <!-- make this option only available for admin/superusers -->
+                {% if user.is_staff %}
+                    | <a href="{% url 'graph_mapper:warehouse_mapper' %}"
+                    class="{% if request.resolver_match.url_name == 'warehouse_mapper' %}active{% endif %}">
+                        <span aria-label="Warehouse Mapper">Warehouse Mapper</span>
+                    </a>
+                {% endif %}
+
+                <!-- make this option only available for managers/admins -->
+                {% if perms.orders.can_upload_orders_csv and perms.orders.can_upload_packages_csv %}
+                    | <a href="{% url 'upload_csv_data' %}"
+                    class="{% if request.resolver_match.url_name == 'upload_csv_data' %}active{% endif %}">
+                        <span aria-label="Upload Data">Upload Data</span>
+                    </a>
+                {% endif %}
+
+                <form class = "logout" action="{% url 'users:logout' %}" method="POST">
+                    {% csrf_token %}
+                    <button class="logout-button" aria-label="User Logout">Logout</button>
+                </form>
+            </div>
+
+            <div id="menu-overlay" onclick="closeNav()"></div>
+            {% endif %}
+    {% endif %}
+
+    <div class="outer-layout-wrapper">
+        {% if user.is_authenticated and not request.resolver_match.url_name == "login" %}
+            <div class="header-bar">
+                {% if request.resolver_match.url_name != "collect_package"%}
+                    <div class="menu-icon" onclick="openNav()">
+                        <span class="icon-placeholder">☰</span>
+                    </div>
+                {% endif %}
+                {% if request.resolver_match.url_name == "main_dashboard" or request.resolver_match.url_name == "deleted_items" or request.resolver_match.url_name == "package_list"%}
+                    <form method="get" action="" class="search-bar-wrapper">
+                        <img type="image" src="{% static 'images/search.png' %}" class="icon-placeholder icon-placeholder-search">
+                        <input type="hidden" name="tab" value="{{ tab }}">
+                        {% if request.resolver_match.url_name == "main_dashboard"%}
+                            <input type="text" name="company" placeholder="Search order by company" value="{{ company }}">
+                        {% endif %}
+                        {% if request.resolver_match.url_name == "package_list"%}
+                            <input type="text" name="q" placeholder="Search package by its name" value="{{ q }}">
+                        {% endif %}
+                        {% if request.resolver_match.url_name == "deleted_items"%}
+                            <input type="text" name="search_id" placeholder="Search item by its id" value="{{ search_id }}">
+                        {% endif %}
+                        <button type="submit" style="display:none;">Search</button>
+                    </form>
+                {% endif %}
+                {% if request.resolver_match.url_name == "main_dashboard" or request.resolver_match.url_name == "deleted_items"%}
+                    <div class="filter-icon" onclick="openModal()">
+                        <img type="image" src="{% static 'images/filter.png' %}" class="icon-placeholder icon-placeholder-filter">
+                    </div>
+                {% endif %}
+            </div>
+        {%endif%}
+
+        {% if user.is_authenticated %}
+            <div id="idle-warning" 
+                data-logout-delay="{{ logout_delay }}"
+                data-logout-warning="{{ logout_warning }}"
+                data-last-activity="{{ last_activity }}">
+                You'll be logged out soon due to inactivity.
+            </div>
+        {% endif %}
+
+        <main class="{% if user.is_authenticated and not request.resolver_match.url_name == 'login' %}dashboard-layout{% endif %}">
+            {% block content %} 
+
+            {% endblock %}
+        </main>
+
+    </div>
+    
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script type="module" src="{% static 'js/logout_warning.js' %}"></script> 
+    <script type="module" src="{% static 'js/auto_close_messages.js' %}"></script> 
+</body>
+</html>

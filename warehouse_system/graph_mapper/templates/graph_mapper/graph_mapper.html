@@ -1,0 +1,77 @@
+{% extends "layout.html" %}
+{% load tz %}
+{% load static %}
+{% load l10n %}
+
+{% block title %}
+    Warehouse Graph-To-Plan Mapper
+{% endblock %} 
+
+{% block content %}
+<div class="dashboard-content-card-wrap">
+    <h1 class="window-title">Mapping Graph-To-Plan</h1>
+
+    <div class="dashboard-content-card two-column-layout">
+
+        <div class="mapper-controls">
+            <div id="scale-controls">
+                <label for="scale-range">Schema Preferred Scale:</label>
+                <input type="range" id="scale-range" min="0.5" max="2" step="0.1" value="1">
+                <span id="scale-value">1x</span>
+            </div>
+
+            <br>
+            <button class="mapper-btn" id="toggle-annotations">
+                Show Edges Weights
+            </button>
+            
+            <form id="reset-form" method="post" action="{% url 'graph_mapper:reset_mapping' %}">
+                {% csrf_token %}
+                <button type="submit" class="mapper-btn" onclick="return confirm('Are you sure you want to reset graph configuration?')">
+                    Reset Mapping
+                </button>
+            </form>
+
+            <form method="post" action="{% url 'graph_mapper:place_remaining_slots' %}">
+                {% csrf_token %}
+                <button type="submit" class="mapper-btn" id="auto-place-btn">
+                    Auto-Place SLOT nodes (SLOT2...SLOTn)
+                </button>
+            </form>
+            
+            <form method="post" action="{% url 'graph_mapper:remove_additional_slots' %}">
+                {% csrf_token %}
+                <button type="submit" class="mapper-btn" onclick="return confirm('Remove all additional slots?')">
+                    Remove Additional Slots
+                </button>
+            </form>
+
+            <form method="post" action="{% url 'graph_mapper:regenerate_weights' %}">
+                {% csrf_token %}
+                <button type="submit" class="mapper-btn">
+                    Regenerate weights from mapping
+                </button>
+            </form>
+        </div>
+            
+        <div class="mapper-view">
+            <div id="warehouse" data-save-url-path="{{ save_url_path }}">
+                <img id="warehouse-img" src="/media/warehouse_plan/warehouse_plan.png" alt="Warehouse Plan">
+                <svg id="edges"></svg>
+                <svg id="edge-labels"></svg>
+            </div>
+
+            <script id="nodes-data" type="application/json">
+                {{ nodes_json|safe }}
+            </script>
+            <script id="edge-weights-data" type="application/json">
+                {{ edge_weights_json|safe }}
+            </script>
+            <script type="module" src="{% static 'js/graph_mapping.js' %}"></script>
+        </div>
+    </div>
+</div>
+
+<script src="{% static 'js/side-menu.js' %}"></script>
+
+{% endblock %}
