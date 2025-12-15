@@ -26,8 +26,8 @@
                 {% if shortage_packages %}
                     <ul class="package-list">
                         {% for item in shortage_packages %}
-                        <li>
-                            <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">
+                        <a href="{% url 'packages:package_detail' package_id=item.package.package_id %}?next={{ request.get_full_path }}">
+                            <li>
                                 <h2>{{ item.package.name }}</h2>
                                 Quantity: {{ item.package.quantity }}
                                 {% if item.status_key == 'insufficient' %}
@@ -39,8 +39,8 @@
                                         - Low stock
                                     </span>
                                 {% endif %}
-                            </a>
-                        </li>
+                            </li>
+                        </a>
                         {% endfor %}
                     </ul>
                 {% else %}

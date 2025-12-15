@@ -77,7 +77,7 @@ def main_dashboard(request):
 
     assigned_orders = []
     if order_status == 'my_assigned':
-        assigned_orders_list = Order.objects.filter(assigned_to=request.user, status='pending', closed_at__isnull=True, is_deleted=False)
+        assigned_orders_list = Order.objects.filter(assigned_to=request.user, status__in=['pending', 'processing'], closed_at__isnull=True, is_deleted=False).order_by('status')
 
         for order in assigned_orders_list:
             order.is_overdue = bool(order.due_date and order.due_date < timezone.now().date())
