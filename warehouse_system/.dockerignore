@@ -5,8 +5,7 @@ __pycache__/
 *.py[cod]
 *.pyo
 
-# Virtual environments, they cannot be copied to image!
-# might include sensitive information!
+# Virtual environments, they cannot be copied to image
 .env
 .env*
 .venv

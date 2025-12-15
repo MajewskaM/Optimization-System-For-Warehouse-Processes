@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 
+# path to store users uploaded img in his directory
 def user_directory_path(instance, filename):
     return f'user_{instance.user.id}/{filename}'
 

@@ -13,7 +13,7 @@ from users.views import permission_required_message
 @login_required(login_url="/users/login/")
 @permission_required_message("bin.can_use_bin", redirect_url="main_dashboard")
 def bin(request):
-    orders_filter = Order.deleted().order_by("-deleted_at")
+     orders_filter = Order.deleted().order_by("-deleted_at")
     package_filter = Package.deleted().order_by("-deleted_at")
     
     name = request.GET.get('name', '').strip()

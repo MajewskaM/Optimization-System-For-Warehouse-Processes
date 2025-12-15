@@ -29,7 +29,7 @@ the sum of total packages volume devided by max_pallete_volume)
 
 - num_pallets - total number of pallets used for order
 
-Additional metric that allowed to distinguish ties
+Additional balancing metrics that allowed to distinguish ties (they are probably less imporant)
 - fill_diff_last_two (fill difference between last two pallets)
 
 - fill_avg_last_two (fill average of the last two pallets)
@@ -84,7 +84,7 @@ if __name__ == "__main__":
     distance_factors = [round(i * 0.2, 2) for i in range(1, 10, 1)]
 
     # Preparing analysis environment
-    # generate all parameter combinations
+    # and generate all parameter combinations
     tasks = list(product(distance_factors, weight_factors, volume_factors))
     
     # Setting up the maximum number of workers based on cpu count (safely using only half of CPU cores)

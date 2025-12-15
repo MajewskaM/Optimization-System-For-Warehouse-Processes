@@ -46,7 +46,7 @@ def init_worker(cfg, mapping_path, orders, packages):
     PACKAGES = packages
 
 def node_to_aisle(node_id: str) -> str:
-    """Helper function to extract aisle ID from node string"""
+    """Helper function to extract aisle ID from node string."""
     if node_id.startswith("PACKAGE"):
         parts = node_id.split(":")
         return f"{parts[1]}"
@@ -108,7 +108,7 @@ def process_combination(df, wf, vf):
         )
 
         # Measure difference between distance-only vs weighted paths
-        # Whether prioritizing weight/volume increased or decreased total walking distance
+        # to check whether prioritizing weight/volume increased or decreased total walking distance
         distance_only_total = sum(
             wg._distance_matrix_cache[tsp_node_order_distance_only[i]][tsp_node_order_distance_only[i + 1]]
             for i in range(len(tsp_node_order_distance_only) - 1)
@@ -129,7 +129,7 @@ def process_combination(df, wf, vf):
             aisle_packages[aisle].append(op.package)
 
         # Measure weight/volume preference within each aisle 
-        # check if weight/volume is collected in descending order
+        # by checking if packages weight/volume is collected in descending order
         weight_volume_preference_score = {}
         for aisle, packages_in_aisle in aisle_packages.items():
             weights = [p.weight for p in packages_in_aisle]
@@ -162,7 +162,7 @@ def process_combination(df, wf, vf):
             for _ in range(order_package.quantity):
                 boxes.append(
                     pu.Box(
-                        # dimensions are already in meters
+                        # Dimensions are already in meters
                         order_package.package.length,
                         order_package.package.width,
                         order_package.package.height,
@@ -197,7 +197,7 @@ def process_combination(df, wf, vf):
             "pallet_efficiency": pack_metrics["pallet_usage_efficiency"],
             "num_pallets": pack_metrics["num_pallets"],
 
-            # Additional metrics: balance on last two pallets
+            # Additional metrics - balance metrics application on last two pallets
             "fill_diff_last_two": pack_metrics["fill_diff_last_two"],
             "fill_avg_last_two": pack_metrics["fill_avg_last_two"],
 

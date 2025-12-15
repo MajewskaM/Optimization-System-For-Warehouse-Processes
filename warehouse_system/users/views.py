@@ -13,11 +13,10 @@ import os
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth import update_session_auth_hash
 from orders.models import Order
-from orders.models import OrderPackage
 from functools import wraps
 
 def permission_required_message(perm, redirect_url="main_dashboard"):
-    # Create custom decorator to check permission and show message instead of raising exception
+    # Create check for user permission in a view and show error message (when user tries to do some unauthorized action)
     def decorator(view_func):
         @wraps(view_func)
         def _wrapped_view(request, *args, **kwargs):
@@ -29,6 +28,7 @@ def permission_required_message(perm, redirect_url="main_dashboard"):
     return decorator
 
 def register_view(request):
+    """View used to register users."""
     if request.user.is_authenticated:
         return redirect("/")
     if(request.method == "POST"):
@@ -47,6 +47,7 @@ def register_view(request):
     return render(request, "users/register.html", {"form" : form })
 
 def login_view(request):
+    """View used to login users."""
     if request.user.is_authenticated:
         return redirect("/")
     
@@ -68,16 +69,20 @@ def login_view(request):
     })
 
 def logout_view(request):
+    """View to enable user logout."""
     if request.method == "POST":
         logout(request)
         messages.success(request, "You have been logged out!")
         return redirect("users:login")
 
-# function to update 'last_activity' session attribiute 
-# react only on post request when sent by JavaScript
+
 @require_POST
 @login_required(login_url="/users/login/")
 def update_activity(request):
+    """
+    Function to update 'last_activity' session attribute.
+    It reacts only on POST request when sent by JavaScript.
+    """
     now = datetime.datetime.now().timestamp()
     request.session['last_activity'] = now
     return JsonResponse({'status': 'ok', 'last_activity': now})
@@ -107,7 +112,7 @@ def user_profile(request):
 
     completed_orders = Order.objects.filter(
         assigned_to=request.user,
-        status='completed', # only if completed because to complete you have to press the button "order completed", collected not eq to completed
+        status='completed',
         is_deleted=False
     ).order_by('-closed_at')
 
@@ -129,7 +134,6 @@ def user_profile(request):
 
     return render(request, 'users/user_profile.html', {
         'user_name': request.user.username,
-        # 'user_type': user_type,
         'form': picture_form,
         'password_form': password_form,
         'profile': profile,

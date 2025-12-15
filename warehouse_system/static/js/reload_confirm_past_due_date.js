@@ -28,7 +28,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         rehideDeletedForms()
     }
-
-    checkDate(); // on load
-    dueDateInput.addEventListener("change", checkDate); // on change
+    // on load
+    checkDate();
+    // on change
+    dueDateInput.addEventListener("change", checkDate);
 });

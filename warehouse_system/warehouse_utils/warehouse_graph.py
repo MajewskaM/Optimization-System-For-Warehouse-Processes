@@ -48,10 +48,6 @@ class WarehouseGraph:
         """
         Initialize a directional warehouse graph from config.
         Additionaly create a dict to cache distances between nodes during shortest path computations.
-        
-        Args:
-            config (dict): Configuration dictionary loaded from JSON
-
         """
         self.graph = nx.DiGraph()
         self.config = config
@@ -99,7 +95,7 @@ class WarehouseGraph:
 
         def _add_edge(n1: str, n2: str, weight: float | None = None) -> None:
             """
-            Helper function in graph creation: add given edge to graph, saving it to default_edges
+            Helper function in graph creation: add given edge to graph, saving it to default_edges.
             This allows to later restore default weights.
             """
 
@@ -431,25 +427,23 @@ class WarehouseGraph:
 
         3. Two possible calculation strategies: 
 
-            1) If the number of package nodes <= 7: run an exact solution Traveling Salesman / Hamiltonian-path search:  
+            1) If the number of package nodes <= 7: run an exact brute force solution for Traveling Salesman:  
                 enumerate all permutations of the package nodes and compute total score (select path with the lowest one)
             2) If the number of package nodes > 7: run a greedy nearest-neighbor heuristic:  
                 repeatedly move from the current node to the unvisited package with the lowest score until all are visited, then append the end node.
             
             Remarks:
-            * Factorial cutoff of 7 is practical (7! = 5040 possible orders); 
+            * Using factorial cutoff set in settings.py; 
               computing distances for each (using 'permutations(packages_nodes)') is feasible in real time.
             * For larger sets of nodes, brute-force is infeasible.
-            * Using 'greedy nearest-neighbor heuristic' does not guarantee optimality but provides a reasonable approximation efficiently.
+            * Using 'greedy nearest-neighbor heuristic' does not guarantee optimality but provides a reasonable approximation.
 
         Args:
-            pallet_dims (tuple[float, float, float]): Dimensions of a standard pallet [L, W, H] in meters
             node_to_packages (list[tuple[str, OrderPackage]]): Mapped list linking graph node IDs to package objects
             heuristic_cutoff (int): Determines when the system switches from the exact Traveling-Salesman path search to the greedy heuristic approach
             weight_factor (float): Importance of preferring heavier packages earlier
             volume_factor (float): Importance of preferring larger-volume packages earlier
             distance_factor (float): Weight of total walking distance in the cost function
-            max_pallet_weight (float): Maximum allowed weight on pallet, used for normalization
 
         Returns:
             Tuple(tsp_node_order, tsp_package_id_order) (List[str], List[str]): 
@@ -471,10 +465,6 @@ class WarehouseGraph:
             """
             Get the shortest path length between two nodes (using nx.shortest_path_length function with 'dijkstra' algorithm), 
             caching results into the distance matrix to avoid recomputation.
-
-            [References]
-            - https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.shortest_paths.generic.shortest_path_length.html#networkx.algorithms.shortest_paths.generic.shortest_path_length
-            
             """
             if n1 not in self._distance_matrix_cache:
                 self._distance_matrix_cache[n1] = {}
@@ -528,7 +518,7 @@ class WarehouseGraph:
             total_in_aisle = len(packages_per_aisle[node_to_aisle[node]])
             progress_fraction = collected_in_aisle / (max(1, total_in_aisle))
 
-            # Pickup reward to favour picking heavier/larger packages withini aisle first
+            # Pickup reward to favour picking heavier/larger packages within aisle first
             pickup_reward = (1.0 - progress_fraction) * (weight_factor * norm_weight + volume_factor * norm_volume)
 
             return travel_cost - pickup_reward
@@ -581,8 +571,8 @@ class WarehouseGraph:
         aisle_collected_counts = {aisle: 0 for aisle in packages_per_aisle}
 
         ### Optimization of path search algorithm
-        # Small number of packages: heuristic cutoff '7' - based on the factorial growth of permutations
-        # Brute-Force Traveling Salesman Path (Hamiltonian Path)
+        # Small number of packages: use heuristic cutoff - based on the factorial growth of permutations
+        # Brute-Force Traveling Salesman Path
         if len(packages_nodes) <= heuristic_cutoff:
             best_score = float("inf")
             best_order = None
@@ -701,6 +691,7 @@ class WarehouseGraph:
 
     def draw_graph(self, path: List[str] = None, packages: List[str] = None) -> None:
         """
+        !!!FUNCTION USED ONLY IN A TESTING PHASE
         Draws the warehouse graph with matplotlib + networkx.
         Different node types got different colors.
         If path argument is given - draw the warehouse graph with this path highlighted.
@@ -710,6 +701,7 @@ class WarehouseGraph:
 
         Optional Args:
             path (List[str]): List of node IDs representing the path
+            packages (List[str]): List of packages to highlight
 
         """
         
@@ -718,10 +710,10 @@ class WarehouseGraph:
 
         # Split nodes by their types
         node_types = {"package_position": "purple",
-                    "aisle_slot": "blue",
-                    "aisle_entrance": "orange",
-                    "pallet_drop": "red",
-                    "pallet_take": "green"}
+                        "aisle_slot": "blue",
+                        "aisle_entrance": "orange",
+                        "pallet_drop": "red",
+                        "pallet_take": "green"}
 
         for node_type, color in node_types.items():
             nodelist = [node for node, data in self.graph.nodes(data=True) if data.get("type") == node_type]
@@ -749,20 +741,18 @@ class WarehouseGraph:
     def build_collection_with_quantities_from_tsp(self,tsp_order, pallet_collection):
         """
         Build step-by-step path from tsp_order and pallet packing result.
-
-        Goal: adding to path PALLET:DROP and PALLET:TAKE nodes to correctly present finish of pallet collection
         """
         result = []
         
         for pallet_idx, pallet in enumerate(pallet_collection):
             result.append("PALLET:TAKE")
 
-            # count quantities per package id in this pallet
+            # Count quantities per package id in this pallet
             pallet_counts = {}
             for pkg_id in pallet:
                 pallet_counts[pkg_id] = pallet_counts.get(pkg_id, 0) + 1
 
-            # follow tsp_order and insert only those that exist in this pallet
+            # Follow tsp_order and insert only those that exist in this pallet
             for node in tsp_order:
                 if node in pallet_counts:
                     result.append(node)

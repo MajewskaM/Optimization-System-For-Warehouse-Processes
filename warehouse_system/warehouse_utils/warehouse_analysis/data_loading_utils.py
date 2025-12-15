@@ -16,8 +16,7 @@ PALLET_DIMS = [1.2, 0.8, 1.23]
 
 class Package:
     """
-    Single warehouse package
-    Imitates original warehouse model
+    Single warehouse package to imitiate original warehouse model.
     """
     def __init__(self, package_id: str, data: Dict[str, Any]):
         self.package_id = package_id
@@ -32,11 +31,8 @@ class Package:
 
 class OrderPackage:
     """
-    Single warehouse package instance CONNECTED to specific order
-    Multiple orders may contain same base package
-    To differentiate duplicates across orders internal id counter was introduced (increase id whenever new object is created)
-    
-    Imitates original warehouse model
+    Single warehouse package instance CONNECTED to specific order.
+    To differentiate duplicates across orders internal id counter was introduced (increase id whenever new object is created).
     """
 
     # static counter to assign unique IDs across all instances
@@ -51,7 +47,7 @@ class OrderPackage:
 
 def load_orders(path: str) -> Dict[str, List[Tuple[str, int]]]:
     """
-    Load orders from given path to CSV file
+    Load orders from given path to CSV file.
     """
     orders: Dict[str, List[Tuple[str, int]]] = {}
     with open(path, newline="", encoding="utf-8") as file:
@@ -66,7 +62,7 @@ def load_orders(path: str) -> Dict[str, List[Tuple[str, int]]]:
 
 def load_packages(path: str) -> Dict[str, Dict[str, Any]]:
     """
-    Load package data from given path to CSV file
+    Load package data from given path to CSV file.
     """
     packages = {}
     with open(path, newline="", encoding="utf-8") as file:

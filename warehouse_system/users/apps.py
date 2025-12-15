@@ -6,5 +6,5 @@ class UsersConfig(AppConfig):
     name = 'users'
 
     def ready(self):
-        # register signals when app is ready
+        # register user signals.py file (used to assign user roles/groups) only when app is ready
         import users.signals

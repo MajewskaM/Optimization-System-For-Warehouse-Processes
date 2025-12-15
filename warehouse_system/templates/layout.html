@@ -1,3 +1,4 @@
+<!-- BASE LAYOUT FOR ANY WAREHOUSE VIEW/PAGE IN THE SYSTEM -->
 <!DOCTYPE html>
 {% load static %}
 <html lang="en">
@@ -13,8 +14,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@300;400;500&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-    
-    {% comment %} <script src="{% static 'js/main.js' %}" defer></script> {% endcomment %}
 </head>
 <body>
     {% if messages %}
@@ -22,7 +21,7 @@
         {% for message in messages %}
             <div class="global-message {{ message.tags }}">
                 <span class="msg-text">{{ message }}</span>
-                <button class="msg-close" onclick="this.parentElement.remove()">x</button>
+                <button class="msg-close" onclick="this.parentElement.remove()">X</button>
             </div>
         {% endfor %}
     </div>
@@ -118,9 +117,8 @@
         {% endif %}
 
         <main class="{% if user.is_authenticated and not request.resolver_match.url_name == 'login' %}dashboard-layout{% endif %}">
-
             {% block content %} 
-    
+
             {% endblock %}
         </main>
 
