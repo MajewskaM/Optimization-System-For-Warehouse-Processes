@@ -9,7 +9,6 @@ let lastActivity = Math.floor(Date.now() / 1000);
 let logoutDelay = 5 * 60;
 let logoutWarning = 60;
 
-// last time POST was sent
 let lastPing = 0;
 // minimum seconds between POSTs (when no warning is shown)
 const normalPingDelay = 30;
@@ -21,7 +20,7 @@ if (idleWarning) {
     lastActivity = Number(idleWarning.dataset.lastActivity);
 }
 
-// returns the current time in whole seconds
+// returns the current time in seconds
 function now() { return Math.floor(Date.now() / 1000); }
 
 // depending on the user idle time show/ or not show the warning due to inactivity
@@ -65,11 +64,10 @@ function pingUpdateActivity(event) {
         warningShown = false;
     }
 
-    // Always send PINGs if warning is visible
     const immediate = warningShown;
     const tooSoon = (now() - lastPing) < normalPingDelay;
 
-    // Skip pinging when there is no warning and pings were sent in last 30 seconds (normalPingDelay)
+    // skip pinging when there is no warning and pings were sent in last 30 seconds (normalPingDelay)
     if (!immediate && tooSoon) {
         return;
     }

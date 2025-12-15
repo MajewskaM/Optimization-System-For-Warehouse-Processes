@@ -69,7 +69,6 @@ class Package(models.Model):
         else:
             return "sufficient", "Stock available"
 
-    # Funtion to display user-friendly validation messages of the package fields
     def clean(self):
         super().clean()
         for dim in [self.length, self.width, self.height]:
@@ -88,7 +87,6 @@ class Package(models.Model):
         if self.quantity < 0:
             raise ValidationError({'quantity': "Quantity value must be greater/equal 0."})
 
-        # Validate warehouse location attributes
         if not (1 <= self.location_shelf_number <= settings.WAREHOUSE_MAX_SHELVES):
             raise ValidationError({'location_shelf_number': f"Shelf number must be between 1 and {settings.WAREHOUSE_MAX_SHELVES}"})
         if not (1 <= self.location_position_package_number <= settings.WAREHOUSE_MAX_POSITIONS*settings.WAREHOUSE_PACKAGES_PER_POSITION):
@@ -96,11 +94,9 @@ class Package(models.Model):
         if not (settings.WAREHOUSE_LEVEL_HEIGHT <= self.location_level <= settings.WAREHOUSE_MAX_LEVELS) or self.location_level % settings.WAREHOUSE_LEVEL_HEIGHT != 0:
             raise ValidationError({'location_level': f"Level high must be multiplication of single level high in shelf {settings.WAREHOUSE_LEVEL_HEIGHT} and less than {settings.WAREHOUSE_MAX_LEVELS}"})
 
-        # Ensure unique name
         if Package.objects.exclude(pk=self.pk).filter(name__iexact=self.name).exists():
             raise ValidationError({'name': "Package with this name already exist. Provide unique name."})
         
-    # Ensure we call clean function each time we save package
     def save(self, *args, **kwargs):
         self.full_clean()
         user = kwargs.pop('user', None)
@@ -116,7 +112,6 @@ class Package(models.Model):
     def delete(self, request_user=None,  hard_delete=False, using=None, keep_parents=False):
 
         if hard_delete:
-            # Lazy import to avoid circular import
             from orders.models import Order
             
             # ensure that there all connected orders are also deleted from the db

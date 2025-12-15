@@ -55,7 +55,6 @@ class Order(models.Model):
     notes = models.TextField(blank=True, null=True)
     packages = models.ManyToManyField(Package, through='OrderPackage')
 
-    # data used for statistics
     closed_at = models.DateTimeField(null=True, blank=True)
     closed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='closed_orders')
 
@@ -82,7 +81,6 @@ class Order(models.Model):
     def __str__(self):
         return f"Order #{self.order_id} for {self.company}"
     
-    # Ensure we call clean function each time we save order
     def save(self, *args, **kwargs):
         self.full_clean()
         user = kwargs.pop('user', None)
@@ -117,7 +115,6 @@ class Order(models.Model):
                         package.reserved_quantity = 0
                 package.save(user=request_user)
 
-                # reset colection flag
                 item.is_collected = False
                 item.collected_quantity = 0
                 item.collected_qty_drop = 0
@@ -155,7 +152,6 @@ class Order(models.Model):
         self.collected_by = request_user
         self.collected_at = timezone.now()
         self.status = 'processing'
-        # ensure to reset all collection related fields
         self.current_collecting_index = 0
         self.collection_path = []
         self.graph_path = []
@@ -254,8 +250,7 @@ class Order(models.Model):
 
     def clean(self):
         super().clean()
-
-        # If the order exists in DB, check if it has at least one package
+        #check if order has at least one package
         if self.pk and self.__class__.objects.filter(pk=self.pk).exists():
             if not self.orderpackage_set.exists():
                 raise ValidationError("Order must contain at least one package.")
@@ -270,7 +265,6 @@ class OrderPackage(models.Model):
     collected_quantity = models.PositiveIntegerField(default=0)
     collected_qty_drop = models.PositiveIntegerField(default=0) # supporting value in a situation where a package is divided into multiple pallets
     
-    # to ensure that this combination is unique
     class Meta:
         unique_together = ('order', 'package')
 

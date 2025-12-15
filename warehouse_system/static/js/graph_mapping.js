@@ -230,7 +230,6 @@ scaleRange.addEventListener("input", event => {
     saveMapping();
 });
 
-// apply initial scale
 applyScale(currentScale);
 
 // filter selected nodes in a graph and create nodes
